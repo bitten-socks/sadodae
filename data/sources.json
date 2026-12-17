@@ -1,0 +1,10 @@
+[
+  {"id":"lotte_dfs","name":"롯데면세점","country":"KR","currency":"USD","url":"https://kor.lottedfs.com"},
+  {"id":"shilla_dfs","name":"신라면세점","country":"KR","currency":"USD","url":"https://www.shilladfs.com"},
+  {"id":"ssg_dfs","name":"신세계면세점","country":"KR","currency":"USD","url":"https://www.ssgdfs.com"},
+  {"id":"hyundai_dfs","name":"현대백화점면세점","country":"KR","currency":"USD","url":"https://www.hddfs.com"},
+  {"id":"dailyshot","name":"데일리샷","country":"KR","currency":"KRW","url":"https://dailyshot.co"},
+  {"id":"biccamera","name":"빅카메라","country":"JP","currency":"JPY","url":"https://www.biccamera.com"},
+  {"id":"yodobashi","name":"요도바시카메라","country":"JP","currency":"JPY","url":"https://www.yodobashi.com"},
+  {"id":"yamaya","name":"야마야","country":"JP","currency":"JPY","url":"https://www.yamaya.jp"}
+]

@@ -24,3 +24,9 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Next.js·TypeScript·테스트
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+*.pem

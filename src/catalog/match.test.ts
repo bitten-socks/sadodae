@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import catalogJson from "../../data/catalog.json";
+import { buildNameAliases, toMatchProducts, type CatalogEntry } from "./aliases";
+import { createMatcher } from "./match";
+
+const catalog = catalogJson as CatalogEntry[];
+const match = createMatcher(toMatchProducts(catalog), buildNameAliases(catalog));
+
+// 출처별 표기 예시는 손으로 만든 것이다. 1단계에서 실제 수집 표기로 바꾼다.
+// lotte_dfs = 면세점식 영문, dailyshot = 데일리샷식 한글, biccamera·yamaya = 일본 판매처식
+const sameProduct: Array<[string, Array<[string, string]>]> = [
+  [
+    "hibiki-japanese-harmony-700",
+    [
+      ["lotte_dfs", "SUNTORY Hibiki Japanese Harmony 43% 700ml"],
+      ["dailyshot", "산토리 히비키 하모니 700ml"],
+      ["biccamera", "【正規品】サントリー 響 JAPANESE HARMONY 43度 700ml 箱付"],
+      ["yamaya", "サントリー 響 ジャパニーズハーモニー 700ml"],
+    ],
+  ],
+  [
+    "yamazaki-12-700",
+    [
+      ["lotte_dfs", "Suntory Yamazaki 12 Years Old Single Malt 700ml"],
+      ["dailyshot", "야마자키 12년 700ml"],
+      ["biccamera", "サントリー シングルモルトウイスキー 山崎12年 700ml"],
+    ],
+  ],
+  [
+    "yamazaki-nv-700",
+    [
+      ["dailyshot", "산토리 야마자키 싱글몰트 위스키 700ml"],
+      ["biccamera", "サントリー シングルモルト 山崎 43度 700ml 箱なし"],
+    ],
+  ],
+  [
+    "macallan-12-double-cask-700",
+    [
+      ["lotte_dfs", "The Macallan Double Cask 12 Years Old 700ml"],
+      ["dailyshot", "맥캘란 12년 더블캐스크 700ml"],
+      ["yamaya", "ザ・マッカラン 12年 ダブルカスク 40度 700ml 正規品"],
+    ],
+  ],
+  [
+    "macallan-12-sherry-oak-700",
+    [
+      ["lotte_dfs", "MACALLAN 12YO SHERRY OAK 700ML"],
+      ["dailyshot", "맥캘란 12년 셰리 오크 700ml"],
+      ["biccamera", "マッカラン 12年 シェリーオーク 700ml"],
+    ],
+  ],
+  [
+    "glenmorangie-signet-700",
+    [
+      ["lotte_dfs", "Glenmorangie Signet 46% 700ml"],
+      ["dailyshot", "글렌모렌지 시그넷 700ml"],
+      ["biccamera", "グレンモーレンジィ シグネット 46度 700ml"],
+    ],
+  ],
+  [
+    "balvenie-12-doublewood-700",
+    [
+      ["lotte_dfs", "The Balvenie 12 Year Old DoubleWood 700ml"],
+      ["dailyshot", "발베니 12년 더블우드 700ml"],
+      ["yamaya", "バルベニー ダブルウッド 12年 700ml"],
+    ],
+  ],
+  [
+    "lagavulin-distillers-edition-700",
+    [
+      ["lotte_dfs", "Lagavulin Distillers Edition 2008/2024 700ml"],
+      ["biccamera", "ラガヴーリン ディスティラーズエディション 16年 700ml"],
+    ],
+  ],
+  [
+    "ballantines-30-700",
+    [
+      ["lotte_dfs", "Ballantine's 30 Year Old 700ml"],
+      ["dailyshot", "발렌타인 30년 700ml"],
+      ["biccamera", "バランタイン 30年 700ml"],
+    ],
+  ],
+  [
+    "johnnie-walker-blue-750",
+    [
+      ["lotte_dfs", "Johnnie Walker Blue Label 750ml"],
+      ["dailyshot", "조니워커 블루라벨 750ml"],
+      ["yamaya", "ジョニーウォーカー ブルーラベル 40度 750ml"],
+    ],
+  ],
+  [
+    "dassai-45-720",
+    [
+      ["dailyshot", "닷사이 45 준마이 다이긴조 720ml"],
+      ["biccamera", "獺祭 純米大吟醸45 720ml"],
+      ["yamaya", "旭酒造 獺祭 純米大吟醸 45 四合瓶"],
+    ],
+  ],
+  [
+    "dassai-23-720",
+    [
+      ["dailyshot", "닷사이 23 720ml"],
+      ["biccamera", "獺祭 純米大吟醸 磨き二割三分 720ml 箱付"],
+    ],
+  ],
+  [
+    "kubota-manju-720",
+    [
+      ["dailyshot", "구보타 만쥬 720ml"],
+      ["yamaya", "久保田 萬寿 純米大吟醸 720ml"],
+      ["biccamera", "朝日酒造 久保田 万寿 720ml"],
+    ],
+  ],
+  [
+    "moet-imperial-brut-750",
+    [
+      ["lotte_dfs", "Moët & Chandon Impérial Brut 750ml"],
+      ["dailyshot", "모엣샹동 임페리얼 브뤼 750ml"],
+      ["yamaya", "モエ・エ・シャンドン ブリュット アンペリアル 750ml 正規品"],
+    ],
+  ],
+  [
+    "moet-rose-imperial-750",
+    [
+      ["lotte_dfs", "Moet & Chandon Rose Imperial 750ml"],
+      ["yamaya", "モエ・エ・シャンドン ロゼ アンペリアル 750ml"],
+    ],
+  ],
+  [
+    "dom-perignon-750",
+    [
+      ["lotte_dfs", "Dom Perignon Vintage 2015 750ml"],
+      ["dailyshot", "돔 페리뇽 빈티지 2015 750ml"],
+      ["biccamera", "ドン ペリニヨン 2015 750ml"],
+    ],
+  ],
+];
+
+describe("출처마다 다른 표기를 같은 제품으로 묶는다", () => {
+  for (const [productId, cases] of sameProduct) {
+    for (const [sourceId, name] of cases) {
+      it(`${sourceId}: ${name} → ${productId}`, () => {
+        assert.equal(match({ sourceId, name }), productId);
+      });
+    }
+  }
+});
+
+describe("다른 제품은 묶지 않는다", () => {
+  it("용량·숙성 연수가 다르면 null", () => {
+    assert.equal(match({ sourceId: "biccamera", name: "サントリー 山崎 12年 180ml" }), null);
+    assert.equal(match({ sourceId: "biccamera", name: "サントリー 山崎 18年 700ml" }), null);
+  });
+
+  it("변형 표시가 있으면 기본 제품이 아니다", () => {
+    assert.equal(match({ sourceId: "lotte_dfs", name: "Laphroaig 10 Year Old Cask Strength 700ml" }), null);
+    assert.equal(match({ sourceId: "lotte_dfs", name: "Lagavulin 16 Year Old 700ml" }), "lagavulin-16-700");
+  });
+
+  it("로제는 로제 제품으로 간다", () => {
+    assert.equal(match({ sourceId: "lotte_dfs", name: "Veuve Clicquot Rosé 750ml" }), "veuve-clicquot-rose-750");
+    assert.equal(match({ sourceId: "lotte_dfs", name: "Veuve Clicquot Yellow Label Brut 750ml" }), 
+      "veuve-clicquot-yellow-label-750",
+    );
+  });
+
+  it("제외 단어가 있으면 그 제품이 아니다", () => {
+    assert.equal(match({ sourceId: "yamaya", name: "黒龍 純米大吟醸 720ml" }), null);
+    assert.equal(match({ sourceId: "yamaya", name: "黒龍 大吟醸 720ml" }), "kokuryu-daiginjo-720");
+    assert.equal(match({ sourceId: "yamaya", name: "ブラントン ゴールド シングルバレル 750ml" }), null);
+  });
+
+  it("세트·애매한 표기·100종 밖은 null", () => {
+    assert.equal(match({ sourceId: "yamaya", name: "山崎 白州 飲み比べセット 700ml" }), null);
+    assert.equal(match({ sourceId: "lotte_dfs", name: "The Macallan 12 Years Old 700ml" }), null);
+    assert.equal(match({ sourceId: "biccamera", name: "サントリー 角瓶 700ml" }), null);
+    assert.equal(match({ sourceId: "dailyshot", name: "몽키 숄더 700ml" }), null);
+    assert.equal(match({ sourceId: "dailyshot", name: "" }), null);
+  });
+
+  it("히비키 하모니와 블로섬 하모니를 구분한다", () => {
+    assert.equal(match({ sourceId: "dailyshot", name: "히비키 블로섬 하모니 2025 700ml" }), 
+      "hibiki-blossom-harmony-700",
+    );
+    assert.equal(match({ sourceId: "biccamera", name: "サントリー 響 BLOSSOM HARMONY 2024 700ml" }), 
+      "hibiki-blossom-harmony-700",
+    );
+  });
+});
+
+describe("SKU·JAN·출처 전용 별칭이 이름보다 먼저다", () => {
+  const products = toMatchProducts(catalog);
+  const aliases = [
+    ...buildNameAliases(catalog),
+    { productId: "yamazaki-12-700", sourceId: "biccamera", kind: "source_sku" as const, value: "4901777000000" },
+    { productId: "hakushu-12-700", sourceId: null, kind: "jan" as const, value: "4901777111111" },
+    { productId: "hibiki-blenders-choice-700", sourceId: "yamaya", kind: "name" as const, value: "響bc" },
+  ];
+  const m = createMatcher(products, aliases);
+
+  it("출처 SKU", () => {
+    assert.equal(m({ sourceId: "biccamera", sku: "4901777000000", name: "아무 이름" }), "yamazaki-12-700");
+  });
+  it("다른 출처의 SKU는 쓰지 않는다", () => {
+    assert.equal(m({ sourceId: "yamaya", sku: "4901777000000" }), null);
+  });
+  it("JAN (하이픈 무시)", () => {
+    assert.equal(m({ sourceId: "yamaya", jan: "4901777-111111" }), "hakushu-12-700");
+  });
+  it("출처 전용 이름 별칭", () => {
+    assert.equal(m({ sourceId: "yamaya", name: "響 BC 700ml" }), "hibiki-blenders-choice-700");
+    assert.equal(m({ sourceId: "biccamera", name: "響 BC 700ml" }), null);
+  });
+});
