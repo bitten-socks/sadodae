@@ -51,6 +51,20 @@ function containsMarker(text: string, group: string[]): boolean {
   return group.some((m) => s.includes(m) || compact.includes(m.replace(/[^\p{L}\p{N}]/gu, "")));
 }
 
+/**
+ * 제외 단어 검사. 영문·숫자만으로 된 단어는 단어 경계로 찾고("ice"가 "price"에 걸리지 않게),
+ * 일본어·한글이 섞인 단어는 공백·기호를 지운 문자열에서 찾는다.
+ */
+export function hasExcludeWord(rawName: string, word: string): boolean {
+  const w = baseNormalize(word).trim();
+  if (/^[a-z0-9' .&-]+$/.test(w)) {
+    const text = baseNormalize(rawName).replace(/[^a-z0-9]+/g, " ");
+    const phrase = w.replace(/[^a-z0-9]+/g, " ").trim();
+    return ` ${text} `.includes(` ${phrase} `);
+  }
+  return normalizeName(rawName).includes(normalizeName(word));
+}
+
 export function createMatcher(products: MatchProduct[], aliases: MatchAlias[]) {
   const productById = new Map(products.map((p) => [p.id, p]));
 
@@ -70,8 +84,7 @@ export function createMatcher(products: MatchProduct[], aliases: MatchAlias[]) {
     if (volume !== null && volume !== product.volumeMl) return false;
     const age = extractAgeYears(rawName);
     if (age !== null && age !== product.ageYears) return false;
-    const normalized = normalizeName(rawName);
-    if (product.excludes.some((w) => normalized.includes(normalizeName(w)))) return false;
+    if (product.excludes.some((w) => hasExcludeWord(rawName, w))) return false;
     for (const group of VARIANT_MARKERS) {
       if (containsMarker(rawName, group) && !product.names.some((n) => containsMarker(n, group))) {
         return false;

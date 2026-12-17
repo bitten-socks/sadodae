@@ -15,7 +15,10 @@ const NOISE_WORDS = [
   "並行輸入品",
   "並行品",
   "送料無料",
+  "ギフトセット",
   "ギフト",
+  "gift set",
+  "giftset",
   "gift box",
   "giftbox",
   "with box",
@@ -33,7 +36,6 @@ export const BUNDLE_WORDS = [
   "ミニチュア",
   "ミニボトル",
   "miniature",
-  "gift set",
   "세트",
   "미니어처",
 ];
@@ -81,8 +83,9 @@ export function extractAgeYears(input: string): number | null {
   return parseInt(m[0][1], 10);
 }
 
+/** 괄호 문구와 군더더기("선물세트", "ギフト")를 지운 뒤 검사한다. "선물세트"는 낱병 선물 포장이라 세트로 보지 않는다. */
 export function hasBundleWord(input: string): boolean {
-  const s = baseNormalize(input);
+  const s = cleanText(input);
   return BUNDLE_WORDS.some((w) => s.includes(w));
 }
 

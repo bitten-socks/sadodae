@@ -15,6 +15,13 @@
       "when": 1797507660067,
       "tag": "0001_enable_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797509495167,
+      "tag": "0002_deferrable_catalog_no",
+      "breakpoints": true
     }
   ]
 }

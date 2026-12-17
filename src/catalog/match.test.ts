@@ -213,3 +213,29 @@ describe("SKU·JAN·출처 전용 별칭이 이름보다 먼저다", () => {
     assert.equal(m({ sourceId: "biccamera", name: "響 BC 700ml" }), null);
   });
 });
+
+describe("코드 리뷰에서 나온 경우", () => {
+  it("블랑톤 스트레이트 프롬 더 배럴은 닛카 프롬 더 배럴이 아니다", () => {
+    assert.equal(match({ sourceId: "dailyshot", name: "블랑톤 스트레이트 프롬 더 배럴" }), null);
+    assert.equal(match({ sourceId: "yamaya", name: "ブラントン ストレート・フロム・ザ・バレル" }), null);
+    assert.equal(match({ sourceId: "yamaya", name: "ニッカ フロム・ザ・バレル 500ml" }), "nikka-from-the-barrel-500");
+  });
+
+  it("선물세트·ギフトセット 낱병은 매칭한다", () => {
+    assert.equal(match({ sourceId: "dailyshot", name: "발렌타인 21년 선물세트 700ml" }), "ballantines-21-700");
+    assert.equal(match({ sourceId: "yamaya", name: "バランタイン 21年 ギフトセット 700ml" }), "ballantines-21-700");
+    assert.equal(match({ sourceId: "yamaya", name: "山崎 白州 飲み比べセット 700ml" }), null);
+  });
+
+  it("면세점 전용 변형판은 기본 제품이 아니다", () => {
+    assert.equal(match({ sourceId: "lotte_dfs", name: "Suntory Hibiki Japanese Harmony Master's Select 700ml" }), null);
+    assert.equal(match({ sourceId: "lotte_dfs", name: "Johnnie Walker Blue Label Ghost and Rare 750ml" }), null);
+    assert.equal(match({ sourceId: "lotte_dfs", name: "Royal Salute 21 Year Old The Malts Blend 700ml" }), null);
+    assert.equal(match({ sourceId: "lotte_dfs", name: "Royal Salute 21 Year Old Signature Blend 700ml" }), "royal-salute-21-700");
+  });
+
+  it("짧은 영문 제외 단어는 단어 단위로만 걸린다", () => {
+    assert.equal(match({ sourceId: "lotte_dfs", name: "Moët & Chandon Impérial Brut 750ml - Best Price" }), "moet-imperial-brut-750");
+    assert.equal(match({ sourceId: "lotte_dfs", name: "Moët & Chandon Ice Impérial 750ml" }), null);
+  });
+});

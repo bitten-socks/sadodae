@@ -2,10 +2,12 @@
 // 실행: npm run db:seed  (.env.local의 DATABASE_URL 사용)
 //
 // - products, sources: id 기준 upsert
+// - catalog.json에서 빠진 제품은 지운다. catalog_no 유일 검사는 커밋 때 하므로(0002 마이그레이션) 번호를 다시 매겨도 된다.
+//   1단계에서 가격 테이블이 생기면 가격이 있는 제품은 FK 때문에 지워지지 않고 시드가 멈춘다 (가격 원본 보존, spec §9-4).
 // - product_aliases: 공용 이름 별칭(source_id 없음, kind=name)만 다시 만든다.
 //   1단계 수집기가 넣는 출처별 SKU·JAN·이름 별칭은 건드리지 않는다.
 import { config } from "dotenv";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import catalogJson from "../data/catalog.json";
@@ -42,6 +44,12 @@ async function main() {
             url: sql`excluded.url`,
           },
         });
+
+      const removed = await tx
+        .delete(products)
+        .where(notInArray(products.id, catalog.map((e) => e.id)))
+        .returning({ id: products.id });
+      if (removed.length > 0) console.log(`카탈로그에서 빠진 제품 삭제: ${removed.map((r) => r.id).join(", ")}`);
 
       await tx
         .insert(products)
