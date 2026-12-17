@@ -239,3 +239,46 @@ describe("코드 리뷰에서 나온 경우", () => {
     assert.equal(match({ sourceId: "lotte_dfs", name: "Moët & Chandon Ice Impérial 750ml" }), null);
   });
 });
+
+// 2026-12-18 신라면세점 실제 수집 표기 (1단계)
+describe("면세점 실제 표기: 에디션·마감 변형은 기본 제품이 아니다", () => {
+  const cases: Array<[string, string | null]> = [
+    ["발렌타인 30년 700ml", "ballantines-30-700"],
+    ["조니워커 블루 750ml", "johnnie-walker-blue-750"],
+    ["산토리 하쿠슈 DR 700ml", "hakushu-nv-700"],
+    ["글렌모렌지 인피니타 18년 700ml", "glenmorangie-18-700"],
+    ["닷사이 23 페이퍼 박스 720ml", "dassai-23-720"],
+    ["조니워커 블루 라벨 양띠 에디션 750ml", null],
+    ["발렌타인 21년 아티스트 에디션 5 700ml", null],
+    ["로얄살루트 21년 피티드 블렌드 700ml", null],
+    ["글렌피딕 15년 셰리 캐스크 피니쉬 700ml", null],
+    ["글렌피딕 18년 벳4 퍼페추얼 컬렉션 700ml", null],
+    ["산토리 야마자키 코게이 700ml", null],
+    ["카노스케 싱글몰트 2026 리미티드 700ml", null],
+    ["시그나토리 글렌리벳 2006 CS 18년 700ml", null],
+    ["닷사이 23 원심분리 720ml", null],
+    ["발렌타인 21년 글렌버기 700ml", null],
+    ["아벨라워 21년 700ml", null],
+  ];
+  for (const [name, expected] of cases) {
+    it(`${name} → ${expected ?? "없음"}`, () => {
+      assert.equal(match({ sourceId: "shilla_dfs", name }), expected);
+    });
+  }
+
+  it("'cs'는 단어일 때만 변형 표시다 (chivas·classic 안의 글자는 아님)", () => {
+    assert.equal(match({ sourceId: "shilla_dfs", name: "시바스리갈 18년산 700ml" }), "chivas-regal-18-700");
+  });
+});
+
+describe("면세점 실제 표기: 한글 표기 차이", () => {
+  it("우거다일·옐로우 레이블·뀌베", () => {
+    assert.equal(match({ sourceId: "shilla_dfs", name: "아드벡 우거다일 700ml" }), "ardbeg-uigeadail-700");
+    assert.equal(match({ sourceId: "shilla_dfs", name: "뵈브 클리코 옐로우 레이블 750ml" }), "veuve-clicquot-yellow-label-750");
+    assert.equal(match({ sourceId: "shilla_dfs", name: "볼랭저 스페셜 뀌베 브뤼 750ml" }), "bollinger-special-cuvee-750");
+  });
+
+  it("용량이 다르면 다른 제품 (블랑톤 700ml ≠ 카탈로그 750ml)", () => {
+    assert.equal(match({ sourceId: "shilla_dfs", name: "블랑톤 오리지널 싱글배럴 700ml" }), null);
+  });
+});

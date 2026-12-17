@@ -34,7 +34,17 @@ async function main() {
     await db.transaction(async (tx) => {
       await tx
         .insert(sources)
-        .values(sourceList.map((s) => ({ ...s })))
+        .values(
+          sourceList.map((s) => ({
+            id: s.id,
+            name: s.name,
+            country: s.country,
+            currency: s.currency,
+            url: s.url,
+            termsCheckedAt: s.termsCheckedAt ? new Date(`${s.termsCheckedAt}T00:00:00+09:00`) : null,
+            termsNote: s.termsNote,
+          })),
+        )
         .onConflictDoUpdate({
           target: sources.id,
           set: {
@@ -42,6 +52,8 @@ async function main() {
             country: sql`excluded.country`,
             currency: sql`excluded.currency`,
             url: sql`excluded.url`,
+            termsCheckedAt: sql`excluded.terms_checked_at`,
+            termsNote: sql`excluded.terms_note`,
           },
         });
 

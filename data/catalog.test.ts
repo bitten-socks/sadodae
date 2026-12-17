@@ -75,11 +75,35 @@ describe("data/catalog.json", () => {
 });
 
 describe("data/sources.json", () => {
-  it("면세점 4곳, 데일리샷, 일본 체인 3곳", () => {
+  it("면세점 4곳, 데일리샷, 일본 체인 3곳, 라쿠텐, 직접 조사", () => {
     assert.deepEqual(
       sources.map((s) => s.id).sort(),
-      ["biccamera", "dailyshot", "hyundai_dfs", "lotte_dfs", "shilla_dfs", "ssg_dfs", "yamaya", "yodobashi"].sort(),
+      [
+        "biccamera",
+        "dailyshot",
+        "hyundai_dfs",
+        "lotte_dfs",
+        "manual_survey",
+        "rakuten_ichiba",
+        "shilla_dfs",
+        "ssg_dfs",
+        "yamaya",
+        "yodobashi",
+      ].sort(),
     );
+  });
+
+  it("약관 확인 결과가 있다 (spec §8-⑤)", () => {
+    for (const s of sources) {
+      assert.ok(["auto", "manual", "off"].includes(s.collect), s.id);
+      assert.ok(s.termsNote.length > 0, s.id);
+      if (s.collect === "auto") assert.match(s.termsCheckedAt ?? "", /^\d{4}-\d{2}-\d{2}$/, s.id);
+    }
+  });
+
+  it("robots.txt·약관상 수집하지 않기로 한 곳은 자동 수집이 꺼져 있다", () => {
+    const auto = sources.filter((s) => s.collect === "auto").map((s) => s.id).sort();
+    assert.deepEqual(auto, ["rakuten_ichiba", "shilla_dfs"]);
   });
 
   it("통화가 국가와 맞다", () => {

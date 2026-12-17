@@ -1,0 +1,88 @@
+// 직접 조사 가격 CSV를 prices에 넣는다 (kind = manual, source = manual_survey).
+//   npm run import:manual -- data/manual-prices/2026-12-20-fukuoka.csv [--dry-run]
+// 형식은 src/collectors/manual.ts 참고. 같은 날짜·매장·제품은 한 번만 들어간다(다시 실행해도 안전).
+import { readFileSync } from "node:fs";
+import { config } from "dotenv";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { parseManualCsv } from "../src/collectors/manual";
+import { prices, products, stores } from "../src/db/schema";
+
+config({ path: ".env.local" });
+
+const SOURCE_ID = "manual_survey";
+
+async function main() {
+  const args = process.argv.slice(2);
+  const dryRun = args.includes("--dry-run");
+  const files = args.filter((a) => a !== "--dry-run");
+  if (files.length === 0) throw new Error("CSV 파일 경로를 주세요");
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL이 없습니다");
+
+  const client = postgres(url, { prepare: false, max: 1 });
+  const db = drizzle(client);
+  try {
+    const ids = new Set((await db.select({ id: products.id }).from(products)).map((r) => r.id));
+    let total = 0;
+    for (const file of files) {
+      const { rows, errors } = parseManualCsv(readFileSync(file, "utf8"), ids);
+      if (errors.length > 0) {
+        console.error(`${file}\n${errors.join("\n")}`);
+        process.exitCode = 1;
+        continue;
+      }
+      if (dryRun) {
+        console.log(`${file}: ${rows.length}행 (dry run)`);
+        continue;
+      }
+      const inserted = await db.transaction(async (tx) => {
+        const storeRows = await tx
+          .insert(stores)
+          .values([...new Map(rows.map((r) => [r.storeCode, r])).values()].map((r) => ({
+            sourceId: SOURCE_ID,
+            code: r.storeCode,
+            name: r.storeName,
+            city: r.city,
+          })))
+          .onConflictDoUpdate({
+            target: [stores.sourceId, stores.code],
+            set: { name: sql`excluded.name`, city: sql`excluded.city` },
+          })
+          .returning({ id: stores.id, code: stores.code });
+        const storeId = new Map(storeRows.map((s) => [s.code, s.id]));
+        const res = await tx
+          .insert(prices)
+          .values(
+            rows.map((r) => ({
+              productId: r.productId,
+              sourceId: SOURCE_ID,
+              storeId: storeId.get(r.storeCode) ?? null,
+              collectedOn: r.date,
+              currency: r.currency,
+              price: r.price,
+              kind: "manual" as const,
+              taxIncluded: r.taxIncluded,
+              sourceSku: r.productId,
+              sourceName: r.note ? `직접 조사: ${r.note}` : "직접 조사",
+              url: r.url,
+            })),
+          )
+          .onConflictDoNothing()
+          .returning({ id: prices.id });
+        return res.length;
+      });
+      console.log(`${file}: ${rows.length}행 중 새로 ${inserted}행`);
+      total += inserted;
+    }
+    console.log(`완료: 새 가격 ${total}행`);
+  } finally {
+    await client.end();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

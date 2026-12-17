@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { MANUAL_HEADER, parseManualCsv, splitCsvLine } from "./manual";
+
+const ids = new Set(["yamazaki-12-700"]);
+
+describe("직접 조사 CSV", () => {
+  it("올바른 줄을 읽는다", () => {
+    const { rows, errors } = parseManualCsv(
+      `${MANUAL_HEADER}\n2026-12-20,yamazaki-12-700,biccamera-tenjin,빅카메라 텐진,fukuoka,16500,JPY,true,,"매대, 1병 남음"\n`,
+      ids,
+    );
+    assert.deepEqual(errors, []);
+    assert.deepEqual(rows[0], {
+      date: "2026-12-20",
+      productId: "yamazaki-12-700",
+      storeCode: "biccamera-tenjin",
+      storeName: "빅카메라 텐진",
+      city: "fukuoka",
+      price: 16500,
+      currency: "JPY",
+      taxIncluded: true,
+      url: null,
+      note: "매대, 1병 남음",
+    });
+  });
+
+  it("잘못된 줄은 행 번호와 함께 알리고 건너뛴다", () => {
+    const { rows, errors } = parseManualCsv(
+      [
+        MANUAL_HEADER,
+        "2026/12/20,yamazaki-12-700,a,A,,1,JPY,,,",
+        "2026-12-20,unknown,a,A,,1,JPY,,,",
+        "2026-12-20,yamazaki-12-700,a,A,sapporo,1,JPY,,,",
+        "2026-12-20,yamazaki-12-700,a,A,,0,JPY,,,",
+        "# 주석",
+      ].join("\n"),
+      ids,
+    );
+    assert.equal(rows.length, 0);
+    assert.equal(errors.length, 4);
+    assert.match(errors[0], /^2행/);
+  });
+
+  it("머리글이 다르면 읽지 않는다", () => {
+    assert.equal(parseManualCsv("a,b\n", ids).errors.length, 1);
+  });
+
+  it("따옴표 안의 쉼표와 따옴표", () => {
+    assert.deepEqual(splitCsvLine('a,"b, ""c""",d'), ["a", 'b, "c"', "d"]);
+  });
+});

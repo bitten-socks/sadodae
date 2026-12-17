@@ -1,0 +1,116 @@
+{
+ "pagination": {
+  "pageSize": 160,
+  "sort": "topSelling",
+  "currentPage": 0,
+  "totalNumberOfResults": 669,
+  "numberOfPages": 5
+ },
+ "results": [
+  {
+   "code": "6056434",
+   "skuNo": "046131000071",
+   "name": "발렌타인 30년 700ml",
+   "productNameForDisp": "발렌타인 30년 700ml",
+   "brandName": "발렌타인",
+   "setProductYn": false,
+   "productCapacity": 700,
+   "userPrice": {
+    "salePrice": 447,
+    "guestPrice": 295.02,
+    "discountPrice": 295.02
+   },
+   "galleryImages": [
+    {
+     "320X": {
+      "url": "https://image2.shilladfs.com/files/product3/2026/09/19/046131000071_20260919_11283681_12_046131000071_1.JPG"
+     }
+    }
+   ]
+  },
+  {
+   "code": "287148",
+   "skuNo": "046331000002",
+   "name": "조니워커 블루 750ml",
+   "productNameForDisp": "조니워커 블루 750ml",
+   "brandName": "조니워커",
+   "setProductYn": false,
+   "productCapacity": 750,
+   "userPrice": {
+    "salePrice": 227,
+    "guestPrice": 215.65,
+    "discountPrice": 215.65
+   },
+   "galleryImages": [
+    {
+     "320X": {
+      "url": "https://image1.shilladfs.com/files/product3/2026/06/04/046331000002_20260604_09370658_12_046331000002_14.JPG"
+     }
+    }
+   ]
+  },
+  {
+   "code": "5563230",
+   "skuNo": "110231000040",
+   "name": "로얄살루트 마이애미 폴로 에디션 700ml",
+   "productNameForDisp": "로얄살루트 마이애미 폴로 에디션 700ml",
+   "brandName": "로얄살루트",
+   "setProductYn": false,
+   "productCapacity": 700,
+   "userPrice": {
+    "salePrice": 194,
+    "guestPrice": 174.6,
+    "discountPrice": 174.6
+   },
+   "galleryImages": [
+    {
+     "320X": {
+      "url": "https://image2.shilladfs.com/files/product2/2024/12/31/110231000040_20241231_14340411_12_110231000040_1.JPG"
+     }
+    }
+   ]
+  },
+  {
+   "code": "9999999",
+   "skuNo": "110231000040",
+   "name": "로얄살루트 마이애미 폴로 에디션 700ml",
+   "productNameForDisp": "테스트 세트 700ml",
+   "brandName": "로얄살루트",
+   "setProductYn": true,
+   "productCapacity": 700,
+   "userPrice": {
+    "salePrice": 194,
+    "guestPrice": 174.6,
+    "discountPrice": 174.6
+   },
+   "galleryImages": [
+    {
+     "320X": {
+      "url": "https://image2.shilladfs.com/files/product2/2024/12/31/110231000040_20241231_14340411_12_110231000040_1.JPG"
+     }
+    }
+   ]
+  },
+  {
+   "code": "8888888",
+   "skuNo": "110231000040",
+   "name": "로얄살루트 마이애미 폴로 에디션 700ml",
+   "productNameForDisp": "로얄살루트 마이애미 폴로 에디션 700ml",
+   "brandName": "로얄살루트",
+   "setProductYn": false,
+   "productCapacity": 700,
+   "userPrice": {
+    "salePrice": null,
+    "guestPrice": null,
+    "discountPrice": null
+   },
+   "galleryImages": [
+    {
+     "320X": {
+      "url": "https://image2.shilladfs.com/files/product2/2024/12/31/110231000040_20241231_14340411_12_110231000040_1.JPG"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,10 +1,12 @@
 [
-  {"id":"lotte_dfs","name":"롯데면세점","country":"KR","currency":"USD","url":"https://kor.lottedfs.com"},
-  {"id":"shilla_dfs","name":"신라면세점","country":"KR","currency":"USD","url":"https://www.shilladfs.com"},
-  {"id":"ssg_dfs","name":"신세계면세점","country":"KR","currency":"USD","url":"https://www.ssgdfs.com"},
-  {"id":"hyundai_dfs","name":"현대백화점면세점","country":"KR","currency":"USD","url":"https://www.hddfs.com"},
-  {"id":"dailyshot","name":"데일리샷","country":"KR","currency":"KRW","url":"https://dailyshot.co"},
-  {"id":"biccamera","name":"빅카메라","country":"JP","currency":"JPY","url":"https://www.biccamera.com"},
-  {"id":"yodobashi","name":"요도바시카메라","country":"JP","currency":"JPY","url":"https://www.yodobashi.com"},
-  {"id":"yamaya","name":"야마야","country":"JP","currency":"JPY","url":"https://www.yamaya.jp"}
+  {"id":"lotte_dfs","name":"롯데면세점","country":"KR","currency":"USD","url":"https://kor.lottedfs.com","collect":"off","termsCheckedAt":"2026-12-17","termsNote":"robots.txt가 일반 크롤러(*)에 Disallow: /. 약관 제21조② 영리목적 복제 금지. 수집 안 함 (docs/sources-terms.md)"},
+  {"id":"shilla_dfs","name":"신라면세점","country":"KR","currency":"USD","url":"https://www.shilladfs.com","collect":"auto","termsCheckedAt":"2026-12-17","termsNote":"robots.txt 허용, Crawl-delay 5. 약관에 크롤링 조항 없음, 제26조② 영리목적 복제 금지. 하루 1회·5초 간격·출처 표시로 가격만 수집"},
+  {"id":"ssg_dfs","name":"신세계면세점","country":"KR","currency":"USD","url":"https://www.ssgdfs.com","collect":"off","termsCheckedAt":"2026-12-18","termsNote":"robots.txt Allow: /. 약관에 크롤링 조항 없음, 영리목적 복제 금지. 프로그램 요청에 HTTP 406(봇 차단)이라 우회하지 않고 끔"},
+  {"id":"hyundai_dfs","name":"현대백화점면세점","country":"KR","currency":"USD","url":"https://www.hddfs.com","collect":"off","termsCheckedAt":"2026-12-17","termsNote":"robots.txt가 일반 크롤러(*)에 Disallow: /. 약관 제7조③-3 매크로 프로그램 금지. 수집 안 함"},
+  {"id":"dailyshot","name":"데일리샷","country":"KR","currency":"KRW","url":"https://dailyshot.co","collect":"off","termsCheckedAt":"2026-12-17","termsNote":"robots.txt 허용, 비로그인 가격 노출. 약관 제23조①(11) 동의 없는 영리 이용 금지, 경쟁 관계. 수집 안 함, 제휴로 전환 검토"},
+  {"id":"biccamera","name":"빅카메라","country":"JP","currency":"JPY","url":"https://www.biccamera.com","collect":"manual","termsCheckedAt":"2026-12-17","termsNote":"한국·미국 IP에서 접속 불가(해외 IP 차단 추정), 약관 확인 불가. 수동 조사만"},
+  {"id":"yodobashi","name":"요도바시카메라","country":"JP","currency":"JPY","url":"https://www.yodobashi.com","collect":"manual","termsCheckedAt":"2026-12-17","termsNote":"한국·미국 IP에서 접속 불가(해외 IP 차단 추정), 약관 확인 불가. 수동 조사만"},
+  {"id":"yamaya","name":"야마야","country":"JP","currency":"JPY","url":"https://www.yamaya.jp","collect":"manual","termsCheckedAt":"2026-12-17","termsNote":"한국·미국 IP에서 접속 불가(해외 IP 차단 추정), 약관 확인 불가. 수동 조사만"},
+  {"id":"rakuten_ichiba","name":"라쿠텐 이치바","country":"JP","currency":"JPY","url":"https://www.rakuten.co.jp","collect":"auto","termsCheckedAt":"2026-12-18","termsNote":"공식 API(Rakuten Web Service). 이용 규약·크레딧 표시 의무는 docs/sources-terms.md 참고"},
+  {"id":"manual_survey","name":"직접 조사","country":"JP","currency":"JPY","url":"https://github.com/bitten-socks/sadodae/tree/main/data/manual-prices","collect":"manual","termsCheckedAt":null,"termsNote":"운영자가 매장·온라인몰에서 직접 확인한 가격 (data/manual-prices/*.csv)"}
 ]

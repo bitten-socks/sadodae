@@ -28,6 +28,10 @@ export interface CatalogSource {
   country: "KR" | "JP";
   currency: string;
   url: string;
+  /** auto = 예약 수집, manual = 직접 조사 CSV만, off = 수집 안 함 (docs/sources-terms.md) */
+  collect: "auto" | "manual" | "off";
+  termsCheckedAt: string | null; // YYYY-MM-DD
+  termsNote: string;
 }
 
 /** 별칭 조각에서 빼는 단어. 판매처 표기에 자주 빠진다. */

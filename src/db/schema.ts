@@ -1,10 +1,14 @@
 import {
+  bigserial,
   boolean,
   check,
+  date,
   index,
   integer,
+  numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -97,6 +101,101 @@ export const productAliases = pgTable(
     unique("product_aliases_key").on(t.sourceId, t.kind, t.value).nullsNotDistinct(),
     index("product_aliases_product_idx").on(t.productId),
   ],
+);
+
+// ── 1단계: 가격 수집 (spec §6-2, §9-2) ──────────────────────────────
+
+export const cityEnum = pgEnum("city", ["fukuoka", "osaka", "tokyo"]);
+
+// 가격이 붙는 매장. 라쿠텐은 입점 가게(shopCode), 4단계부터는 실제 매장.
+// 온라인 몰이 하나뿐인 출처(면세점)는 store 없이 기록한다.
+export const stores = pgTable(
+  "stores",
+  {
+    id: serial("id").primaryKey(),
+    sourceId: text("source_id")
+      .notNull()
+      .references(() => sources.id),
+    code: text("code").notNull(), // 출처 안에서의 매장 코드
+    name: text("name").notNull(),
+    city: cityEnum("city"),
+    url: text("url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("stores_source_code").on(t.sourceId, t.code)],
+);
+
+export const runStatusEnum = pgEnum("run_status", ["running", "ok", "partial", "failed"]);
+
+// 수집 실행 기록. 실패 감지와 커버리지 추적에 쓴다.
+export const collectRuns = pgTable(
+  "collect_runs",
+  {
+    id: serial("id").primaryKey(),
+    sourceId: text("source_id")
+      .notNull()
+      .references(() => sources.id),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    status: runStatusEnum("status").notNull().default("running"),
+    fetched: integer("fetched").notNull().default(0), // 출처에서 받은 상품 수
+    matched: integer("matched").notNull().default(0), // 100종으로 묶인 상품 수
+    productsCovered: integer("products_covered").notNull().default(0), // 가격이 생긴 제품 수
+    error: text("error"),
+  },
+  (t) => [index("collect_runs_source_idx").on(t.sourceId, t.startedAt)],
+);
+
+export const priceKindEnum = pgEnum("price_kind", [
+  "online", // 온라인몰·API 가격
+  "manual", // 직접 조사
+]);
+
+// 수집한 가격 원본. 지우지 않는다 (spec §9-4). 제품을 지우려 해도 가격이 있으면 막힌다.
+export const prices = pgTable(
+  "prices",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    sourceId: text("source_id")
+      .notNull()
+      .references(() => sources.id, { onDelete: "restrict" }),
+    storeId: integer("store_id").references(() => stores.id, { onDelete: "restrict" }),
+    runId: integer("run_id").references(() => collectRuns.id, { onDelete: "restrict" }),
+    collectedOn: date("collected_on", { mode: "string" }).notNull(), // KST 날짜
+    collectedAt: timestamp("collected_at", { withTimezone: true }).notNull().defaultNow(),
+    currency: text("currency").notNull(), // USD, JPY, KRW
+    price: numeric("price", { precision: 12, scale: 2, mode: "number" }).notNull(), // 판매가
+    listPrice: numeric("list_price", { precision: 12, scale: 2, mode: "number" }), // 할인 전 가격
+    kind: priceKindEnum("kind").notNull(),
+    taxIncluded: boolean("tax_included"),
+    sourceSku: text("source_sku").notNull(),
+    sourceName: text("source_name").notNull(), // 출처의 원래 표기
+    url: text("url"),
+  },
+  (t) => [
+    unique("prices_daily_key")
+      .on(t.sourceId, t.storeId, t.sourceSku, t.collectedOn)
+      .nullsNotDistinct(),
+    check("price_positive", sql`${t.price} > 0`),
+    index("prices_product_date_idx").on(t.productId, t.collectedOn),
+  ],
+);
+
+// 날짜별 환율. 엔화 가격 변화와 환율 변화를 나눠 보기 위해 저장한다 (spec §1-2, §9-3).
+export const fxRates = pgTable(
+  "fx_rates",
+  {
+    rateDate: date("rate_date", { mode: "string" }).notNull(), // 이 값을 쓰는 날짜 (KST)
+    quote: text("quote").notNull(), // USD, JPY
+    krwPerUnit: numeric("krw_per_unit", { precision: 14, scale: 6, mode: "number" }).notNull(),
+    source: text("source").notNull(),
+    publishedOn: date("published_on", { mode: "string" }).notNull(), // 출처가 공시한 날짜 (주말이면 직전 영업일)
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.rateDate, t.quote] })],
 );
 
 export type Product = typeof products.$inferSelect;

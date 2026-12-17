@@ -1,0 +1,83 @@
+// 직접 조사 가격 CSV (data/manual-prices/*.csv) 읽기.
+// 일본 체인(빅카메라·요도바시·야마야)은 해외에서 접속이 막혀 자동 수집하지 않는다 → 매장·온라인몰에서 본 가격을 손으로 적는다.
+//
+// 열: date,product_id,store_code,store_name,city,price,currency,tax_included,url,note
+//   date          확인한 날짜 (YYYY-MM-DD)
+//   product_id    data/catalog.json의 id
+//   store_code    매장 코드 (예: biccamera-tenjin). 같은 매장은 늘 같은 코드
+//   city          fukuoka / osaka / tokyo / 빈칸(온라인)
+//   tax_included  true / false / 빈칸
+
+export interface ManualRow {
+  date: string;
+  productId: string;
+  storeCode: string;
+  storeName: string;
+  city: "fukuoka" | "osaka" | "tokyo" | null;
+  price: number;
+  currency: "JPY" | "KRW" | "USD";
+  taxIncluded: boolean | null;
+  url: string | null;
+  note: string | null;
+}
+
+export const MANUAL_HEADER = "date,product_id,store_code,store_name,city,price,currency,tax_included,url,note";
+
+/** 따옴표("…")로 감싼 칸의 쉼표·따옴표("")를 처리하는 작은 CSV 줄 분리기. */
+export function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") {
+      out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out.map((s) => s.trim());
+}
+
+export function parseManualCsv(text: string, productIds: Set<string>): { rows: ManualRow[]; errors: string[] } {
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
+  const rows: ManualRow[] = [];
+  const errors: string[] = [];
+  if (lines[0]?.trim() !== MANUAL_HEADER) {
+    return { rows, errors: [`첫 줄이 "${MANUAL_HEADER}"가 아닙니다`] };
+  }
+  lines.slice(1).forEach((line, idx) => {
+    if (!line.trim() || line.startsWith("#")) return;
+    const n = idx + 2;
+    const [date, productId, storeCode, storeName, city, price, currency, tax, url, note] = splitCsvLine(line);
+    const err = (msg: string) => errors.push(`${n}행: ${msg}`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) return err(`날짜 형식 ${date}`);
+    if (!productIds.has(productId)) return err(`카탈로그에 없는 제품 ${productId}`);
+    if (!storeCode || !storeName) return err("매장 코드·이름이 비었음");
+    if (city && !["fukuoka", "osaka", "tokyo"].includes(city)) return err(`도시 ${city}`);
+    const p = Number(price);
+    if (!(p > 0)) return err(`가격 ${price}`);
+    if (!["JPY", "KRW", "USD"].includes(currency)) return err(`통화 ${currency}`);
+    if (tax && !["true", "false"].includes(tax)) return err(`tax_included ${tax}`);
+    rows.push({
+      date,
+      productId,
+      storeCode,
+      storeName,
+      city: (city || null) as ManualRow["city"],
+      price: p,
+      currency: currency as ManualRow["currency"],
+      taxIncluded: tax ? tax === "true" : null,
+      url: url || null,
+      note: note || null,
+    });
+  });
+  return { rows, errors };
+}

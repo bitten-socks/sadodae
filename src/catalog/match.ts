@@ -45,6 +45,33 @@ const VARIANT_MARKERS: string[][] = [
   ["distillers edition", "ディスティラーズエディション", "디스틸러스에디션", "디스틸러스 에디션"],
 ];
 
+/**
+ * 한정판·마감 변형 표시. 출처 표기에 있는데 제품 이름 어디에도 없으면 다른 제품으로 본다.
+ * 면세점은 같은 이름에 에디션·캐스크 피니시·피티드 변형을 많이 판다
+ * (1단계 신라 수집에서 확인: "로얄살루트 21년 피티드 블렌드", "글렌피딕 15년 셰리 캐스크 피니쉬").
+ * 영문은 단어 단위로 찾는다(hasExcludeWord).
+ */
+const EDITION_MARKERS = [
+  "edition",
+  "에디션",
+  "エディション",
+  "limited",
+  "리미티드",
+  "リミテッド",
+  "限定",
+  "finish",
+  "피니쉬",
+  "피니시",
+  "フィニッシュ",
+  "peated",
+  "피티드",
+  "ピーテッド",
+  "special release",
+  "cs",
+  "원심분리",
+  "遠心分離",
+];
+
 function containsMarker(text: string, group: string[]): boolean {
   const s = baseNormalize(text).replace(/\s+/g, " ");
   const compact = s.replace(/[^\p{L}\p{N}]/gu, "");
@@ -85,6 +112,9 @@ export function createMatcher(products: MatchProduct[], aliases: MatchAlias[]) {
     const age = extractAgeYears(rawName);
     if (age !== null && age !== product.ageYears) return false;
     if (product.excludes.some((w) => hasExcludeWord(rawName, w))) return false;
+    for (const m of EDITION_MARKERS) {
+      if (hasExcludeWord(rawName, m) && !product.names.some((n) => hasExcludeWord(n, m))) return false;
+    }
     for (const group of VARIANT_MARKERS) {
       if (containsMarker(rawName, group) && !product.names.some((n) => containsMarker(n, group))) {
         return false;
