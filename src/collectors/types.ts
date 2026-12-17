@@ -16,6 +16,7 @@ export interface RawOffer {
   name: string; // 출처의 원래 표기
   price: number; // 판매가
   listPrice?: number | null; // 할인 전 가격
+  memberPrice?: number | null; // 회원 혜택가 (적립금 등 조건부)
   currency: Currency;
   taxIncluded?: boolean | null;
   url?: string | null;

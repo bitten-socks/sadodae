@@ -22,6 +22,13 @@ describe("parseShillaPage", () => {
     assert.match(b30.imageUrl ?? "", /^https:\/\/image\d\.shilladfs\.com\//);
   });
 
+  it("적립금 사용가(화면 표시가)는 판매가보다 낮을 때만 member_price로 따로 남긴다", () => {
+    const blue = offers.find((o) => o.name === "조니워커 블루 750ml");
+    assert.equal(blue?.price, 215.65);
+    assert.equal(blue?.memberPrice, 158.93);
+    assert.equal(offers.find((o) => o.name === "발렌타인 30년 700ml")?.memberPrice, null);
+  });
+
   it("응답 구조가 바뀌면 오류를 낸다", () => {
     assert.throws(() => parseShillaPage({} as never), /구조가 바뀜/);
   });

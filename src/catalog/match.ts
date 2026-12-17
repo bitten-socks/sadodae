@@ -72,6 +72,17 @@ const EDITION_MARKERS = [
   "遠心分離",
 ];
 
+/**
+ * 판매처가 붙이는 구매 제한·기간 문구. "限定"이 들어 있지만 한정판 표시가 아니다.
+ * 예) 【数量限定】, お一人様1本限定, 期間限定セール
+ */
+const SALES_LIMIT_RE =
+  /数量限定|本数限定|期間限定|(?:お一人様|おひとり様|先着)[^\s】\]]{0,8}限定|\d+\s*本\s*限定/g;
+
+export function stripSalesPhrases(text: string): string {
+  return text.normalize("NFKC").replace(SALES_LIMIT_RE, " ");
+}
+
 function containsMarker(text: string, group: string[]): boolean {
   const s = baseNormalize(text).replace(/\s+/g, " ");
   const compact = s.replace(/[^\p{L}\p{N}]/gu, "");
@@ -112,8 +123,9 @@ export function createMatcher(products: MatchProduct[], aliases: MatchAlias[]) {
     const age = extractAgeYears(rawName);
     if (age !== null && age !== product.ageYears) return false;
     if (product.excludes.some((w) => hasExcludeWord(rawName, w))) return false;
+    const markerName = stripSalesPhrases(rawName);
     for (const m of EDITION_MARKERS) {
-      if (hasExcludeWord(rawName, m) && !product.names.some((n) => hasExcludeWord(n, m))) return false;
+      if (hasExcludeWord(markerName, m) && !product.names.some((n) => hasExcludeWord(n, m))) return false;
     }
     for (const group of VARIANT_MARKERS) {
       if (containsMarker(rawName, group) && !product.names.some((n) => containsMarker(n, group))) {
@@ -151,13 +163,23 @@ export function createMatcher(products: MatchProduct[], aliases: MatchAlias[]) {
   }
 
   /** 출처 SKU → JAN → 출처 전용 이름 → 공용 이름 순서로 찾는다. 100종 밖이면 null. */
+  /**
+   * SKU·JAN으로 찾은 제품도 표기가 주어지면 용량·연수·변형 규칙을 다시 확인한다.
+   * 수집기가 이름 매칭으로 자동 추가한 별칭이 틀렸다면, 매칭 규칙을 고치는 즉시 바로잡히게 하려는 것.
+   */
+  function acceptExact(hit: string | null, rawName: string | null | undefined): string | null {
+    if (!hit || !rawName) return hit;
+    const product = productById.get(hit);
+    return product && isCompatible(product, rawName) ? hit : null;
+  }
+
   return function matchProduct(input: MatchInput): string | null {
     if (input.sku) {
-      const hit = lookupExact("source_sku", input.sourceId, input.sku.trim());
+      const hit = acceptExact(lookupExact("source_sku", input.sourceId, input.sku.trim()), input.name);
       if (hit) return hit;
     }
     if (input.jan) {
-      const hit = lookupExact("jan", input.sourceId, input.jan.replace(/\D/g, ""));
+      const hit = acceptExact(lookupExact("jan", input.sourceId, input.jan.replace(/\D/g, "")), input.name);
       if (hit) return hit;
     }
     if (input.name) return matchByName(input.sourceId, input.name);

@@ -1,0 +1,1 @@
+ALTER TABLE "prices" ADD COLUMN "member_price" numeric(12, 2);

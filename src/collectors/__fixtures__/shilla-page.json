@@ -18,7 +18,8 @@
    "userPrice": {
     "salePrice": 447,
     "guestPrice": 295.02,
-    "discountPrice": 295.02
+    "discountPrice": 295.02,
+    "mileageDcPrice": 295.02
    },
    "galleryImages": [
     {
@@ -39,7 +40,8 @@
    "userPrice": {
     "salePrice": 227,
     "guestPrice": 215.65,
-    "discountPrice": 215.65
+    "discountPrice": 215.65,
+    "mileageDcPrice": 158.93405
    },
    "galleryImages": [
     {
@@ -60,7 +62,8 @@
    "userPrice": {
     "salePrice": 194,
     "guestPrice": 174.6,
-    "discountPrice": 174.6
+    "discountPrice": 174.6,
+    "mileageDcPrice": 106.506
    },
    "galleryImages": [
     {

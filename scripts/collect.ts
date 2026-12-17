@@ -35,7 +35,11 @@ function parseArgs(argv: string[]) {
   let dryRun = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--dry-run") dryRun = true;
-    else if (argv[i] === "--source") selected.push(argv[++i]);
+    else if (argv[i] === "--source") {
+      const v = argv[++i];
+      if (!v || v.startsWith("--")) throw new Error("--source 뒤에 출처 id가 필요합니다 (shilla_dfs, rakuten_ichiba, fx)");
+      selected.push(v);
+    }
     else throw new Error(`모르는 인자: ${argv[i]}`);
   }
   return { selected, dryRun };

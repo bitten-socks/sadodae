@@ -282,3 +282,34 @@ describe("면세점 실제 표기: 한글 표기 차이", () => {
     assert.equal(match({ sourceId: "shilla_dfs", name: "블랑톤 오리지널 싱글배럴 700ml" }), null);
   });
 });
+
+describe("코드 리뷰 (1단계): 판매 문구와 원래 한정·피니시 제품", () => {
+  it("数量限定·お一人様1本限定은 한정판 표시가 아니다", () => {
+    assert.equal(match({ sourceId: "rakuten_ichiba", name: "【数量限定】サントリー 山崎12年 700ml" }), "yamazaki-12-700");
+    assert.equal(match({ sourceId: "rakuten_ichiba", name: "響 JAPANESE HARMONY 700ml お一人様1本限定" }), "hibiki-japanese-harmony-700");
+  });
+
+  it("원래 한정판·피니시인 제품은 그 표시가 있어도 묶인다", () => {
+    assert.equal(match({ sourceId: "rakuten_ichiba", name: "サントリー 響 BLOSSOM HARMONY 2025 限定品 700ml" }), "hibiki-blossom-harmony-700");
+    assert.equal(
+      match({ sourceId: "rakuten_ichiba", name: "グレンモーレンジィ キンタ・ルバン 14年 ポートカスクフィニッシュ 700ml" }),
+      "glenmorangie-quinta-ruban-14-700",
+    );
+    assert.equal(match({ sourceId: "rakuten_ichiba", name: "バルヴェニー 14年 カリビアンカスク フィニッシュ 700ml" }), "balvenie-14-caribbean-cask-700");
+  });
+
+  it("한정판 표시는 여전히 막는다", () => {
+    assert.equal(match({ sourceId: "rakuten_ichiba", name: "サントリー 山崎 限定 700ml" }), null);
+  });
+
+  it("이름으로 자동 추가된 SKU라도 표기가 맞지 않으면 다시 막는다", () => {
+    const products = toMatchProducts(catalog);
+    const m = createMatcher(products, [
+      ...buildNameAliases(catalog),
+      { productId: "royal-salute-21-700", sourceId: "shilla_dfs", kind: "source_sku", value: "999" },
+    ]);
+    assert.equal(m({ sourceId: "shilla_dfs", sku: "999", name: "로얄살루트 21년 700ml" }), "royal-salute-21-700");
+    assert.equal(m({ sourceId: "shilla_dfs", sku: "999", name: "로얄살루트 21년 피티드 블렌드 700ml" }), null);
+    assert.equal(m({ sourceId: "shilla_dfs", sku: "999" }), "royal-salute-21-700");
+  });
+});

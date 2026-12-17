@@ -169,6 +169,8 @@ export const prices = pgTable(
     currency: text("currency").notNull(), // USD, JPY, KRW
     price: numeric("price", { precision: 12, scale: 2, mode: "number" }).notNull(), // 판매가
     listPrice: numeric("list_price", { precision: 12, scale: 2, mode: "number" }), // 할인 전 가격
+    // 회원 혜택가 (신라: 적립금 사용 시 가격 mileageDcPrice — 화면에 크게 보이지만 적립금이 있어야 낸다)
+    memberPrice: numeric("member_price", { precision: 12, scale: 2, mode: "number" }),
     kind: priceKindEnum("kind").notNull(),
     taxIncluded: boolean("tax_included"),
     sourceSku: text("source_sku").notNull(),

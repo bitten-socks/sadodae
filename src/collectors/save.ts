@@ -25,7 +25,11 @@ export async function loadCatalog(db: Db): Promise<CatalogState> {
   const aliasRows = await db.select().from(productAliases);
 
   // 변형 표시·제외 단어 검사에는 원래 표기가 필요하므로 카탈로그 원본(시드와 같은 파일)에서 만든다.
-  const matchProducts = toMatchProducts(catalogJson as CatalogEntry[]);
+  // DB에 없는 제품(catalog.json에 넣고 시드를 안 돌린 경우)은 매칭하지 않는다. 가격 저장이 FK로 실패하지 않게.
+  const dbIds = new Set(rows.map((p) => p.id));
+  const matchProducts = toMatchProducts(catalogJson as CatalogEntry[]).filter((p) => dbIds.has(p.id));
+  const missing = (catalogJson as CatalogEntry[]).filter((e) => !dbIds.has(e.id)).map((e) => e.id);
+  if (missing.length > 0) console.warn(`catalog.json에 있지만 DB에 없는 제품(npm run db:seed 필요): ${missing.join(", ")}`);
   const aliases: MatchAlias[] = aliasRows.map((a) => ({
     productId: a.productId,
     sourceId: a.sourceId,
@@ -58,6 +62,11 @@ export async function loadCatalog(db: Db): Promise<CatalogState> {
 }
 
 export async function startRun(db: Db, sourceId: string): Promise<number> {
+  // 이전 실행이 중간에 죽어(시간 초과 등) running으로 남았으면 failed로 닫는다.
+  await db
+    .update(collectRuns)
+    .set({ status: "failed", finishedAt: new Date(), error: "끝나지 않음 (프로세스 중단)" })
+    .where(and(eq(collectRuns.sourceId, sourceId), eq(collectRuns.status, "running")));
   const [row] = await db.insert(collectRuns).values({ sourceId }).returning({ id: collectRuns.id });
   return row.id;
 }
@@ -121,6 +130,7 @@ export async function saveResult(
         currency: offer.currency,
         price: offer.price,
         listPrice: offer.listPrice ?? null,
+        memberPrice: offer.memberPrice ?? null,
         kind: "online" as const,
         taxIncluded: offer.taxIncluded ?? null,
         sourceSku: offer.sku,

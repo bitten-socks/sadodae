@@ -1,6 +1,7 @@
 // 신라인터넷면세점 주류 카테고리 목록 (위스키·와인·사케).
 // robots.txt: User-agent * 허용, Crawl-delay 5 → 요청 간격 5초. 하루 1회, 카테고리당 160개씩 몇 쪽.
-// 사이트 화면이 쓰는 목록 API(/ajaxProducts)를 비회원으로 부른다. 가격은 비회원 표시가(guestPrice, USD).
+// 사이트 화면이 쓰는 목록 API(/ajaxProducts)를 비회원으로 부른다.
+// 가격: 비회원 현금가(guestPrice, USD)를 판매가로, 화면에 크게 보이는 적립금 사용가(mileageDcPrice)는 member_price로.
 import type { Collector, RawOffer } from "./types";
 
 const BASE = "https://www.shilladfs.com/estore/kr/ko";
@@ -20,7 +21,12 @@ interface ShillaProduct {
   productNameForDisp?: string;
   brandName?: string;
   setProductYn?: boolean;
-  userPrice?: { salePrice?: number | null; guestPrice?: number | null; discountPrice?: number | null } | null;
+  userPrice?: {
+    salePrice?: number | null;
+    guestPrice?: number | null;
+    discountPrice?: number | null;
+    mileageDcPrice?: number | null;
+  } | null;
   galleryImages?: Array<Record<string, { url?: string }>>;
 }
 
@@ -67,12 +73,15 @@ export function parseShillaPage(page: ShillaPage): RawOffer[] {
     if (!sku || !name || price == null) continue;
     if (p.setProductYn) continue;
     const sale = p.userPrice?.salePrice ?? null;
+    const mileage = p.userPrice?.mileageDcPrice ?? null;
     const image = p.galleryImages?.[0]?.["320X"]?.url ?? p.galleryImages?.[0]?.["0X"]?.url ?? null;
     offers.push({
       sku: String(sku),
       name, // 브랜드관 이름(brandName)은 붙이지 않는다. 판매사 묶음이라 다른 브랜드가 섞인다(아벨라워 ← "발렌타인")
       price: Number(price),
       listPrice: sale != null && Number(sale) > Number(price) ? Number(sale) : null,
+      // 화면에 크게 보이는 적립금 사용가. 적립금이 있어야 하므로 판매가로 쓰지 않고 따로 남긴다
+      memberPrice: mileage != null && Number(mileage) < Number(price) ? Math.round(Number(mileage) * 100) / 100 : null,
       currency: "USD",
       taxIncluded: null, // 면세가
       url: `${BASE}/p/${p.code ?? sku}`,

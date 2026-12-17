@@ -29,6 +29,13 @@
       "when": 1797542256046,
       "tag": "0003_collectors",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797543083463,
+      "tag": "0004_member_price",
+      "breakpoints": true
     }
   ]
 }
