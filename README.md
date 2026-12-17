@@ -41,4 +41,5 @@ npm run dev                  # http://localhost:3000/catalog
 
 ## 알려진 문제
 
+- **Vercel의 `DATABASE_URL`은 Transaction pooler 주소(`…pooler.supabase.com:6543`)여야 한다.** 직접 연결 주소(`db.<ref>.supabase.co:5432`)는 IPv6 전용이라 Vercel에서 접속 시간 초과가 난다. 환경변수를 바꾼 뒤에는 해당 브랜치 배포를 Redeploy해야 반영된다.
 - **Windows 스마트 앱 컨트롤(앱 제어 정책)이 켜져 있으면** Next.js의 네이티브 컴파일러(`@next/swc-win32-x64-msvc`)가 차단되어 `npm run dev`와 `npm run build`가 실패한다. 테스트·타입 검사·린트는 된다. 이 경우 화면은 Vercel 미리보기에서 확인한다.
