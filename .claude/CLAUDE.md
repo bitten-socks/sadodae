@@ -29,8 +29,9 @@
 
 ## 현재 상태
 
-- 2026-12-16: 기획 확정, 저장소 생성. 기술 스택 미정 (§9 0단계에서 계획 모드로 확정)
-- 코드 없음
+- 2026-12-16: 기획 확정, 저장소 생성
+- 2026-12-17: 0단계 완료, main 병합 (`feat/0-catalog`). 스택 확정: Next.js 16 + Supabase + Drizzle + Vercel (기준 문서 §9-3). Vercel 프로젝트는 `sadodae-bbot`, 함수 리전 도쿄(hnd1), 미리보기 확인 완료
+- Next.js 16은 학습 데이터와 API가 다르다. 코드를 쓰기 전에 `AGENTS.md`의 안내대로 `node_modules/next/dist/docs/`를 읽는다
 
 ## 개발 워크플로우
 
