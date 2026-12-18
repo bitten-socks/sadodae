@@ -36,6 +36,13 @@
       "when": 1797543083463,
       "tag": "0004_member_price",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797592837029,
+      "tag": "0005_void_prices",
+      "breakpoints": true
     }
   ]
 }

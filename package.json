@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "collect": "tsx scripts/collect.ts",
     "import:manual": "tsx scripts/import-manual.ts",
-    "report:sake": "tsx scripts/sake-brand-report.ts"
+    "report:sake": "tsx scripts/sake-brand-report.ts",
+    "void:mismatch": "tsx scripts/void-mismatch.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

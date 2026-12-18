@@ -176,6 +176,9 @@ export const prices = pgTable(
     sourceSku: text("source_sku").notNull(),
     sourceName: text("source_name").notNull(), // 출처의 원래 표기
     url: text("url"),
+    // 잘못 묶인 가격은 지우지 않고 무효 표시만 한다 (원본 보존). 계산에서는 voided_at이 비어 있는 행만 쓴다.
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: text("void_reason"),
   },
   (t) => [
     unique("prices_daily_key")

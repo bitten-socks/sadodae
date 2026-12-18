@@ -284,7 +284,7 @@
 - **제품 이미지:** 0단계에서는 비워 둔다. 1단계 수집 때 출처 표시와 함께 채운다.
 - **사케 브랜드 단위 항목 14종**(楯野川, 而今, 十四代 등): 같은 브랜드의 720ml 제품이 하나로 묶인다. 대표 제품은 1단계에서 실제 판매 표기를 보고 정한다. 브랜드 안의 가격 편차가 커서 절약률이 흔들리면 대표 제품으로 좁힌다(예: #74 본 → 본 골드, 2026-12-17). 1단계 시점의 브랜드 단위 14종은 라쿠텐 키를 받은 뒤 `npm run report:sake`로 가격 분포를 보고 정한다(2026-12-18 기준 미결정).
 - **에디션·마감 변형 (2026-12-18, 1단계):** 면세점은 같은 이름에 에디션·캐스크 피니시·피티드·리미티드 변형을 많이 판다. 출처 표기에 이런 표시가 있는데 제품 이름에 없으면 다른 제품으로 본다(`src/catalog/match.ts`의 `EDITION_MARKERS`).
-- **1단계 수집 (2026-12-18):** 테이블 `prices`(원본, 지우지 않음)·`fx_rates`·`stores`·`collect_runs`. 수집기는 `src/collectors/`에 출처별 파일, 실행은 `npm run collect`(GitHub Actions `collect.yml`, 매일 03:00 KST). 출처·빈도는 [`sources-terms.md`](sources-terms.md).
+- **1단계 수집 (2026-12-18):** 테이블 `prices`(원본, 지우지 않음)·`fx_rates`·`stores`·`collect_runs`. 수집기는 `src/collectors/`에 출처별 파일, 실행은 `npm run collect`(GitHub Actions `collect.yml`, 매일 03:00 KST). 출처·빈도는 [`sources-terms.md`](sources-terms.md). 잘못 묶인 가격은 지우지 않고 `prices.voided_at`·`void_reason`으로 무효 표시만 한다(`npm run void:mismatch`). 2단계 계산은 `voided_at`이 비어 있는 행만 쓴다.
 
 ### 9-4. 작업 지침
 

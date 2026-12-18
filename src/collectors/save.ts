@@ -173,7 +173,7 @@ export async function productsWithoutPrice(db: Db, collectedOn: string, sourceId
   const covered = await db
     .selectDistinct({ id: prices.productId })
     .from(prices)
-    .where(and(eq(prices.collectedOn, collectedOn), inArray(prices.sourceId, sourceIds)));
+    .where(and(eq(prices.collectedOn, collectedOn), inArray(prices.sourceId, sourceIds), isNull(prices.voidedAt)));
   const coveredSet = new Set(covered.map((r) => r.id));
   const all = await db.select({ id: products.id, no: products.catalogNo }).from(products).orderBy(products.catalogNo);
   return all.filter((p) => !coveredSet.has(p.id)).map((p) => `#${p.no} ${p.id}`);
