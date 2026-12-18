@@ -103,7 +103,8 @@ describe("data/sources.json", () => {
 
   it("robots.txt·약관상 수집하지 않기로 한 곳은 자동 수집이 꺼져 있다", () => {
     const auto = sources.filter((s) => s.collect === "auto").map((s) => s.id).sort();
-    assert.deepEqual(auto, ["rakuten_ichiba", "shilla_dfs"]);
+    // 라쿠텐은 API 키 발급이 막혀 2026-12-18부터 끔 (docs/sources-terms.md)
+    assert.deepEqual(auto, ["shilla_dfs"]);
   });
 
   it("통화가 국가와 맞다", () => {

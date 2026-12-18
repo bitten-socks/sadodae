@@ -42,6 +42,13 @@ describe("직접 조사 CSV", () => {
     assert.match(errors[0], /^2행/);
   });
 
+  it("가격이 빈 줄(아직 조사 안 함)은 오류 없이 건너뛴다", () => {
+    const text = [MANUAL_HEADER, "# 1 산토리 아오", ",suntory-ao-700,,,,,JPY,,,", "2026-12-20,suntory-ao-700,yamaya-hakata,야마야 하카타,fukuoka,4980,JPY,true,,"].join("\n");
+    const { rows, errors } = parseManualCsv(text, new Set(["suntory-ao-700"]));
+    assert.deepEqual(errors, []);
+    assert.equal(rows.length, 1);
+  });
+
   it("머리글이 다르면 읽지 않는다", () => {
     assert.equal(parseManualCsv("a,b\n", ids).errors.length, 1);
   });

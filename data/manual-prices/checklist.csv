@@ -1,0 +1,202 @@
+﻿date,product_id,store_code,store_name,city,price,currency,tax_included,url,note
+# 날짜(YYYY-MM-DD)·매장 코드·매장 이름·도시·가격을 채운다. 가격이 빈 줄은 넣지 않는다. ★ = 신라면세점 가격이 있어 바로 비교되는 제품
+# ★ 1 산토리 아오 / サントリー 碧Ao 700ml
+,suntory-ao-700,,,,,JPY,,,
+# ★ 2 산토리 치타 / サントリー 知多 700ml
+,suntory-chita-700,,,,,JPY,,,
+# 3 히비키 재패니즈 하모니 / 響 JAPANESE HARMONY 700ml
+,hibiki-japanese-harmony-700,,,,,JPY,,,
+# 4 히비키 블렌더스 초이스 / 響 BLENDER'S CHOICE 700ml
+,hibiki-blenders-choice-700,,,,,JPY,,,
+# 5 히비키 블로섬 하모니 / 響 BLOSSOM HARMONY 700ml
+,hibiki-blossom-harmony-700,,,,,JPY,,,
+# 6 야마자키 NV / 山崎 700ml
+,yamazaki-nv-700,,,,,JPY,,,
+# 7 야마자키 12년 / 山崎 12年 700ml
+,yamazaki-12-700,,,,,JPY,,,
+# ★ 8 하쿠슈 NV / 白州 700ml
+,hakushu-nv-700,,,,,JPY,,,
+# 9 하쿠슈 12년 / 白州 12年 700ml
+,hakushu-12-700,,,,,JPY,,,
+# 10 닛카 프롬 더 배럴 / ニッカ フロム・ザ・バレル 500ml
+,nikka-from-the-barrel-500,,,,,JPY,,,
+# 11 닛카 커피 그레인 / ニッカ カフェグレーン 700ml
+,nikka-coffey-grain-700,,,,,JPY,,,
+# 12 닛카 커피 몰트 / ニッカ カフェモルト 700ml
+,nikka-coffey-malt-700,,,,,JPY,,,
+# 13 다케쓰루 퓨어 몰트 / 竹鶴 ピュアモルト 700ml
+,taketsuru-pure-malt-700,,,,,JPY,,,
+# 14 요이치 싱글 몰트 / シングルモルト 余市 700ml
+,yoichi-single-malt-700,,,,,JPY,,,
+# 15 미야기쿄 싱글 몰트 / シングルモルト 宮城峡 700ml
+,miyagikyo-single-malt-700,,,,,JPY,,,
+# 16 기린 후지 싱글 블렌디드 / キリン 富士 シングルブレンデッド 700ml
+,kirin-fuji-single-blended-700,,,,,JPY,,,
+# 17 마르스 이와이 트래디션 / マルス 岩井トラディション 750ml
+,mars-iwai-tradition-750,,,,,JPY,,,
+# 18 마르스 코마가타케 싱글 몰트 / シングルモルト 駒ヶ岳 700ml
+,mars-komagatake-700,,,,,JPY,,,
+# 19 이치로즈 몰트&그레인 화이트 라벨 / イチローズモルト&グレーン ホワイトラベル 700ml
+,ichiros-malt-grain-white-700,,,,,JPY,,,
+# 20 이치로즈 몰트 MWR / イチローズモルト ミズナラウッドリザーブ 700ml
+,ichiros-malt-mwr-700,,,,,JPY,,,
+# 21 이치로즈 몰트 DD / イチローズモルト ダブルディスティラリーズ 700ml
+,ichiros-malt-dd-700,,,,,JPY,,,
+# 22 이치로즈 몰트 WWR / イチローズモルト ワインウッドリザーブ 700ml
+,ichiros-malt-wwr-700,,,,,JPY,,,
+# 23 가노스케 싱글 몰트 / 嘉之助 シングルモルト 700ml
+,kanosuke-single-malt-700,,,,,JPY,,,
+# 24 사쿠라오 싱글 몰트 / シングルモルト 桜尾 700ml
+,sakurao-single-malt-700,,,,,JPY,,,
+# ★ 25 앗케시 싱글 몰트 (24절기 시리즈) / 厚岸 二十四節気 700ml
+,akkeshi-24-sekki-700,,,,,JPY,,,
+# ★ 26 글렌모렌지 시그넷 / グレンモーレンジィ シグネット 700ml
+,glenmorangie-signet-700,,,,,JPY,,,
+# 27 글렌모렌지 오리지널 10년 / グレンモーレンジィ オリジナル 10年 700ml
+,glenmorangie-original-10-700,,,,,JPY,,,
+# 28 글렌모렌지 퀸타 루반 14년 / グレンモーレンジィ キンタ・ルバン 14年 700ml
+,glenmorangie-quinta-ruban-14-700,,,,,JPY,,,
+# ★ 29 글렌모렌지 18년 / グレンモーレンジィ 18年 700ml
+,glenmorangie-18-700,,,,,JPY,,,
+# 30 글렌피딕 15년 / グレンフィディック 15年 700ml
+,glenfiddich-15-700,,,,,JPY,,,
+# 31 글렌피딕 18년 / グレンフィディック 18年 700ml
+,glenfiddich-18-700,,,,,JPY,,,
+# 32 글렌리벳 18년 / グレンリベット 18年 700ml
+,glenlivet-18-700,,,,,JPY,,,
+# 33 맥캘란 12년 더블 캐스크 / マッカラン ダブルカスク 12年 700ml
+,macallan-12-double-cask-700,,,,,JPY,,,
+# 34 맥캘란 12년 셰리 오크 / マッカラン シェリーオーク 12年 700ml
+,macallan-12-sherry-oak-700,,,,,JPY,,,
+# 35 맥캘란 15년 더블 캐스크 / マッカラン ダブルカスク 15年 700ml
+,macallan-15-double-cask-700,,,,,JPY,,,
+# 36 발베니 12년 더블우드 / バルヴェニー 12年 ダブルウッド 700ml
+,balvenie-12-doublewood-700,,,,,JPY,,,
+# 37 발베니 14년 캐리비안 캐스크 / バルヴェニー 14年 カリビアンカスク 700ml
+,balvenie-14-caribbean-cask-700,,,,,JPY,,,
+# 38 글렌드로낙 12년 / グレンドロナック 12年 700ml
+,glendronach-12-700,,,,,JPY,,,
+# 39 글렌드로낙 15년 리바이벌 / グレンドロナック 15年 リバイバル 700ml
+,glendronach-15-revival-700,,,,,JPY,,,
+# ★ 40 글렌알라키 12년 / グレンアラヒー 12年 700ml
+,glenallachie-12-700,,,,,JPY,,,
+# ★ 41 아벨라워 아부나흐 / アベラワー アブーナ 700ml
+,aberlour-abunadh-700,,,,,JPY,,,
+# 42 스프링뱅크 10년 / スプリングバンク 10年 700ml
+,springbank-10-700,,,,,JPY,,,
+# 43 하이랜드 파크 18년 / ハイランドパーク 18年 700ml
+,highland-park-18-700,,,,,JPY,,,
+# ★ 44 라가불린 16년 / ラガヴーリン 16年 700ml
+,lagavulin-16-700,,,,,JPY,,,
+# 45 라가불린 디스틸러스 에디션 / ラガヴーリン ディスティラーズエディション 700ml
+,lagavulin-distillers-edition-700,,,,,JPY,,,
+# 46 라프로익 10년 / ラフロイグ 10年 700ml
+,laphroaig-10-700,,,,,JPY,,,
+# 47 아드벡 우가달 / アードベッグ ウーガダール 700ml
+,ardbeg-uigeadail-700,,,,,JPY,,,
+# ★ 48 아드벡 코리브레칸 / アードベッグ コリーヴレッカン 700ml
+,ardbeg-corryvreckan-700,,,,,JPY,,,
+# 49 탈리스커 10년 / タリスカー 10年 700ml
+,talisker-10-700,,,,,JPY,,,
+# 50 탈리스커 18년 / タリスカー 18年 700ml
+,talisker-18-700,,,,,JPY,,,
+# 51 보모어 12년 / ボウモア 12年 700ml
+,bowmore-12-700,,,,,JPY,,,
+# ★ 52 조니워커 블루 라벨 / ジョニーウォーカー ブルーラベル 750ml
+,johnnie-walker-blue-750,,,,,JPY,,,
+# ★ 53 발렌타인 21년 / バランタイン 21年 700ml
+,ballantines-21-700,,,,,JPY,,,
+# ★ 54 발렌타인 30년 / バランタイン 30年 700ml
+,ballantines-30-700,,,,,JPY,,,
+# ★ 55 시바스 리갈 18년 / シーバスリーガル 18年 700ml
+,chivas-regal-18-700,,,,,JPY,,,
+# ★ 56 로얄 살루트 21년 / ロイヤルサルート 21年 700ml
+,royal-salute-21-700,,,,,JPY,,,
+# 57 블랑톤 오리지널 / ブラントン シングルバレル 750ml
+,blantons-original-750,,,,,JPY,,,
+# ★ 58 이글 레어 10년 / イーグルレア 10年 750ml
+,eagle-rare-10-750,,,,,JPY,,,
+# ★ 59 웰러 스페셜 리저브 / ウェラー スペシャルリザーブ 750ml
+,weller-special-reserve-750,,,,,JPY,,,
+# 60 부커스 / ブッカーズ 750ml
+,bookers-750,,,,,JPY,,,
+# 61 닷사이 45 / 獺祭 純米大吟醸45 720ml
+,dassai-45-720,,,,,JPY,,,
+# 62 닷사이 39 / 獺祭 純米大吟醸 磨き三割九分 720ml
+,dassai-39-720,,,,,JPY,,,
+# ★ 63 닷사이 23 / 獺祭 純米大吟醸 磨き二割三分 720ml
+,dassai-23-720,,,,,JPY,,,
+# 64 구보타 만주 / 久保田 萬寿 720ml
+,kubota-manju-720,,,,,JPY,,,
+# 65 핫카이산 준마이 다이긴조 / 八海山 純米大吟醸 720ml
+,hakkaisan-junmai-daiginjo-720,,,,,JPY,,,
+# 66 고쿠류 잇초라이 / 黒龍 いっちょらい 720ml
+,kokuryu-icchorai-720,,,,,JPY,,,
+# 67 고쿠류 다이긴조 / 黒龍 大吟醸 720ml
+,kokuryu-daiginjo-720,,,,,JPY,,,
+# 68 고쿠류 시즈쿠 / 黒龍 しずく 720ml
+,kokuryu-shizuku-720,,,,,JPY,,,
+# 69 데와자쿠라 오카 긴조 / 出羽桜 桜花吟醸 720ml
+,dewazakura-oka-ginjo-720,,,,,JPY,,,
+# 70 다테노카와 / 楯野川 720ml
+,tatenokawa-720,,,,,JPY,,,
+# 71 나베시마 특별 준마이 / 鍋島 特別純米 720ml
+,nabeshima-tokubetsu-junmai-720,,,,,JPY,,,
+# 72 자쿠 겐노토모 / 作 玄乃智 720ml
+,zaku-gen-no-tomo-720,,,,,JPY,,,
+# 73 가모시비토 쿠헤이지 / 醸し人九平次 720ml
+,kuheiji-720,,,,,JPY,,,
+# 74 본 골드 / 梵 GOLD 純米大吟醸 720ml
+,born-gold-720,,,,,JPY,,,
+# 75 호오비덴 / 鳳凰美田 720ml
+,hououbiden-720,,,,,JPY,,,
+# 76 키도 준마이 다이긴조 / 紀土 純米大吟醸 720ml
+,kid-junmai-daiginjo-720,,,,,JPY,,,
+# 77 유키노보샤 / 雪の茅舎 720ml
+,yukinobousha-720,,,,,JPY,,,
+# 78 이소지만 / 磯自慢 720ml
+,isojiman-720,,,,,JPY,,,
+# 79 도요비진 / 東洋美人 720ml
+,toyobijin-720,,,,,JPY,,,
+# 80 센킨 / 仙禽 720ml
+,senkin-720,,,,,JPY,,,
+# 81 아카부 / 赤武 720ml
+,akabu-720,,,,,JPY,,,
+# 82 가제노모리 / 風の森 720ml
+,kazenomori-720,,,,,JPY,,,
+# 83 주욘다이 / 十四代 720ml
+,juyondai-720,,,,,JPY,,,
+# 84 지콘 / 而今 720ml
+,jikon-720,,,,,JPY,,,
+# 85 히로키 / 飛露喜 720ml
+,hiroki-720,,,,,JPY,,,
+# 86 아라마사 No.6 / 新政 No.6 740ml
+,aramasa-no6-740,,,,,JPY,,,
+# 87 덴슈 특별 준마이 / 田酒 特別純米 720ml
+,denshu-tokubetsu-junmai-720,,,,,JPY,,,
+# 88 샤라쿠 / 寫樂 720ml
+,sharaku-720,,,,,JPY,,,
+# 89 하나아비 / 花陽浴 720ml
+,hanaabi-720,,,,,JPY,,,
+# 90 가모니시키 니후다자케 / 加茂錦 荷札酒 720ml
+,kamonishiki-nifudazake-720,,,,,JPY,,,
+# 91 모엣 샹동 임페리얼 브뤼 / モエ・エ・シャンドン ブリュット アンペリアル 750ml
+,moet-imperial-brut-750,,,,,JPY,,,
+# ★ 92 모엣 샹동 로제 임페리얼 / モエ・エ・シャンドン ロゼ アンペリアル 750ml
+,moet-rose-imperial-750,,,,,JPY,,,
+# 93 뵈브 클리코 옐로 라벨 / ヴーヴ・クリコ イエローラベル 750ml
+,veuve-clicquot-yellow-label-750,,,,,JPY,,,
+# ★ 94 뵈브 클리코 로제 / ヴーヴ・クリコ ロゼ 750ml
+,veuve-clicquot-rose-750,,,,,JPY,,,
+# ★ 95 돔 페리뇽 / ドン ペリニヨン 750ml
+,dom-perignon-750,,,,,JPY,,,
+# 96 뤼나르 블랑 드 블랑 / ルイナール ブラン・ド・ブラン 750ml
+,ruinart-blanc-de-blancs-750,,,,,JPY,,,
+# 97 테탱저 브뤼 레제르브 / テタンジェ ブリュット レゼルヴ 750ml
+,taittinger-brut-reserve-750,,,,,JPY,,,
+# 98 볼랭저 스페셜 퀴베 / ボランジェ スペシャル・キュヴェ 750ml
+,bollinger-special-cuvee-750,,,,,JPY,,,
+# ★ 99 페리에 주에 그랑 브뤼 / ペリエ ジュエ グラン・ブリュット 750ml
+,perrier-jouet-grand-brut-750,,,,,JPY,,,
+# ★ 100 루이 로드레 컬렉션 / ルイ・ロデレール コレクション 750ml
+,louis-roederer-collection-750,,,,,JPY,,,

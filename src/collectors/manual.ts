@@ -7,6 +7,7 @@
 //   store_code    매장 코드 (예: biccamera-tenjin). 같은 매장은 늘 같은 코드
 //   city          fukuoka / osaka / tokyo / 빈칸(온라인)
 //   tax_included  true / false / 빈칸
+//   price가 빈 줄은 아직 조사하지 않은 줄로 보고 건너뛴다 (체크리스트를 그대로 넣을 수 있게)
 
 export interface ManualRow {
   date: string;
@@ -57,6 +58,7 @@ export function parseManualCsv(text: string, productIds: Set<string>): { rows: M
     if (!line.trim() || line.startsWith("#")) return;
     const n = idx + 2;
     const [date, productId, storeCode, storeName, city, price, currency, tax, url, note] = splitCsvLine(line);
+    if (!price) return; // 아직 조사하지 않은 줄
     const err = (msg: string) => errors.push(`${n}행: ${msg}`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) return err(`날짜 형식 ${date}`);
     if (!productIds.has(productId)) return err(`카탈로그에 없는 제품 ${productId}`);
