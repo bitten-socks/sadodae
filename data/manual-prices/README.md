@@ -39,4 +39,8 @@ npm run import:manual -- data/manual-prices/2026-12-20-fukuoka.csv --dry-run
 npm run import:manual -- data/manual-prices/2026-12-20-fukuoka.csv
 ```
 
+넣은 뒤 `npm run compute`로 적정가를 다시 계산한다(매일 03:00 KST 수집 뒤에도 자동으로 계산된다).
+
+**국내 가격도 적을 수 있다.** 신라면세점에 없는 제품은 국내 매장·온라인몰 가격을 `currency`를 `KRW`로 적으면 국내 기준가로 쓴다(`city`는 빈칸, 예: `store_code` = `emart-seongsu`). `JPY`는 일본, `KRW`·`USD`는 국내로 본다.
+
 같은 날짜·매장·제품은 한 번만 들어가므로 다시 실행해도 된다. 넣은 가격은 고치거나 지우지 않는다(원본 보존). 잘못 적었으면 새 날짜로 다시 적는다.

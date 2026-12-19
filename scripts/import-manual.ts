@@ -77,6 +77,7 @@ async function main() {
       total += inserted;
     }
     console.log(`완료: 새 가격 ${total}행`);
+    if (total > 0) console.log("적정가를 다시 계산하려면: npm run compute");
   } finally {
     await client.end();
   }

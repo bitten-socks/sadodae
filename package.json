@@ -16,7 +16,8 @@
     "import:manual": "tsx scripts/import-manual.ts",
     "report:sake": "tsx scripts/sake-brand-report.ts",
     "void:mismatch": "tsx scripts/void-mismatch.ts",
-    "survey:sheet": "tsx scripts/survey-sheet.ts"
+    "survey:sheet": "tsx scripts/survey-sheet.ts",
+    "compute": "tsx scripts/compute.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

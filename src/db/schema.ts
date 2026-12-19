@@ -207,3 +207,83 @@ export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
 export type Source = typeof sources.$inferSelect;
 export type ProductAlias = typeof productAliases.$inferSelect;
+
+// ── 2단계: 적정가 계산 결과 (spec §8-②, src/pricing/fair.ts) ─────────────
+// 가격 원본에서 다시 계산할 수 있는 파생 데이터. 같은 계산일을 다시 돌리면 그날 행을 바꿔 쓴다.
+// area: fukuoka / osaka / tokyo / online / all(제품 요약, 늘 한 행)
+
+export const fairPrices = pgTable(
+  "fair_prices",
+  {
+    computedOn: date("computed_on", { mode: "string" }).notNull(),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    area: text("area").notNull(),
+    status: text("status").notNull(), // fair / not_fair / hold
+    holdReason: text("hold_reason"), // no_japan / no_domestic / no_data
+    savingsRate: numeric("savings_rate", { precision: 6, scale: 4, mode: "number" }),
+    multiBottle: boolean("multi_bottle").notNull(),
+    storeCount: integer("store_count").notNull(),
+    fxJpy: numeric("fx_jpy", { precision: 14, scale: 6, mode: "number" }).notNull(),
+    fxUsd: numeric("fx_usd", { precision: 14, scale: 6, mode: "number" }).notNull(),
+    // 국내 기준가 (30일 안 최저, 오늘 환율)
+    domesticKrw: numeric("domestic_krw", { precision: 12, scale: 2, mode: "number" }),
+    domesticSourceId: text("domestic_source_id"),
+    domesticSourceName: text("domestic_source_name"),
+    domesticPrice: numeric("domestic_price", { precision: 12, scale: 2, mode: "number" }),
+    domesticCurrency: text("domestic_currency"),
+    domesticOn: date("domestic_on", { mode: "string" }),
+    domesticUrl: text("domestic_url"),
+    // 그 지역 최저가 매장 (면세가 기준)
+    bestStoreKey: text("best_store_key"),
+    bestStoreName: text("best_store_name"),
+    bestSourceId: text("best_source_id"),
+    bestPriceYen: numeric("best_price_yen", { precision: 12, scale: 2, mode: "number" }),
+    bestTaxFreeYen: numeric("best_tax_free_yen", { precision: 12, scale: 2, mode: "number" }),
+    bestKrw: numeric("best_krw", { precision: 12, scale: 2, mode: "number" }),
+    bestOn: date("best_on", { mode: "string" }),
+    bestUrl: text("best_url"),
+    // 시세: 90일 안 첫 가격 대비 원화 변화 = 가게 몫 + 환율 몫
+    trendFromOn: date("trend_from_on", { mode: "string" }),
+    trendSpanDays: integer("trend_span_days"),
+    trendShopKrw: numeric("trend_shop_krw", { precision: 12, scale: 2, mode: "number" }),
+    trendFxKrw: numeric("trend_fx_krw", { precision: 12, scale: 2, mode: "number" }),
+    // 국내 가격 범위 (최근 90일, 날짜별 최저가를 그날 환율로)
+    domesticMin90d: numeric("domestic_min_90d", { precision: 12, scale: 2, mode: "number" }),
+    domesticMax90d: numeric("domestic_max_90d", { precision: 12, scale: 2, mode: "number" }),
+    domesticDays90d: integer("domestic_days_90d"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.computedOn, t.productId, t.area] }),
+    check("fair_status", sql`${t.status} in ('fair', 'not_fair', 'hold')`),
+    index("fair_prices_area_idx").on(t.computedOn, t.area),
+  ],
+);
+
+// 매장별 판정 (3단계 상세 화면의 매장별 가격)
+export const fairStorePrices = pgTable(
+  "fair_store_prices",
+  {
+    computedOn: date("computed_on", { mode: "string" }).notNull(),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    storeKey: text("store_key").notNull(), // store:<id> 또는 source:<id>
+    area: text("area").notNull(),
+    storeId: integer("store_id").references(() => stores.id, { onDelete: "set null" }),
+    storeName: text("store_name").notNull(),
+    sourceId: text("source_id").notNull(),
+    sourceSku: text("source_sku").notNull(),
+    priceYen: numeric("price_yen", { precision: 12, scale: 2, mode: "number" }).notNull(),
+    taxFreeYen: numeric("tax_free_yen", { precision: 12, scale: 2, mode: "number" }).notNull(),
+    krw: numeric("krw", { precision: 12, scale: 2, mode: "number" }).notNull(),
+    observedOn: date("observed_on", { mode: "string" }).notNull(),
+    url: text("url"),
+    savingsRate: numeric("savings_rate", { precision: 6, scale: 4, mode: "number" }),
+    withinCity: boolean("within_city").notNull(),
+    fair: boolean("fair").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.computedOn, t.productId, t.storeKey] })],
+);

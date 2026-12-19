@@ -43,6 +43,13 @@
       "when": 1797592837029,
       "tag": "0005_void_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797665694098,
+      "tag": "0006_fair_prices",
+      "breakpoints": true
     }
   ]
 }

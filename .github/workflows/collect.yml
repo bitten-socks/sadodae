@@ -43,3 +43,9 @@ jobs:
           else
             npm run collect
           fi
+      # 수집이 일부 실패해도 쌓여 있는 가격으로 적정가는 다시 계산한다 (spec §8-②)
+      - name: 적정가 계산
+        if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run compute
