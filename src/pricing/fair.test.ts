@@ -25,12 +25,13 @@ function offer(p: Partial<Offer>): Offer {
     price: 11000,
     taxIncluded: true,
     url: null,
+    daily: false,
     ...p,
   };
 }
 // 국내: 신라 $150 = 150,000원
 const shilla = (p: Partial<Offer> = {}) =>
-  offer({ sourceId: "shilla_dfs", sourceName: "신라면세점", storeId: null, storeName: null, city: null, currency: "USD", price: 150, taxIncluded: null, sku: "S1", ...p });
+  offer({ sourceId: "shilla_dfs", sourceName: "신라면세점", storeId: null, storeName: null, city: null, currency: "USD", price: 150, taxIncluded: null, sku: "S1", daily: true, ...p });
 
 const run = (offers: Offer[], productIds = ["p1"]) => computeFairPrices({ asOf: ASOF, productIds, offers, fx });
 const area = (out: ReturnType<typeof run>, a: string, id = "p1") => out.areas.find((r) => r.productId === id && r.area === a)!;
@@ -86,6 +87,17 @@ describe("적정가 판정", () => {
     const old = run([offer({ date: "2026-11-18" }), shilla()]);
     assert.equal(old.areas.find((r) => r.area === "fukuoka"), undefined);
     assert.equal(area(old, "all").holdReason, "no_japan");
+  });
+
+  it("매일 자동 수집 가격은 그 출처의 최근 수집일에 있는 상품만 쓴다 (내려간 상품 제외)", () => {
+    // 더 싼 S2는 12-10 뒤로 수집되지 않음(사이트에서 내려감) → 오늘 있는 S1만 국내 기준가
+    const out = run([offer({}), shilla({ date: "2026-12-10", sku: "S2", price: 100 }), shilla()]);
+    assert.equal(area(out, "fukuoka").domestic?.krw, 150000);
+  });
+
+  it("자동 수집이 하루 실패해도 직전 수집일 가격을 쓴다", () => {
+    const out = run([offer({}), shilla({ date: "2026-12-18" })]);
+    assert.equal(area(out, "fukuoka").domestic?.observedOn, "2026-12-18");
   });
 
   it("같은 매장·상품은 가장 최근 가격을 쓴다", () => {

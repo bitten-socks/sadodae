@@ -57,6 +57,7 @@ async function main() {
         price: prices.price,
         taxIncluded: prices.taxIncluded,
         url: prices.url,
+        kind: prices.kind,
       })
       .from(prices)
       .innerJoin(sources, eq(sources.id, prices.sourceId))
@@ -68,7 +69,9 @@ async function main() {
         console.warn(`모르는 통화 ${r.currency} (${r.productId}) — 건너뜀`);
         continue;
       }
-      offers.push({ ...r, currency: r.currency as Currency, city: (r.city as City | null) ?? null });
+      const { kind, ...rest } = r;
+      // online = 매일 자동 수집(신라·라쿠텐), manual = 직접 조사
+      offers.push({ ...rest, currency: r.currency as Currency, city: (r.city as City | null) ?? null, daily: kind === "online" });
     }
     // 시세 분리에 90일 전 환율이 필요하므로 그보다 조금 앞부터 읽는다
     const fx: FxRow[] = (
@@ -76,6 +79,13 @@ async function main() {
     ).map((r) => ({ date: r.rateDate, quote: r.quote as FxRow["quote"], krwPerUnit: r.krwPerUnit }));
 
     const out = computeFairPrices({ asOf: date, productIds: productRows.map((p) => p.id), offers, fx });
+
+    // 일본 가격이 국내의 두 배를 넘는 것은 대개 잘못 적힌 가격이다 — 저장은 하되 알린다
+    for (const a of out.areas) {
+      if (a.area !== "all" && a.savingsRate != null && a.savingsRate < -1) {
+        console.warn(`⚠ 이상값 의심: ${a.productId} ${a.area} 절약률 ${(a.savingsRate * 100).toFixed(0)}% — 국내 ${a.domestic?.sourceName} ${a.domestic?.price} ${a.domestic?.currency}(${a.domestic?.observedOn}), 일본 ${a.best?.storeName} ¥${a.best?.priceYen}(${a.best?.observedOn})`);
+      }
+    }
 
     const areaRows = out.areas.map((a) => ({
       computedOn: date,

@@ -40,15 +40,19 @@ async function main() {
       const inserted = await db.transaction(async (tx) => {
         const storeRows = await tx
           .insert(stores)
-          .values([...new Map(rows.map((r) => [r.storeCode, r])).values()].map((r) => ({
-            sourceId: SOURCE_ID,
-            code: r.storeCode,
-            name: r.storeName,
-            city: r.city,
-          })))
+          .values(
+            [...new Map(rows.map((r) => [r.storeCode, r])).values()].map((r) => ({
+              sourceId: SOURCE_ID,
+              code: r.storeCode,
+              name: r.storeName,
+              // 같은 파일 안에서 도시가 적힌 줄이 하나라도 있으면 그 도시
+              city: rows.find((x) => x.storeCode === r.storeCode && x.city)?.city ?? null,
+            })),
+          )
           .onConflictDoUpdate({
             target: [stores.sourceId, stores.code],
-            set: { name: sql`excluded.name`, city: sql`excluded.city` },
+            // 도시를 빈칸으로 적은 줄이 이미 정한 도시를 지우지 않게 한다 (적정가 계산이 매장의 지금 도시를 쓰므로 지난 가격까지 옮겨 간다)
+            set: { name: sql`excluded.name`, city: sql`coalesce(excluded.city, ${stores.city})` },
           })
           .returning({ id: stores.id, code: stores.code });
         const storeId = new Map(storeRows.map((s) => [s.code, s.id]));

@@ -4,7 +4,8 @@
 //   ⓐ 일본 가격이 국내 기준가보다 20% 이상 싸면 적정가
 //   ⓑ 일본 가격은 관광객 면세가(세금 포함가 ÷ 1.1) 기준
 //   ⓒ 같은 도시 최저가 +10% 이내 매장 가격만 적정가
-//   ⓓ 30일 지난 가격까지 사용
+//   ⓓ 직접 조사·매대 사진 가격은 30일 지난 것까지 사용.
+//      매일 자동 수집하는 가격(daily)은 그 출처의 가장 최근 수집일 가격만 쓴다 — 사이트에서 내려간 상품을 계속 쓰지 않게
 //   ⓔ 병이 여러 개인 제품은 국내·일본 각각 최저가끼리 비교, "여러 병 묶음" 표시
 //   ⓕ 국내 가격이 없으면 판정 보류
 //
@@ -34,6 +35,7 @@ export interface Offer {
   price: number; // 출처에 적힌 판매가
   taxIncluded: boolean | null;
   url: string | null;
+  daily: boolean; // 매일 자동 수집하는 가격 (prices.kind = online)
 }
 
 /** 날짜 → 1단위당 원화. 그 날짜에 값이 없으면 직전 날짜 값을 쓴다. */
@@ -136,12 +138,29 @@ const isJapan = (o: Offer) => o.currency === "JPY";
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
-/** 같은 매장·상품은 가장 최근 것만. 30일보다 오래되었거나 asOf 이후면 버린다. */
-function latestFresh(offers: Offer[], asOf: string): Offer[] {
+/** 매일 자동 수집하는 출처마다 가장 최근 수집일 (asOf 이전, 30일 안). */
+function latestDailyDates(offers: Offer[], asOf: string): Map<string, string> {
+  const latest = new Map<string, string>();
+  for (const o of offers) {
+    if (!o.daily) continue;
+    const age = daysBetween(o.date, asOf);
+    if (age < 0 || age > FRESH_DAYS) continue;
+    const prev = latest.get(o.sourceId);
+    if (!prev || o.date > prev) latest.set(o.sourceId, o.date);
+  }
+  return latest;
+}
+
+/**
+ * 같은 매장·상품은 가장 최근 것만. 30일보다 오래되었거나 asOf 이후면 버린다.
+ * 매일 자동 수집하는 가격은 그 출처의 가장 최근 수집일에 있는 것만 남긴다.
+ */
+function latestFresh(offers: Offer[], asOf: string, dailyLatest: Map<string, string>): Offer[] {
   const latest = new Map<string, Offer>();
   for (const o of offers) {
     const age = daysBetween(o.date, asOf);
     if (age < 0 || age > FRESH_DAYS) continue;
+    if (o.daily && o.date !== dailyLatest.get(o.sourceId)) continue;
     const k = offerKeyOf(o);
     const prev = latest.get(k);
     if (!prev || o.date > prev.date) latest.set(k, o);
@@ -179,10 +198,11 @@ export function computeFairPrices(input: FairInput): FairOutput {
 
   const areas: AreaResult[] = [];
   const stores: StoreResult[] = [];
+  const dailyLatest = latestDailyDates(input.offers, asOf);
 
   for (const productId of input.productIds) {
     const history = byProduct.get(productId) ?? [];
-    const fresh = latestFresh(history, asOf);
+    const fresh = latestFresh(history, asOf, dailyLatest);
     const domesticFresh = fresh.filter((o) => !isJapan(o));
     const japanFresh = fresh.filter(isJapan);
     const multiBottle = hasMultiBottle(fresh);

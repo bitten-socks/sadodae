@@ -222,7 +222,7 @@ export const fairPrices = pgTable(
     area: text("area").notNull(),
     status: text("status").notNull(), // fair / not_fair / hold
     holdReason: text("hold_reason"), // no_japan / no_domestic / no_data
-    savingsRate: numeric("savings_rate", { precision: 6, scale: 4, mode: "number" }),
+    savingsRate: numeric("savings_rate", { precision: 12, scale: 4, mode: "number" }), // 잘못 적힌 가격으로 큰 음수가 나와도 저장이 막히지 않게
     multiBottle: boolean("multi_bottle").notNull(),
     storeCount: integer("store_count").notNull(),
     fxJpy: numeric("fx_jpy", { precision: 14, scale: 6, mode: "number" }).notNull(),
@@ -281,7 +281,7 @@ export const fairStorePrices = pgTable(
     krw: numeric("krw", { precision: 12, scale: 2, mode: "number" }).notNull(),
     observedOn: date("observed_on", { mode: "string" }).notNull(),
     url: text("url"),
-    savingsRate: numeric("savings_rate", { precision: 6, scale: 4, mode: "number" }),
+    savingsRate: numeric("savings_rate", { precision: 12, scale: 4, mode: "number" }), // 잘못 적힌 가격으로 큰 음수가 나와도 저장이 막히지 않게
     withinCity: boolean("within_city").notNull(),
     fair: boolean("fair").notNull(),
   },
