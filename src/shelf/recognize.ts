@@ -1,0 +1,154 @@
+// 매대 사진 인식 (spec §4-3): 사진 한 장에서 인기 100종의 병과 가격표를 읽는다.
+// Claude API 비전 + 구조화 출력. 카탈로그 목록은 매번 같으므로 system에 두고 캐시한다.
+// 4단계 실측(scripts/shelf-eval.ts)과 나중의 촬영 API가 같이 쓴다.
+import type Anthropic from "@anthropic-ai/sdk";
+import { jsonSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/json-schema";
+import type { CatalogEntry } from "../catalog/aliases";
+
+export type ShelfModel = "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-haiku-5-5";
+export type Effort = "low" | "medium" | "high";
+
+export interface ShelfItem {
+  product_id: string;
+  label_text: string;
+  price_tax_included: number | null;
+  price_tax_excluded: number | null;
+  box: "with_box" | "no_box" | "unknown";
+  confidence: "high" | "medium" | "low";
+  note: string;
+}
+
+export interface ShelfResult {
+  items: ShelfItem[];
+  photo_note: string;
+}
+
+/** 카탈로그를 한 줄씩: id | 일본어 | 영어 | 별칭 | 용량. 순서가 바뀌면 캐시가 깨지므로 번호 순 고정 */
+export function catalogLines(catalog: CatalogEntry[]): string {
+  return [...catalog]
+    .sort((a, b) => a.no - b.no)
+    .map((p) => {
+      const aliases = p.aliases.filter((a) => !/[가-힣]/.test(a)); // 한국어 별칭은 매대에 없다
+      const parts = [p.id, p.nameJa, p.nameEn, aliases.join(" / "), `${p.volumeMl}ml`];
+      if (p.excludes.length) parts.push(`(다른 제품: ${p.excludes.join(", ")})`);
+      return parts.join(" | ");
+    })
+    .join("\n");
+}
+
+export function systemPrompt(catalog: CatalogEntry[]): string {
+  return `You read photos of liquor shelves taken in Japanese shops and report which of the products in the catalog below are on the shelf and what their price tags say.
+
+Only report products from this catalog. Ignore every other bottle. A product matches only when the name, age statement and volume match; limited editions, cask finishes, gift sets and different volumes of the same brand are different products unless the catalog line covers them. If you cannot tell the volume, assume the standard bottle on a Japanese shelf (700ml whisky, 720ml sake, 750ml wine) and say so in note.
+
+Price tags:
+- Japanese tags usually show both the tax-excluded price (税抜, 税別, 本体価格) and the tax-included price (税込). Report each one you can read, as an integer number of yen, without commas or symbols.
+- At Don Quijote the large number is usually tax-excluded and the smaller number in brackets is tax-included.
+- When only one price is visible and you cannot tell which kind it is, put it in price_tax_included and say so in note.
+- Tags normally sit on the shelf edge under the bottle they belong to. When the pairing between a bottle and a tag is uncertain (tag far away, several bottles above one tag), set confidence to "low".
+- When a product has two prices (with and without box, or several editions), report one item per price and explain in note.
+- Sale stickers over the original tag override it; report the sticker price and mention the original in note.
+
+Confidence: "high" when you can read both the product name and the price clearly, "medium" when one of them is partly obscured, "low" when you are guessing.
+
+Write note and photo_note in Korean, briefly. photo_note describes anything that limits reading this photo (blur, glare, angle, tags out of frame). Report each product and price only once.
+
+Catalog (id | Japanese name | English name | aliases | volume):
+${catalogLines(catalog)}`;
+}
+
+export function shelfSchema(productIds: string[]) {
+  return {
+    type: "object",
+    properties: {
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            product_id: { type: "string", enum: productIds },
+            label_text: { type: "string", description: "tag or label text as read" },
+            price_tax_included: { type: ["integer", "null"] },
+            price_tax_excluded: { type: ["integer", "null"] },
+            box: { type: "string", enum: ["with_box", "no_box", "unknown"] },
+            confidence: { type: "string", enum: ["high", "medium", "low"] },
+            note: { type: "string" },
+          },
+          required: ["product_id", "label_text", "price_tax_included", "price_tax_excluded", "box", "confidence", "note"],
+          additionalProperties: false,
+        },
+      },
+      photo_note: { type: "string" },
+    },
+    required: ["items", "photo_note"],
+    additionalProperties: false,
+  } as const;
+}
+
+/** 세금 포함가가 없고 별도가만 있으면 ×1.1(원 단위 버림)으로 채운다. 일본 소비세 10% */
+export function taxIncludedYen(item: Pick<ShelfItem, "price_tax_included" | "price_tax_excluded">): number | null {
+  if (item.price_tax_included != null) return item.price_tax_included;
+  if (item.price_tax_excluded != null) return Math.floor(item.price_tax_excluded * 1.1);
+  return null;
+}
+
+export interface RecognizeInput {
+  model: ShelfModel;
+  effort: Effort;
+  imageBase64: string;
+  mediaType: "image/jpeg";
+  catalog: CatalogEntry[];
+}
+
+export interface RecognizeOutput {
+  result: ShelfResult | null;
+  stopReason: string | null;
+  servedBy: string;
+  usage: Anthropic.Usage;
+  ms: number;
+}
+
+export async function recognizeShelf(client: Anthropic, input: RecognizeInput): Promise<RecognizeOutput> {
+  const started = Date.now();
+  const ids = [...input.catalog].sort((a, b) => a.no - b.no).map((p) => p.id);
+  const message = await client.messages.parse({
+    model: input.model,
+    max_tokens: 16000,
+    output_config: { effort: input.effort, format: jsonSchemaOutputFormat(shelfSchema(ids)) },
+    system: [{ type: "text", text: systemPrompt(input.catalog), cache_control: { type: "ephemeral" } }],
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: input.mediaType, data: input.imageBase64 } },
+          { type: "text", text: "이 매대 사진에서 카탈로그 제품과 가격을 읽어 주세요." },
+        ],
+      },
+    ],
+  });
+  return {
+    result: message.stop_reason === "refusal" ? null : ((message.parsed_output as ShelfResult | null) ?? null),
+    stopReason: message.stop_reason,
+    servedBy: message.model,
+    usage: message.usage,
+    ms: Date.now() - started,
+  };
+}
+
+/** 2026-12-21 기준 단가(USD / 100만 토큰). 캐시 쓰기는 입력의 1.25배(5분). Haiku 5.5 캐시 읽기는 문서 미확인이라 입력의 0.1배로 가정 */
+export const PRICES: Record<ShelfModel, { input: number; output: number; cacheRead: number }> = {
+  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01 },
+};
+
+export function costUsd(model: ShelfModel, u: Pick<Anthropic.Usage, "input_tokens" | "output_tokens" | "cache_creation_input_tokens" | "cache_read_input_tokens">): number {
+  const p = PRICES[model];
+  return (
+    (u.input_tokens * p.input +
+      (u.cache_creation_input_tokens ?? 0) * p.input * 1.25 +
+      (u.cache_read_input_tokens ?? 0) * p.cacheRead +
+      u.output_tokens * p.output) /
+    1_000_000
+  );
+}

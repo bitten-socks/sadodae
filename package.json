@@ -17,9 +17,11 @@
     "report:sake": "tsx scripts/sake-brand-report.ts",
     "void:mismatch": "tsx scripts/void-mismatch.ts",
     "survey:sheet": "tsx scripts/survey-sheet.ts",
-    "compute": "tsx scripts/compute.ts"
+    "compute": "tsx scripts/compute.ts",
+    "shelf:eval": "tsx scripts/shelf-eval.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.3",
     "postgres": "^4.3.0",
@@ -35,6 +37,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "jpeg-js": "^0.4.4",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5"
