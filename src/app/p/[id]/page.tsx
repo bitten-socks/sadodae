@@ -113,7 +113,7 @@ async function DetailBody({ params, searchParams }: Props) {
             </p>
             {item.domestic90d && item.domestic90d.days > 1 && (
               <p className="mt-0.5 text-xs text-neutral-500">
-                최근 {item.domestic90d.days}일 {fmtKrwShort(item.domestic90d.minKrw)}~{fmtKrwShort(item.domestic90d.maxKrw)}
+                최근 90일 중 {item.domestic90d.days}일 확인 · {fmtKrwShort(item.domestic90d.minKrw)}~{fmtKrwShort(item.domestic90d.maxKrw)}
               </p>
             )}
             {suggest && (
@@ -131,7 +131,7 @@ async function DetailBody({ params, searchParams }: Props) {
 
       {/* 관점 ②: 일본 매장별 가격 */}
       <section className="mt-8">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">일본 매장 가격</h2>
           <div className="flex gap-1">
             {CITIES.map((c) => (

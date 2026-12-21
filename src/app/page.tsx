@@ -70,10 +70,10 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
               {s.label}
             </Chip>
           ))}
-          <label className="ml-auto flex shrink-0 items-center gap-1 text-xs text-neutral-500">
-            일본 가격
-            <CitySelect f={f} />
-          </label>
+        </div>
+        <div className="flex items-center gap-1.5 text-xs text-neutral-500">
+          <span className="shrink-0">일본 가격 도시</span>
+          <CitySelect f={f} />
         </div>
       </nav>
 
