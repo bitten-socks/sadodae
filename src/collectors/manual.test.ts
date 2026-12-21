@@ -49,6 +49,18 @@ describe("직접 조사 CSV", () => {
     assert.equal(rows.length, 1);
   });
 
+  it("엑셀 조사표처럼 10열 뒤에 참고 열이 붙어 있어도 읽는다 (BOM 포함)", () => {
+    const text = [
+      `\uFEFF${MANUAL_HEADER},번호,한국어명,용량`,
+      "2026-12-22,suntory-ao-700,emart-seongsu,이마트 성수,,89000,KRW,true,,,1,산토리 아오,700",
+    ].join("\r\n");
+    const { rows, errors } = parseManualCsv(text, new Set(["suntory-ao-700"]));
+    assert.deepEqual(errors, []);
+    assert.equal(rows[0].price, 89000);
+    assert.equal(rows[0].currency, "KRW");
+    assert.equal(rows[0].city, null);
+  });
+
   it("머리글이 다르면 읽지 않는다", () => {
     assert.equal(parseManualCsv("a,b\n", ids).errors.length, 1);
   });

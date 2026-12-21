@@ -51,7 +51,8 @@ export function parseManualCsv(text: string, productIds: Set<string>): { rows: M
   const lines = text.replace(/^﻿/, "").split(/\r?\n/);
   const rows: ManualRow[] = [];
   const errors: string[] = [];
-  if (lines[0]?.trim() !== MANUAL_HEADER) {
+  // 엑셀 조사표는 10열 뒤에 참고 열(한국어명 등)을 붙여 둔다. 앞 10열만 맞으면 받는다
+  if (splitCsvLine(lines[0] ?? "").slice(0, 10).join(",") !== MANUAL_HEADER) {
     return { rows, errors: [`첫 줄이 "${MANUAL_HEADER}"가 아닙니다`] };
   }
   lines.slice(1).forEach((line, idx) => {

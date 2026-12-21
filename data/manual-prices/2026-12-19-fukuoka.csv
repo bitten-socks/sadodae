@@ -1,0 +1,50 @@
+date,product_id,store_code,store_name,city,price,currency,tax_included,url,note
+# 출처: jp_data/ 매대 사진 19장 (촬영일은 사용자 확인 2026-12-19. 사진 EXIF는 2026-12-18 12:32~13:05로 찍혀 있음). 가격은 태그의 세금 포함가. 매장 코드·이름은 사용자 확인 전 임시값
+# 고르는 규칙: 상자 있음(BOX IN) 기준, 같은 제품의 연도·회차 한정판이 여럿이면 가장 싼 것, 다른 값은 note에 적음
+# 매장 A (회색 선반·한국어 안내, 태그 "税別(tax-free)/税込(tax-in)") 사진 _00~_05
+2026-12-19,yamazaki-nv-700,fukuoka-store-a,후쿠오카 매장 A,fukuoka,14850,JPY,true,,"BOX IN, 무박스 ¥13,750"
+2026-12-19,yamazaki-12-700,fukuoka-store-a,후쿠오카 매장 A,fukuoka,26400,JPY,true,,"BOX IN, 무박스 ¥25,300"
+2026-12-19,hakushu-nv-700,fukuoka-store-a,후쿠오카 매장 A,fukuoka,14300,JPY,true,,"BOX IN, 무박스 ¥13,200"
+2026-12-19,hakushu-12-700,fukuoka-store-a,후쿠오카 매장 A,fukuoka,26950,JPY,true,,"BOX IN, 무박스 ¥25,850"
+2026-12-19,hibiki-blossom-harmony-700,fukuoka-store-a,후쿠오카 매장 A,fukuoka,25300,JPY,true,,"2025년판(최저), 2023·2024 ¥26,400, 2026 ¥27,500"
+2026-12-19,glenmorangie-18-700,fukuoka-store-a,후쿠오카 매장 A,fukuoka,15180,JPY,true,,
+2026-12-19,glenmorangie-signet-700,fukuoka-store-a,후쿠오카 매장 A,fukuoka,25850,JPY,true,,
+2026-12-19,royal-salute-21-700,fukuoka-store-a,후쿠오카 매장 A,fukuoka,15400,JPY,true,,
+2026-12-19,johnnie-walker-blue-750,fukuoka-store-a,후쿠오카 매장 A,fukuoka,21450,JPY,true,,"기본 라벨, 토끼해 ¥35,200·양해 ¥44,000 별도"
+2026-12-19,lagavulin-16-700,fukuoka-store-a,후쿠오카 매장 A,fukuoka,12100,JPY,true,,
+2026-12-19,macallan-12-double-cask-700,fukuoka-store-a,후쿠오카 매장 A,fukuoka,9900,JPY,true,,
+2026-12-19,macallan-12-sherry-oak-700,fukuoka-store-a,후쿠오카 매장 A,fukuoka,14300,JPY,true,,"태그는 'マッカラン12年'만, 빨간 상자라 셰리 오크로 봄"
+2026-12-19,dassai-23-720,fukuoka-store-a,후쿠오카 매장 A,fukuoka,8250,JPY,true,,
+# 매장 B 돈키호테 (지점 확인 필요, 태그 큰 숫자=세금 별도, 괄호=세금 포함) 사진 _04~_12
+2026-12-19,macallan-12-double-cask-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,9459,JPY,true,,
+2026-12-19,macallan-12-sherry-oak-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,13189,JPY,true,,"태그는 'マッカラン 12年'만, 셰리 오크로 봄"
+2026-12-19,royal-salute-21-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,14949,JPY,true,,"병행수입 11~12월 한정가, 정규품 ¥16,489"
+2026-12-19,bookers-750,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,16489,JPY,true,,
+2026-12-19,johnnie-walker-blue-750,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,21780,JPY,true,,
+2026-12-19,ballantines-30-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,41789,JPY,true,,병행수입
+2026-12-19,yamazaki-nv-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,15389,JPY,true,,"12월 한정가, 평소 ¥16,390"
+2026-12-19,yamazaki-12-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,27489,JPY,true,,
+2026-12-19,hakushu-nv-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,15290,JPY,true,,
+2026-12-19,hakushu-12-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,28490,JPY,true,,"태그 제품명이 가려짐, 바로 옆 판매카드(백주 12년)로 판단"
+2026-12-19,hibiki-japanese-harmony-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,15389,JPY,true,,"한정가 스티커, 평소 ¥17,490"
+2026-12-19,hibiki-blenders-choice-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,21890,JPY,true,,
+2026-12-19,nikka-from-the-barrel-500,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,4399,JPY,true,,
+2026-12-19,nikka-coffey-grain-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,7689,JPY,true,,
+2026-12-19,nikka-coffey-malt-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,7689,JPY,true,,
+2026-12-19,suntory-chita-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,6479,JPY,true,,
+2026-12-19,suntory-ao-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,6358,JPY,true,,
+2026-12-19,taketsuru-pure-malt-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,7259,JPY,true,,
+2026-12-19,yoichi-single-malt-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,7479,JPY,true,,
+2026-12-19,miyagikyo-single-malt-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,6489,JPY,true,,
+2026-12-19,kirin-fuji-single-blended-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,7128,JPY,true,,"POP 가격, 선반 태그가 가려짐"
+2026-12-19,kanosuke-single-malt-700,donki-fukuoka,돈키호테 (후쿠오카 지점 확인 필요),fukuoka,9889,JPY,true,,
+# 매장 C 나무 선반, 태그 로고 "TENJIN WHISKY"로 보임 (큰 숫자=세금 별도, 작은 숫자=세금 포함) 사진 104154949, _01~_03
+2026-12-19,ballantines-21-700,tenjin-whisky,TENJIN WHISKY (확인 필요),fukuoka,15180,JPY,true,,
+2026-12-19,ballantines-30-700,tenjin-whisky,TENJIN WHISKY (확인 필요),fukuoka,40700,JPY,true,,
+2026-12-19,chivas-regal-18-700,tenjin-whisky,TENJIN WHISKY (확인 필요),fukuoka,7040,JPY,true,,"기본 18년, 미즈나라 ¥9,900 별도"
+2026-12-19,royal-salute-21-700,tenjin-whisky,TENJIN WHISKY (확인 필요),fukuoka,15180,JPY,true,,
+2026-12-19,yamazaki-12-700,tenjin-whisky,TENJIN WHISKY (확인 필요),fukuoka,25850,JPY,true,,"상자 있음, 무박스 ¥25,300"
+2026-12-19,hibiki-japanese-harmony-700,tenjin-whisky,TENJIN WHISKY (확인 필요),fukuoka,14300,JPY,true,,상자 있음
+2026-12-19,hibiki-blenders-choice-700,tenjin-whisky,TENJIN WHISKY (확인 필요),fukuoka,19800,JPY,true,,
+2026-12-19,hibiki-blossom-harmony-700,tenjin-whisky,TENJIN WHISKY (확인 필요),fukuoka,29700,JPY,true,,2025·2026 같은 가격
+2026-12-19,akkeshi-24-sekki-700,tenjin-whisky,TENJIN WHISKY (확인 필요),fukuoka,26400,JPY,true,,"대서(大暑) 2022(최저), 소한 2025 ¥27,500, 입추 2025 ¥29,700, 소서 2024 피티드 ¥33,000"

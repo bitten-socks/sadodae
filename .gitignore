@@ -30,3 +30,6 @@ next-env.d.ts
 *.tsbuildinfo
 coverage/
 *.pem
+
+# 현장 매대 사진 원본 (개인 사진·용량 큼, 저장소에 올리지 않음)
+/jp_data/
