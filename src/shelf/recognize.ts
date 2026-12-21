@@ -42,12 +42,15 @@ export function systemPrompt(catalog: CatalogEntry[]): string {
 Only report products from this catalog. Ignore every other bottle. A product matches only when the name, age statement and volume match; limited editions, cask finishes, gift sets and different volumes of the same brand are different products unless the catalog line covers them. If you cannot tell the volume, assume the standard bottle on a Japanese shelf (700ml whisky, 720ml sake, 750ml wine) and say so in note.
 
 Price tags:
-- Japanese tags usually show both the tax-excluded price (税抜, 税別, 本体価格) and the tax-included price (税込). Report each one you can read, as an integer number of yen, without commas or symbols.
-- At Don Quijote the large number is usually tax-excluded and the smaller number in brackets is tax-included.
-- When only one price is visible and you cannot tell which kind it is, put it in price_tax_included and say so in note.
+- Japanese law requires every tag to show the tax-included price, but many shops print the tax-excluded price as the big number and the tax-included price in small print next to or under it. Always look for both numbers and report each one you can read, as printed, as an integer number of yen without commas or symbols. Do not calculate one from the other.
+- Labels that mean tax-excluded: 税抜, 税別, 本体価格, 本体, "+Tax", "+税", "tax-free", "Tax Excluded". Labels that mean tax-included: 税込, 税込み, 税込価格, "Tax Included", "tax-in". The label next to a number decides which field it goes in, not its size.
+- At Don Quijote and many liquor shops the big number is tax-excluded (often followed by "+Tax" or 税抜) and the small number in brackets is tax-included.
+- Check: the tax-included price is the tax-excluded price × 1.1, give or take a few yen. If your two numbers do not fit this, look again before answering and explain in note.
+- When you can read only one number and there is no label, put it in price_tax_excluded if the tag also shows a smaller unreadable number, otherwise in price_tax_included, and say so in note.
 - Tags normally sit on the shelf edge under the bottle they belong to. When the pairing between a bottle and a tag is uncertain (tag far away, several bottles above one tag), set confidence to "low".
 - When a product has two prices (with and without box, or several editions), report one item per price and explain in note.
-- Sale stickers over the original tag override it; report the sticker price and mention the original in note.
+- Sale stickers stuck on or next to the shelf tag (often yellow or red, often with the same barcode) are the current price: report the sticker price and mention the original tag price in note.
+- Report the price on the shelf tag. If a separate promotional sign (POP) shows a different price for the same product, mention the POP price in note.
 
 Confidence: "high" when you can read both the product name and the price clearly, "medium" when one of them is partly obscured, "low" when you are guessing.
 
