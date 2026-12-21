@@ -33,6 +33,7 @@
 - 2026-12-17: 0단계 완료, main 병합 (`feat/0-catalog`). 스택 확정: Next.js 16 + Supabase + Drizzle + Vercel (기준 문서 §9-3). Vercel 프로젝트는 `sadodae-bbot`, 함수 리전 도쿄(hnd1), 미리보기 확인 완료
 - 2026-12-18: 1단계 main 병합 (`feat/1-collectors`). 매일 03:00 KST GitHub Actions로 신라면세점 가격·환율 수집. 일본 가격은 직접 조사(`data/manual-prices/`). 라쿠텐 API는 키 발급 화면 503으로 꺼 둠
 - 2026-12-19: 2단계 main 병합 (`feat/2-fair-price`). 적정가 계산(`npm run compute`)이 매일 수집 뒤 이어서 돌아 `fair_prices`에 저장. 판정 기준은 기준 문서 §8-②
+- 2026-12-21: 3단계 main 병합 (`feat/3-web-mvp`). 메인은 국내 가격 리스트(제안가·매대 가격 입력), 담기(주류 면세 2L·$400, 이 기기 localStorage), 상세(`/p/[id]`). 화면 데이터는 `src/web/queries.ts`(1시간 캐시). 일본 가격이 들어오면 상세·카드에 자동으로 보임
 - Next.js 16은 학습 데이터와 API가 다르다. 코드를 쓰기 전에 `AGENTS.md`의 안내대로 `node_modules/next/dist/docs/`를 읽는다
 
 ## 개발 워크플로우
