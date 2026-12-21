@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -13,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -149,6 +151,7 @@ export const collectRuns = pgTable(
 export const priceKindEnum = pgEnum("price_kind", [
   "online", // 온라인몰·API 가격
   "manual", // 직접 조사
+  "shelf", // 매대 사진 (4단계, 사용자가 확인한 가격)
 ]);
 
 // 수집한 가격 원본. 지우지 않는다 (spec §9-4). 제품을 지우려 해도 가격이 있으면 막힌다.
@@ -286,4 +289,44 @@ export const fairStorePrices = pgTable(
     fair: boolean("fair").notNull(),
   },
   (t) => [primaryKey({ columns: [t.computedOn, t.productId, t.storeKey] })],
+);
+
+// ── 4단계: 매대 사진 (spec §4) ──────────────────────────────
+
+export const shelfModeEnum = pgEnum("shelf_mode", ["single", "shelf"]); // 단품 확인 / 매대 전체(리워드)
+export const shelfCaptureEnum = pgEnum("shelf_capture", ["live", "file"]); // 카메라로 바로 찍음 / 파일 선택
+export const shelfStatusEnum = pgEnum("shelf_status", ["pending", "ok", "failed", "refused"]);
+
+// 사진 인식 요청 기록. 호출 한도·부정 방지·리워드 자격(지급은 로그인 구현 때)에 쓴다.
+// 사진 원본·위치 좌표는 저장하지 않는다: 지문(dHash)과 "도시 안인지"만 남긴다.
+export const shelfSubmissions = pgTable(
+  "shelf_submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdOn: date("created_on", { mode: "string" }).notNull(), // KST 날짜 (하루 한도 기준)
+    mode: shelfModeEnum("mode").notNull(),
+    deviceId: text("device_id").notNull(), // 기기 브라우저의 무작위 UUID (로그인 전)
+    ipHash: text("ip_hash").notNull(),
+    city: cityEnum("city").notNull(),
+    storeId: integer("store_id").references(() => stores.id, { onDelete: "restrict" }),
+    capture: shelfCaptureEnum("capture").notNull(),
+    inCity: boolean("in_city"),
+    imageHash: text("image_hash"), // dHash 16진 16자리
+    model: text("model").notNull(),
+    status: shelfStatusEnum("status").notNull().default("pending"),
+    recognizedCount: integer("recognized_count").notNull().default(0), // 100종 제품 수
+    pricedCount: integer("priced_count").notNull().default(0), // 가격까지 읽힌 제품 수
+    // 읽은 제품·세금 포함가만 (사진·글자 원문 없음). 가격 보내기에서 이 제품들만 받는다
+    items: jsonb("items").$type<{ productId: string; yen: number | null }[]>(),
+    usd: numeric("usd", { precision: 10, scale: 6, mode: "number" }),
+    rewardEligible: boolean("reward_eligible").notNull().default(false),
+    rewardReason: text("reward_reason"),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }), // 가격 보내기 (한 번만)
+  },
+  (t) => [
+    index("shelf_submissions_device_idx").on(t.deviceId, t.createdOn),
+    index("shelf_submissions_ip_idx").on(t.ipHash, t.createdOn),
+    index("shelf_submissions_day_idx").on(t.createdOn),
+  ],
 );

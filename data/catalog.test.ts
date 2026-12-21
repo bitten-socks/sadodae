@@ -75,7 +75,7 @@ describe("data/catalog.json", () => {
 });
 
 describe("data/sources.json", () => {
-  it("면세점 4곳, 데일리샷, 일본 체인 3곳, 라쿠텐, 직접 조사", () => {
+  it("면세점 4곳, 데일리샷, 일본 체인 3곳, 라쿠텐, 직접 조사, 매대 사진", () => {
     assert.deepEqual(
       sources.map((s) => s.id).sort(),
       [
@@ -85,6 +85,7 @@ describe("data/sources.json", () => {
         "lotte_dfs",
         "manual_survey",
         "rakuten_ichiba",
+        "shelf_photo",
         "shilla_dfs",
         "ssg_dfs",
         "yamaya",

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { CartBar } from "./_components/CartBar";
 import { ProductCard } from "./_components/ProductCard";
@@ -47,6 +48,16 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
 
   return (
     <>
+      <Link
+        href={f.city === "fukuoka" ? "/shelf" : `/shelf?city=${f.city}`}
+        className="mb-2 flex items-center justify-between rounded-xl bg-neutral-900 px-4 py-3 text-white dark:bg-white dark:text-neutral-900"
+      >
+        <span>
+          <span className="block font-semibold">📷 이 술 확인</span>
+          <span className="block text-xs opacity-80">병과 가격표를 찍으면 바로 판정해요</span>
+        </span>
+        <span aria-hidden>›</span>
+      </Link>
       <nav className="sticky top-0 z-10 -mx-4 space-y-2 bg-background/95 px-4 py-2 backdrop-blur">
         <div className="flex gap-1.5 overflow-x-auto">
           <Chip href={hrefWith(f, { c: null })} active={!f.category}>

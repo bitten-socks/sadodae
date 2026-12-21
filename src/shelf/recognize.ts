@@ -107,6 +107,10 @@ export interface RecognizeInput {
 
 export type ShelfMode = "single" | "shelf";
 
+/** 서비스에서 쓰는 모델·effort (2026-12-21 실측: 단품 장당 약 1원·5초, 매대 분할 약 4원·15초, docs/shelf-eval-2026-12-21.md) */
+export const SHELF_MODEL: ShelfModel = "claude-haiku-5-5";
+export const SHELF_EFFORT: Effort = "medium";
+
 const SINGLE_ASK =
   "이 사진은 사용자가 궁금한 술 한 병을 가까이 찍은 것입니다. 사진 가운데의 병 하나와 그 병의 가격표만 보고해 주세요(주변 병은 무시). 가격표가 안 보이면 가격은 null로, 카탈로그에 없는 술이면 items를 비워 주세요.";
 

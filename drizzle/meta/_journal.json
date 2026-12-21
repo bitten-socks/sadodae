@@ -57,6 +57,20 @@
       "when": 1797671376683,
       "tag": "0007_widen_savings_rate",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797862396143,
+      "tag": "0008_shelf",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797862484101,
+      "tag": "0009_shelf_items",
+      "breakpoints": true
     }
   ]
 }

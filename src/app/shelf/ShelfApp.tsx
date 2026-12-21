@@ -1,0 +1,328 @@
+"use client";
+
+// 4단계 촬영·결과 화면. 두 모드 (2026-12-21 사용자 결정):
+//  - 이 술 확인(single): 병 하나+가격표. 무료, 리워드 없음
+//  - 매대 찍고 이용권 받기(shelf): 매대 전체, 매장 필수, 리워드 자격만 기록(지급은 로그인 구현 때)
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ShelfResponse } from "@/app/api/shelf/route";
+import { captureFrame, deviceId, preparePhoto, toBitmap, type PreparedPhoto } from "@/shelf/browserImage";
+import type { ShelfMode } from "@/shelf/recognize";
+import { inCity, type City } from "@/shelf/reward";
+import { CITIES } from "@/web/pricing";
+import { ShelfResult } from "./ShelfResult";
+
+type Stage = "setup" | "camera" | "working" | "result";
+type StorePick = { id: number } | { name: string } | null;
+
+const STORE_KEY = (city: City) => `sadodae:store:${city}`;
+
+function loadStore(city: City): StorePick {
+  try {
+    const v = JSON.parse(localStorage.getItem(STORE_KEY(city)) ?? "null");
+    if (v && (typeof v.id === "number" || typeof v.name === "string")) return v;
+  } catch {}
+  return null;
+}
+
+export function ShelfApp({ initialCity, initialMode }: { initialCity: City; initialMode: ShelfMode }) {
+  const [mode, setMode] = useState<ShelfMode>(initialMode);
+  const [city, setCity] = useState<City>(initialCity);
+  const [stores, setStores] = useState<{ id: number; name: string }[]>([]);
+  const [store, setStore] = useState<StorePick>(null);
+  const [stage, setStage] = useState<Stage>("setup");
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<ShelfResponse | null>(null);
+  const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
+  const [camError, setCamError] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const posRef = useRef<{ lat: number; lng: number } | null | undefined>(undefined);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // 도시가 바뀌면 그 도시 매장 목록과 기억해 둔 매장
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/shelf/stores?city=${city}`)
+      .then((r) => r.json())
+      .catch(() => ({}))
+      .then((j: { stores?: { id: number; name: string }[] }) => {
+        if (!alive) return;
+        setStores(j.stores ?? []);
+        setStore(loadStore(city));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [city]);
+
+  const pickStore = (s: StorePick) => {
+    setStore(s);
+    try {
+      localStorage.setItem(STORE_KEY(city), JSON.stringify(s));
+    } catch {}
+  };
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }, []);
+  useEffect(() => stopCamera, [stopCamera]);
+
+  const askLocation = () => {
+    posRef.current = undefined;
+    if (!("geolocation" in navigator)) return void (posRef.current = null);
+    navigator.geolocation.getCurrentPosition(
+      (p) => (posRef.current = { lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => (posRef.current = null),
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 },
+    );
+  };
+
+  const openCamera = async () => {
+    setError(null);
+    if (mode === "shelf") askLocation();
+    setStage("camera");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 4096 }, height: { ideal: 3072 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+    } catch {
+      setCamError(true);
+    }
+  };
+
+  const send = async (src: ImageBitmap | HTMLCanvasElement, capture: "live" | "file") => {
+    stopCamera();
+    setStage("working");
+    setError(null);
+    try {
+      const p = await preparePhoto(src, mode);
+      setPhoto((old) => {
+        if (old) URL.revokeObjectURL(old.previewUrl);
+        return p;
+      });
+      // 위치 응답을 잠깐 기다린다 (매대 모드만, 최대 5초)
+      if (mode === "shelf") for (let i = 0; i < 25 && posRef.current === undefined; i++) await new Promise((r) => setTimeout(r, 200));
+      const fd = new FormData();
+      fd.set("mode", mode);
+      fd.set("city", city);
+      fd.set("deviceId", deviceId());
+      fd.set("capture", capture);
+      fd.set("hash", p.hash);
+      fd.set("inCity", mode === "shelf" && posRef.current ? String(inCity(city, posRef.current)) : "");
+      if (store && "id" in store) fd.set("storeId", String(store.id));
+      if (store && "name" in store) fd.set("storeName", store.name);
+      p.images.forEach((b, i) => {
+        fd.append("image", b, `part${i + 1}.jpg`);
+        fd.append("label", p.labels[i] ?? "");
+      });
+      const res = await fetch("/api/shelf", { method: "POST", body: fd });
+      const j = await res.json().catch(() => ({ error: "응답을 읽지 못했어요" }));
+      if (!res.ok) throw new Error(j.error ?? "사진을 읽지 못했어요");
+      setResult(j as ShelfResponse);
+      setStage("result");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "사진을 읽지 못했어요");
+      setStage("setup");
+    }
+  };
+
+  const shoot = async () => {
+    const v = videoRef.current;
+    if (!v || !v.videoWidth) return;
+    const track = streamRef.current?.getVideoTracks()[0] ?? null;
+    await send(await captureFrame(v, track), "live");
+  };
+
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    if (mode === "shelf") askLocation();
+    try {
+      await send(await toBitmap(f), "file");
+    } catch {
+      setError("이 사진은 열 수 없어요");
+      setStage("setup");
+    }
+  };
+
+  const needStore = mode === "shelf" && (!store || ("name" in store && store.name.trim().length < 2));
+  const again = () => {
+    setResult(null);
+    setStage("setup");
+  };
+
+  return (
+    <div className="mt-3">
+      {stage !== "result" && (
+        <div className="flex rounded-lg bg-neutral-100 p-1 text-sm dark:bg-neutral-900" role="tablist">
+          {(
+            [
+              ["single", "이 술 확인"],
+              ["shelf", "매대 찍고 이용권 받기"],
+            ] as const
+          ).map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              disabled={stage !== "setup"}
+              onClick={() => setMode(m)}
+              className={`flex-1 rounded-md py-2 ${mode === m ? "bg-white font-semibold shadow-sm dark:bg-neutral-800" : "text-neutral-600 dark:text-neutral-400"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {stage === "setup" && (
+        <>
+          <ul className="mt-3 space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            <li>📵 촬영 금지 매장에서는 찍지 마세요</li>
+            <li>🙅 사람이 나오지 않게 찍어 주세요</li>
+            {mode === "single" ? (
+              <li>🍶 궁금한 병을 가운데에, 가격표가 함께 나오게</li>
+            ) : (
+              <li>🗄️ 선반 한 칸 전체를, 가격표가 보이게 (100종이 5병 이상 보이면 이용권 적립 대상)</li>
+            )}
+          </ul>
+
+          <div className="mt-4 space-y-3 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="w-12 shrink-0 text-neutral-500">도시</span>
+              <div className="flex gap-1">
+                {CITIES.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={city === c.id}
+                    onClick={() => setCity(c.id)}
+                    className={`rounded-full px-3 py-1.5 ${city === c.id ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" : "bg-neutral-100 dark:bg-neutral-800"}`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <StoreField stores={stores} value={store} onChange={pickStore} required={mode === "shelf"} />
+          </div>
+
+          {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
+
+          <button
+            type="button"
+            onClick={openCamera}
+            disabled={needStore}
+            className="mt-5 w-full rounded-xl bg-neutral-900 py-4 text-base font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-neutral-900"
+          >
+            📷 카메라 열기
+          </button>
+          {needStore && <p className="mt-1 text-center text-xs text-neutral-500">매대 모드는 매장을 먼저 골라 주세요</p>}
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={needStore} className="mt-3 w-full text-center text-xs text-neutral-500 underline disabled:opacity-40">
+            앨범에서 고르기{mode === "shelf" ? " (이용권 적립 제외)" : ""}
+          </button>
+        </>
+      )}
+
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/heic,image/webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+
+      {stage === "camera" && (
+        <div className="mt-3">
+          {camError ? (
+            <div className="rounded-lg bg-neutral-100 p-4 text-sm dark:bg-neutral-900">
+              <p>카메라를 열 수 없어요. 브라우저 설정에서 카메라를 허용하거나, 기본 카메라로 찍어 올려 주세요.</p>
+              <label className="mt-3 block w-full cursor-pointer rounded-lg bg-neutral-900 py-3 text-center font-semibold text-white dark:bg-white dark:text-neutral-900">
+                기본 카메라로 찍기
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+              </label>
+              <button type="button" onClick={() => (setCamError(false), setStage("setup"))} className="mt-2 w-full text-xs text-neutral-500 underline">
+                돌아가기
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="relative overflow-hidden rounded-xl bg-black">
+                <video ref={videoRef} playsInline muted className="aspect-[3/4] w-full object-cover" />
+                {mode === "single" && <div className="pointer-events-none absolute inset-x-[25%] inset-y-[10%] rounded-lg border-2 border-white/70" aria-hidden />}
+              </div>
+              <div className="mt-3 flex gap-2">
+                <button type="button" onClick={() => (stopCamera(), setStage("setup"))} className="rounded-xl bg-neutral-100 px-4 py-4 text-sm dark:bg-neutral-800">
+                  취소
+                </button>
+                <button type="button" onClick={shoot} className="flex-1 rounded-xl bg-neutral-900 py-4 text-base font-semibold text-white dark:bg-white dark:text-neutral-900">
+                  찍기
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {stage === "working" && (
+        <div className="mt-6 text-center" aria-live="polite">
+          {photo && (
+            // eslint-disable-next-line @next/next/no-img-element -- 이 기기에서 만든 blob 주소
+            <img src={photo.previewUrl} alt="찍은 사진" className="mx-auto max-h-64 rounded-lg opacity-60" />
+          )}
+          <p className="mt-4 text-sm text-neutral-600 dark:text-neutral-400">{mode === "single" ? "술과 가격표를 읽는 중… (5초쯤)" : "매대를 읽는 중… (15초쯤)"}</p>
+        </div>
+      )}
+
+      {stage === "result" && result && <ShelfResult result={result} previewUrl={photo?.previewUrl ?? null} onAgain={again} />}
+    </div>
+  );
+}
+
+function StoreField({
+  stores,
+  value,
+  onChange,
+  required,
+}: {
+  stores: { id: number; name: string }[];
+  value: StorePick;
+  onChange: (v: StorePick) => void;
+  required: boolean;
+}) {
+  const typing = value != null && "name" in value;
+  const sel = value == null ? "" : "id" in value ? String(value.id) : "__new";
+  return (
+    <div className="flex items-start gap-2">
+      <span className="w-12 shrink-0 pt-2 text-neutral-500">매장</span>
+      <div className="flex-1 space-y-1.5">
+        <select
+          value={sel}
+          onChange={(e) => {
+            const v = e.target.value;
+            onChange(v === "" ? null : v === "__new" ? { name: "" } : { id: Number(v) });
+          }}
+          className="w-full rounded-md border border-neutral-300 bg-white px-2 py-2 dark:border-neutral-700 dark:bg-neutral-950"
+        >
+          <option value="">{required ? "매장을 골라 주세요" : "모름 (가격은 저장하지 않아요)"}</option>
+          {stores.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+          <option value="__new">목록에 없어요 (직접 적기)</option>
+        </select>
+        {typing && (
+          <input
+            value={(value as { name: string }).name}
+            onChange={(e) => onChange({ name: e.target.value })}
+            placeholder="예: 돈키호테 나카스점"
+            maxLength={60}
+            className="w-full rounded-md border border-neutral-300 bg-white px-2 py-2 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+        )}
+      </div>
+    </div>
+  );
+}

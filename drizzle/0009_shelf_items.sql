@@ -1,0 +1,1 @@
+ALTER TABLE "shelf_submissions" ADD COLUMN "items" jsonb;
