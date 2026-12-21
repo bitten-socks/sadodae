@@ -110,3 +110,34 @@ export function prepareJpeg(buf: Buffer, spec: SizeSpec, quality = 85): { jpeg: 
   const out = jpeg.encode({ width: img.width, height: img.height, data: img.data }, quality);
   return { jpeg: Buffer.from(out.data), w: img.width, h: img.height, tokens: visualTokens(img.width, img.height) };
 }
+
+function crop(img: Img, x0: number, y0: number, x1: number, y1: number): Img {
+  const w = x1 - x0;
+  const h = y1 - y0;
+  const data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) data.set(img.data.subarray(((y0 + y) * img.width + x0) * 4, ((y0 + y) * img.width + x1) * 4), y * w * 4);
+  return { width: w, height: h, data };
+}
+
+/** 사진을 똑바로 세운 뒤 cols×rows 조각으로 겹쳐 자른다(overlap: 조각 크기 대비 비율). 조각마다 spec 안으로만 줄이므로
+ *  한 장 전체를 줄여 보낼 때보다 작은 글씨가 크게 남는다. 순서는 왼쪽 위부터 행 우선 */
+export function prepareTiles(buf: Buffer, cols: number, rows: number, spec: SizeSpec, overlap = 0.1, quality = 85) {
+  const src = jpeg.decode(buf, { useTArray: true, maxMemoryUsageInMB: 2048, maxResolutionInMP: 200 }) as Img;
+  const img = orient(src, exifOrientation(buf));
+  const tw = Math.ceil(img.width / (cols - (cols - 1) * overlap));
+  const th = Math.ceil(img.height / (rows - (rows - 1) * overlap));
+  const tiles: { jpeg: Buffer; w: number; h: number; tokens: number; label: string }[] = [];
+  const name = (r: number, c: number) => `${["위", "가운데", "아래"][rows === 2 && r === 1 ? 2 : r]}${cols > 1 ? ` ${["왼쪽", "가운데", "오른쪽"][cols === 2 && c === 1 ? 2 : c]}` : ""}`;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x0 = Math.min(img.width - tw, Math.round(c * tw * (1 - overlap)));
+      const y0 = Math.min(img.height - th, Math.round(r * th * (1 - overlap)));
+      const part = crop(img, Math.max(0, x0), Math.max(0, y0), Math.min(img.width, x0 + tw), Math.min(img.height, y0 + th));
+      const fit = fitSize(part.width, part.height, spec);
+      const small = fit.w === part.width && fit.h === part.height ? part : downscale(part, fit.w, fit.h);
+      const out = jpeg.encode({ width: small.width, height: small.height, data: small.data }, quality);
+      tiles.push({ jpeg: Buffer.from(out.data), w: small.width, h: small.height, tokens: visualTokens(small.width, small.height), label: name(r, c) });
+    }
+  }
+  return tiles;
+}

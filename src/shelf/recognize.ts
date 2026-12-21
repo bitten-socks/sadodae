@@ -98,8 +98,8 @@ export function taxIncludedYen(item: Pick<ShelfItem, "price_tax_included" | "pri
 export interface RecognizeInput {
   model: ShelfModel;
   effort: Effort;
-  imageBase64: string;
-  mediaType: "image/jpeg";
+  /** JPEG base64. 여러 장이면 한 사진을 겹쳐 자른 조각들(label: "위 왼쪽" 등) */
+  images: { data: string; label?: string }[];
   catalog: CatalogEntry[];
 }
 
@@ -109,6 +109,25 @@ export interface RecognizeOutput {
   servedBy: string;
   usage: Anthropic.Usage;
   ms: number;
+}
+
+export function userContent(images: RecognizeInput["images"]): Anthropic.ContentBlockParam[] {
+  if (images.length === 1) {
+    return [
+      { type: "image", source: { type: "base64", media_type: "image/jpeg", data: images[0]!.data } },
+      { type: "text", text: "이 매대 사진에서 카탈로그 제품과 가격을 읽어 주세요." },
+    ];
+  }
+  const blocks: Anthropic.ContentBlockParam[] = [];
+  images.forEach((img, i) => {
+    blocks.push({ type: "text", text: `조각 ${i + 1}${img.label ? ` (${img.label})` : ""}:` });
+    blocks.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: img.data } });
+  });
+  blocks.push({
+    type: "text",
+    text: `위 ${images.length}개 조각은 매대 사진 한 장을 서로 조금씩 겹치게 자른 것입니다. 조각 경계에 걸친 병과 가격표는 이웃 조각과 합쳐 보고, 겹치는 부분에 두 번 보이는 제품·가격은 한 번만 보고해 주세요. 이 매대 사진에서 카탈로그 제품과 가격을 읽어 주세요.`,
+  });
+  return blocks;
 }
 
 export async function recognizeShelf(client: Anthropic, input: RecognizeInput): Promise<RecognizeOutput> {
@@ -122,10 +141,7 @@ export async function recognizeShelf(client: Anthropic, input: RecognizeInput): 
     messages: [
       {
         role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: input.mediaType, data: input.imageBase64 } },
-          { type: "text", text: "이 매대 사진에서 카탈로그 제품과 가격을 읽어 주세요." },
-        ],
+        content: userContent(input.images),
       },
     ],
   });
