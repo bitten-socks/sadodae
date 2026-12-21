@@ -8,6 +8,19 @@ import type { City, Domestic, JapanBest, ListItem } from "./pricing";
 
 const CITY_IDS: City[] = ["fukuoka", "osaka", "tokyo"];
 
+/** 캐시 함수가 던진 오류를 캐시 밖에서 받아 안내로 바꾼다. */
+async function uncachedError<T>(p: Promise<LoadResult<T>>): Promise<LoadResult<T>> {
+  try {
+    return await p;
+  } catch {
+    return { ok: false, reason: "error" };
+  }
+}
+
+export const getListData = (city: City) => uncachedError(cachedListData(city));
+export const getProductDetail = (id: string, city: City) => uncachedError(cachedProductDetail(id, city));
+export const getLatestFx = () => uncachedError(cachedLatestFx());
+
 export type LoadResult<T> = { ok: true; data: T } | { ok: false; reason: "no_db" | "error" };
 
 export interface ListData {
@@ -76,7 +89,7 @@ async function latestComputedOn(db: NonNullable<ReturnType<typeof getDb>>): Prom
   return row?.d ?? null;
 }
 
-export async function getListData(city: City): Promise<LoadResult<ListData>> {
+async function cachedListData(city: City): Promise<LoadResult<ListData>> {
   "use cache";
   cacheLife("hours");
   const db = getDb();
@@ -99,8 +112,9 @@ export async function getListData(city: City): Promise<LoadResult<ListData>> {
       },
     };
   } catch (err) {
+    // 실패를 값으로 돌려주면 그대로 몇 시간 캐시된다. 던지면 캐시에 남지 않는다
     console.error("getListData failed", err);
-    return { ok: false, reason: "error" };
+    throw err;
   }
 }
 
@@ -146,7 +160,7 @@ export interface DetailData {
   history: HistoryPoint[]; // 최근 90일, area = all·도시·online
 }
 
-export async function getProductDetail(id: string, city: City): Promise<LoadResult<DetailData | null>> {
+async function cachedProductDetail(id: string, city: City): Promise<LoadResult<DetailData | null>> {
   "use cache";
   cacheLife("hours");
   const db = getDb();
@@ -221,13 +235,14 @@ export async function getProductDetail(id: string, city: City): Promise<LoadResu
       },
     };
   } catch (err) {
+    // 실패를 값으로 돌려주면 그대로 몇 시간 캐시된다. 던지면 캐시에 남지 않는다
     console.error("getProductDetail failed", err);
-    return { ok: false, reason: "error" };
+    throw err;
   }
 }
 
 /** 담기 화면용: 가장 최근 계산의 환율. */
-export async function getLatestFx(): Promise<LoadResult<{ fxJpy: number; fxUsd: number; computedOn: string } | null>> {
+async function cachedLatestFx(): Promise<LoadResult<{ fxJpy: number; fxUsd: number; computedOn: string } | null>> {
   "use cache";
   cacheLife("hours");
   const db = getDb();
@@ -240,7 +255,8 @@ export async function getLatestFx(): Promise<LoadResult<{ fxJpy: number; fxUsd: 
       .limit(1);
     return { ok: true, data: row ?? null };
   } catch (err) {
+    // 실패를 값으로 돌려주면 그대로 몇 시간 캐시된다. 던지면 캐시에 남지 않는다
     console.error("getLatestFx failed", err);
-    return { ok: false, reason: "error" };
+    throw err;
   }
 }
