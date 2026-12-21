@@ -1,0 +1,246 @@
+// 3단계 화면이 읽는 데이터. 데이터는 하루 1회(03:00 KST 수집·계산) 바뀌므로 1시간 캐시한다.
+// 직접 조사 후 `npm run compute`를 돌리면 1시간 안에 화면에 반영된다.
+import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { cacheLife } from "next/cache";
+import { getDb } from "@/db/client";
+import { fairPrices, fairStorePrices, products } from "@/db/schema";
+import type { City, Domestic, JapanBest, ListItem } from "./pricing";
+
+const CITY_IDS: City[] = ["fukuoka", "osaka", "tokyo"];
+
+export type LoadResult<T> = { ok: true; data: T } | { ok: false; reason: "no_db" | "error" };
+
+export interface ListData {
+  computedOn: string | null; // 계산 결과가 아직 없으면 null
+  fxJpy: number | null;
+  fxUsd: number | null;
+  items: ListItem[];
+}
+
+type FairRow = typeof fairPrices.$inferSelect;
+type ProductRow = typeof products.$inferSelect;
+
+function toDomestic(r: FairRow | undefined): Domestic | null {
+  if (!r || r.domesticKrw == null) return null;
+  return {
+    krw: r.domesticKrw,
+    sourceName: r.domesticSourceName ?? "",
+    price: r.domesticPrice ?? 0,
+    currency: r.domesticCurrency ?? "",
+    observedOn: r.domesticOn ?? "",
+    url: r.domesticUrl,
+  };
+}
+
+function toJapan(r: FairRow | undefined): JapanBest | null {
+  if (!r || r.bestKrw == null) return null;
+  return {
+    status: r.status as JapanBest["status"],
+    savingsRate: r.savingsRate,
+    storeName: r.bestStoreName ?? "",
+    priceYen: r.bestPriceYen ?? 0,
+    taxFreeYen: r.bestTaxFreeYen ?? 0,
+    krw: r.bestKrw,
+    observedOn: r.bestOn ?? "",
+  };
+}
+
+function toItem(p: ProductRow, rows: FairRow[], city: City): ListItem {
+  const all = rows.find((r) => r.area === "all");
+  return {
+    id: p.id,
+    no: p.catalogNo,
+    category: p.category,
+    subcategory: p.subcategory,
+    brand: p.brand,
+    nameKo: p.nameKo,
+    nameJa: p.nameJa,
+    volumeMl: p.volumeMl,
+    isLimited: p.isLimited,
+    priceBandEst: p.priceBandEst,
+    imageUrl: p.imageUrl,
+    imageSource: p.imageSource,
+    multiBottle: all?.multiBottle ?? false,
+    domestic: toDomestic(all),
+    domestic90d:
+      all?.domesticMin90d != null && all.domesticMax90d != null
+        ? { minKrw: all.domesticMin90d, maxKrw: all.domesticMax90d, days: all.domesticDays90d ?? 0 }
+        : null,
+    japan: toJapan(rows.find((r) => r.area === city)),
+    japanCities: CITY_IDS.filter((c) => rows.some((r) => r.area === c && r.bestKrw != null)),
+  };
+}
+
+async function latestComputedOn(db: NonNullable<ReturnType<typeof getDb>>): Promise<string | null> {
+  const [row] = await db.select({ d: fairPrices.computedOn }).from(fairPrices).orderBy(desc(fairPrices.computedOn)).limit(1);
+  return row?.d ?? null;
+}
+
+export async function getListData(city: City): Promise<LoadResult<ListData>> {
+  "use cache";
+  cacheLife("hours");
+  const db = getDb();
+  if (!db) return { ok: false, reason: "no_db" };
+  try {
+    const [productRows, computedOn] = await Promise.all([
+      db.select().from(products).orderBy(asc(products.catalogNo)),
+      latestComputedOn(db),
+    ]);
+    const rows = computedOn ? await db.select().from(fairPrices).where(eq(fairPrices.computedOn, computedOn)) : [];
+    const byProduct = new Map<string, FairRow[]>();
+    for (const r of rows) byProduct.set(r.productId, [...(byProduct.get(r.productId) ?? []), r]);
+    return {
+      ok: true,
+      data: {
+        computedOn,
+        fxJpy: rows[0]?.fxJpy ?? null,
+        fxUsd: rows[0]?.fxUsd ?? null,
+        items: productRows.map((p) => toItem(p, byProduct.get(p.id) ?? [], city)),
+      },
+    };
+  } catch (err) {
+    console.error("getListData failed", err);
+    return { ok: false, reason: "error" };
+  }
+}
+
+export interface AreaSummary {
+  area: string;
+  status: string;
+  holdReason: string | null;
+  savingsRate: number | null;
+  storeCount: number;
+  best: JapanBest | null;
+  trend: { spanDays: number; shopKrw: number; fxKrw: number; fromOn: string } | null;
+}
+
+export interface StorePrice {
+  area: string;
+  storeName: string;
+  sourceId: string;
+  priceYen: number;
+  taxFreeYen: number;
+  krw: number;
+  observedOn: string;
+  url: string | null;
+  savingsRate: number | null;
+  withinCity: boolean;
+  fair: boolean;
+}
+
+export interface HistoryPoint {
+  date: string;
+  area: string;
+  domesticKrw: number | null;
+  bestKrw: number | null;
+  bestTaxFreeYen: number | null;
+}
+
+export interface DetailData {
+  computedOn: string | null;
+  fxJpy: number | null;
+  fxUsd: number | null;
+  item: ListItem;
+  areas: AreaSummary[];
+  stores: StorePrice[];
+  history: HistoryPoint[]; // 최근 90일, area = all·도시·online
+}
+
+export async function getProductDetail(id: string, city: City): Promise<LoadResult<DetailData | null>> {
+  "use cache";
+  cacheLife("hours");
+  const db = getDb();
+  if (!db) return { ok: false, reason: "no_db" };
+  try {
+    const [product] = await db.select().from(products).where(eq(products.id, id));
+    if (!product) return { ok: true, data: null };
+    const computedOn = await latestComputedOn(db);
+    if (!computedOn) {
+      return { ok: true, data: { computedOn, fxJpy: null, fxUsd: null, item: toItem(product, [], city), areas: [], stores: [], history: [] } };
+    }
+    const from = new Date(`${computedOn}T00:00:00Z`);
+    from.setUTCDate(from.getUTCDate() - 90);
+    const [rows, storeRows, historyRows] = await Promise.all([
+      db.select().from(fairPrices).where(and(eq(fairPrices.computedOn, computedOn), eq(fairPrices.productId, id))),
+      db
+        .select()
+        .from(fairStorePrices)
+        .where(and(eq(fairStorePrices.computedOn, computedOn), eq(fairStorePrices.productId, id)))
+        .orderBy(asc(fairStorePrices.krw)),
+      db
+        .select({
+          date: fairPrices.computedOn,
+          area: fairPrices.area,
+          domesticKrw: fairPrices.domesticKrw,
+          bestKrw: fairPrices.bestKrw,
+          bestTaxFreeYen: fairPrices.bestTaxFreeYen,
+        })
+        .from(fairPrices)
+        .where(
+          and(
+            eq(fairPrices.productId, id),
+            gte(fairPrices.computedOn, from.toISOString().slice(0, 10)),
+            inArray(fairPrices.area, ["all", "online", ...CITY_IDS]),
+          ),
+        )
+        .orderBy(asc(fairPrices.computedOn)),
+    ]);
+    return {
+      ok: true,
+      data: {
+        computedOn,
+        fxJpy: rows[0]?.fxJpy ?? null,
+        fxUsd: rows[0]?.fxUsd ?? null,
+        item: toItem(product, rows, city),
+        areas: rows.map((r) => ({
+          area: r.area,
+          status: r.status,
+          holdReason: r.holdReason,
+          savingsRate: r.savingsRate,
+          storeCount: r.storeCount,
+          best: toJapan(r),
+          trend:
+            r.trendSpanDays != null && r.trendShopKrw != null && r.trendFxKrw != null && r.trendFromOn
+              ? { spanDays: r.trendSpanDays, shopKrw: r.trendShopKrw, fxKrw: r.trendFxKrw, fromOn: r.trendFromOn }
+              : null,
+        })),
+        stores: storeRows.map((s) => ({
+          area: s.area,
+          storeName: s.storeName,
+          sourceId: s.sourceId,
+          priceYen: s.priceYen,
+          taxFreeYen: s.taxFreeYen,
+          krw: s.krw,
+          observedOn: s.observedOn,
+          url: s.url,
+          savingsRate: s.savingsRate,
+          withinCity: s.withinCity,
+          fair: s.fair,
+        })),
+        history: historyRows,
+      },
+    };
+  } catch (err) {
+    console.error("getProductDetail failed", err);
+    return { ok: false, reason: "error" };
+  }
+}
+
+/** 담기 화면용: 가장 최근 계산의 환율. */
+export async function getLatestFx(): Promise<LoadResult<{ fxJpy: number; fxUsd: number; computedOn: string } | null>> {
+  "use cache";
+  cacheLife("hours");
+  const db = getDb();
+  if (!db) return { ok: false, reason: "no_db" };
+  try {
+    const [row] = await db
+      .select({ fxJpy: fairPrices.fxJpy, fxUsd: fairPrices.fxUsd, computedOn: fairPrices.computedOn })
+      .from(fairPrices)
+      .orderBy(desc(fairPrices.computedOn))
+      .limit(1);
+    return { ok: true, data: row ?? null };
+  } catch (err) {
+    console.error("getLatestFx failed", err);
+    return { ok: false, reason: "error" };
+  }
+}
