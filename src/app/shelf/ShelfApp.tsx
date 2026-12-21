@@ -271,7 +271,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
             // eslint-disable-next-line @next/next/no-img-element -- 이 기기에서 만든 blob 주소
             <img src={photo.previewUrl} alt="찍은 사진" className="mx-auto max-h-64 rounded-lg opacity-60" />
           )}
-          <p className="mt-4 text-sm text-neutral-600 dark:text-neutral-400">{mode === "single" ? "술과 가격표를 읽는 중… (5초쯤)" : "매대를 읽는 중… (15초쯤)"}</p>
+          <p className="mt-4 text-sm text-neutral-600 dark:text-neutral-400">{mode === "single" ? "술과 가격표를 읽는 중… (5초쯤)" : "매대를 읽는 중… (병이 많으면 30초 넘게 걸려요)"}</p>
         </div>
       )}
 
