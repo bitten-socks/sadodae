@@ -3,29 +3,9 @@
 // 이 PC는 네이티브 이미지 라이브러리(sharp)가 막혀 있어 순수 JS(jpeg-js)로 한다.
 import jpeg from "jpeg-js";
 
-export interface SizeSpec {
-  maxLongEdge: number;
-  maxTokens: number; // ⌈w/28⌉×⌈h/28⌉
-}
+import { fitSize, tileRects, visualTokens, type SizeSpec } from "../src/shelf/tiles";
 
-export const SIZES: Record<"hi" | "lo", SizeSpec> = {
-  hi: { maxLongEdge: 2576, maxTokens: 4784 }, // 4.7 이후 모델의 최대 해상도 그대로
-  lo: { maxLongEdge: 1568, maxTokens: 1600 }, // 약 1/3 비용
-};
-
-export const visualTokens = (w: number, h: number) => Math.ceil(w / 28) * Math.ceil(h / 28);
-
-export function fitSize(w: number, h: number, spec: SizeSpec): { w: number; h: number } {
-  let s = Math.min(1, spec.maxLongEdge / Math.max(w, h), Math.sqrt((spec.maxTokens * 784) / (w * h)));
-  let tw = Math.floor(w * s);
-  let th = Math.floor(h * s);
-  while (visualTokens(tw, th) > spec.maxTokens) {
-    s *= 0.99;
-    tw = Math.floor(w * s);
-    th = Math.floor(h * s);
-  }
-  return { w: tw, h: th };
-}
+export { fitSize, SIZES, visualTokens, type SizeSpec } from "../src/shelf/tiles";
 
 export function exifOrientation(buf: Buffer): number {
   const i = buf.indexOf(Buffer.from("Exif\0\0"));
@@ -124,20 +104,25 @@ function crop(img: Img, x0: number, y0: number, x1: number, y1: number): Img {
 export function prepareTiles(buf: Buffer, cols: number, rows: number, spec: SizeSpec, overlap = 0.1, quality = 85) {
   const src = jpeg.decode(buf, { useTArray: true, maxMemoryUsageInMB: 2048, maxResolutionInMP: 200 }) as Img;
   const img = orient(src, exifOrientation(buf));
-  const tw = Math.ceil(img.width / (cols - (cols - 1) * overlap));
-  const th = Math.ceil(img.height / (rows - (rows - 1) * overlap));
   const tiles: { jpeg: Buffer; w: number; h: number; tokens: number; label: string }[] = [];
-  const name = (r: number, c: number) => `${["위", "가운데", "아래"][rows === 2 && r === 1 ? 2 : r]}${cols > 1 ? ` ${["왼쪽", "가운데", "오른쪽"][cols === 2 && c === 1 ? 2 : c]}` : ""}`;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const x0 = Math.min(img.width - tw, Math.round(c * tw * (1 - overlap)));
-      const y0 = Math.min(img.height - th, Math.round(r * th * (1 - overlap)));
-      const part = crop(img, Math.max(0, x0), Math.max(0, y0), Math.min(img.width, x0 + tw), Math.min(img.height, y0 + th));
-      const fit = fitSize(part.width, part.height, spec);
-      const small = fit.w === part.width && fit.h === part.height ? part : downscale(part, fit.w, fit.h);
-      const out = jpeg.encode({ width: small.width, height: small.height, data: small.data }, quality);
-      tiles.push({ jpeg: Buffer.from(out.data), w: small.width, h: small.height, tokens: visualTokens(small.width, small.height), label: name(r, c) });
-    }
+  for (const r of tileRects(img.width, img.height, cols, rows, overlap)) {
+    const part = crop(img, r.x, r.y, r.x + r.w, r.y + r.h);
+    const fit = fitSize(part.width, part.height, spec);
+    const small = fit.w === part.width && fit.h === part.height ? part : downscale(part, fit.w, fit.h);
+    const out = jpeg.encode({ width: small.width, height: small.height, data: small.data }, quality);
+    tiles.push({ jpeg: Buffer.from(out.data), w: small.width, h: small.height, tokens: visualTokens(small.width, small.height), label: r.label });
   }
   return tiles;
+}
+
+/** 사진을 똑바로 세운 뒤 box(비율 x0,y0,x1,y1)만 잘라 spec 안으로 줄인다. 단품 사진 흉내(실측용) */
+export function prepareCrop(buf: Buffer, box: [number, number, number, number], spec: SizeSpec, quality = 85) {
+  const src = jpeg.decode(buf, { useTArray: true, maxMemoryUsageInMB: 2048, maxResolutionInMP: 200 }) as Img;
+  const img = orient(src, exifOrientation(buf));
+  const [a, b, c, d] = box;
+  const part = crop(img, Math.floor(a * img.width), Math.floor(b * img.height), Math.ceil(c * img.width), Math.ceil(d * img.height));
+  const fit = fitSize(part.width, part.height, spec);
+  const small = fit.w === part.width && fit.h === part.height ? part : downscale(part, fit.w, fit.h);
+  const out = jpeg.encode({ width: small.width, height: small.height, data: small.data }, quality);
+  return { jpeg: Buffer.from(out.data), w: small.width, h: small.height, tokens: visualTokens(small.width, small.height) };
 }

@@ -49,6 +49,11 @@ describe("제안가", () => {
     assert.equal(s.taxFree, 9328);
     assert.ok(checkShelfPrice(s.taxIncluded, true, 97_112.61, 8.3285).fairTaxFree);
   });
+  it("딱 떨어지는 제안가를 그대로 넣어도 적정가 (부동소수 오차)", () => {
+    const s = suggestedYen(110_000, 10);
+    assert.equal(s.taxIncluded, 9680);
+    assert.ok(checkShelfPrice(s.taxIncluded, true, 110_000, 10).fairTaxFree);
+  });
 });
 
 describe("매대 가격 확인", () => {

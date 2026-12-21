@@ -1,0 +1,29 @@
+{
+  "_note": "단품 사진 실측용: jp_data 매대 사진에서 병 1개와 그 가격표를 잘라 '가까이 찍은 사진'을 흉내 낸다. box = 똑바로 세운 사진 기준 비율 [x0,y0,x1,y1]. 정답은 data/manual-prices/2026-12-19-fukuoka.csv. hard = 병이 안 보이거나 POP·스티커 등 어려운 경우",
+  "crops": [
+    { "file": "KakaoTalk_20261218_123528145.jpg", "store": "fukuoka-store-a", "product": "hibiki-blossom-harmony-700", "box": [0.25, 0.44, 1.0, 0.72] },
+    { "file": "KakaoTalk_20261218_123528145_01.jpg", "store": "fukuoka-store-a", "product": "macallan-12-double-cask-700", "box": [0.3, 0.28, 1.0, 0.48] },
+    { "file": "KakaoTalk_20261218_123528145_01.jpg", "store": "fukuoka-store-a", "product": "macallan-12-sherry-oak-700", "box": [0.3, 0.47, 1.0, 0.8] },
+    { "file": "KakaoTalk_20261218_123528145_02.jpg", "store": "fukuoka-store-a", "product": "glenmorangie-18-700", "box": [0.06, 0.3, 0.36, 0.92] },
+    { "file": "KakaoTalk_20261218_123528145_02.jpg", "store": "fukuoka-store-a", "product": "glenmorangie-signet-700", "box": [0.3, 0.25, 0.62, 0.92] },
+    { "file": "KakaoTalk_20261218_123528145_02.jpg", "store": "fukuoka-store-a", "product": "royal-salute-21-700", "box": [0.58, 0.38, 0.9, 0.92] },
+    { "file": "KakaoTalk_20261218_123528145_04.jpg", "store": "fukuoka-store-a", "product": "yamazaki-nv-700", "box": [0.03, 0.0, 0.3, 0.26] },
+    { "file": "KakaoTalk_20261218_123528145_04.jpg", "store": "fukuoka-store-a", "product": "yamazaki-12-700", "box": [0.25, 0.0, 0.45, 0.26] },
+    { "file": "KakaoTalk_20261218_123528145_04.jpg", "store": "fukuoka-store-a", "product": "hakushu-nv-700", "box": [0.02, 0.45, 0.3, 0.88] },
+    { "file": "KakaoTalk_20261218_123528145_04.jpg", "store": "fukuoka-store-a", "product": "hakushu-12-700", "box": [0.33, 0.45, 0.55, 0.88] },
+    { "file": "KakaoTalk_20261221_104154949_05.jpg", "store": "donki-fukuoka", "product": "royal-salute-21-700", "box": [0.0, 0.0, 0.3, 0.22], "hard": "한정가 스티커, 병 안 보임" },
+    { "file": "KakaoTalk_20261221_104154949_05.jpg", "store": "donki-fukuoka", "product": "johnnie-walker-blue-750", "box": [0.1, 0.4, 0.4, 0.95] },
+    { "file": "KakaoTalk_20261221_104154949_06.jpg", "store": "donki-fukuoka", "product": "ballantines-30-700", "box": [0.66, 0.0, 1.0, 0.3], "hard": "할인 스티커 반쯤 잘림, 병 안 보임" },
+    { "file": "KakaoTalk_20261221_104154949_08.jpg", "store": "donki-fukuoka", "product": "kanosuke-single-malt-700", "box": [0.66, 0.6, 0.86, 0.81] },
+    { "file": "KakaoTalk_20261221_104154949_08.jpg", "store": "donki-fukuoka", "product": "nikka-coffey-malt-700", "box": [0.17, 0.44, 0.3, 0.62] },
+    { "file": "KakaoTalk_20261221_104154949_11.jpg", "store": "donki-fukuoka", "product": "taketsuru-pure-malt-700", "box": [0.3, 0.17, 0.52, 0.48] },
+    { "file": "KakaoTalk_20261221_104154949_11.jpg", "store": "donki-fukuoka", "product": "yoichi-single-malt-700", "box": [0.5, 0.17, 0.7, 0.48] },
+    { "file": "KakaoTalk_20261221_104154949_11.jpg", "store": "donki-fukuoka", "product": "miyagikyo-single-malt-700", "box": [0.66, 0.17, 0.88, 0.48] },
+    { "file": "KakaoTalk_20261221_104154949_11.jpg", "store": "donki-fukuoka", "product": "kirin-fuji-single-blended-700", "box": [0.6, 0.68, 0.86, 0.96], "hard": "POP 가격, 싱글 몰트 태그와 섞임" },
+    { "file": "KakaoTalk_20261221_104154949_12.jpg", "store": "donki-fukuoka", "product": "suntory-chita-700", "box": [0.03, 0.0, 0.3, 0.23] },
+    { "file": "KakaoTalk_20261221_104154949_12.jpg", "store": "donki-fukuoka", "product": "suntory-ao-700", "box": [0.38, 0.0, 0.6, 0.23] },
+    { "file": "KakaoTalk_20261221_104154949_03.jpg", "store": "tenjin-whisky", "product": "yamazaki-12-700", "box": [0.03, 0.0, 0.22, 0.34] },
+    { "file": "KakaoTalk_20261221_104154949_03.jpg", "store": "tenjin-whisky", "product": "hibiki-japanese-harmony-700", "box": [0.27, 0.5, 0.5, 0.78] },
+    { "file": "KakaoTalk_20261221_104154949_03.jpg", "store": "tenjin-whisky", "product": "hibiki-blossom-harmony-700", "box": [0.7, 0.5, 1.0, 0.8] }
+  ]
+}

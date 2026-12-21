@@ -118,8 +118,9 @@ export function checkShelfPrice(
     krwWithTax,
     savingsTaxFree,
     savingsWithTax,
-    fairTaxFree: savingsTaxFree != null && savingsTaxFree >= FAIR_SAVINGS_RATE,
-    fairWithTax: savingsWithTax != null && savingsWithTax >= FAIR_SAVINGS_RATE,
+    // 제안가(suggestedYen)를 그대로 넣었을 때 부동소수 오차로 19.999…%가 되지 않게 작은 여유를 둔다
+    fairTaxFree: savingsTaxFree != null && savingsTaxFree >= FAIR_SAVINGS_RATE - 1e-9,
+    fairWithTax: savingsWithTax != null && savingsWithTax >= FAIR_SAVINGS_RATE - 1e-9,
   };
 }
 

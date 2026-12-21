@@ -101,7 +101,14 @@ export interface RecognizeInput {
   /** JPEG base64. 여러 장이면 한 사진을 겹쳐 자른 조각들(label: "위 왼쪽" 등) */
   images: { data: string; label?: string }[];
   catalog: CatalogEntry[];
+  /** single = 병 1개와 그 가격표를 가까이 찍은 사진, shelf = 매대 전체(기본) */
+  mode?: ShelfMode;
 }
+
+export type ShelfMode = "single" | "shelf";
+
+const SINGLE_ASK =
+  "이 사진은 사용자가 궁금한 술 한 병을 가까이 찍은 것입니다. 사진 가운데의 병 하나와 그 병의 가격표만 보고해 주세요(주변 병은 무시). 가격표가 안 보이면 가격은 null로, 카탈로그에 없는 술이면 items를 비워 주세요.";
 
 export interface RecognizeOutput {
   result: ShelfResult | null;
@@ -111,11 +118,11 @@ export interface RecognizeOutput {
   ms: number;
 }
 
-export function userContent(images: RecognizeInput["images"]): Anthropic.ContentBlockParam[] {
+export function userContent(images: RecognizeInput["images"], mode: ShelfMode = "shelf"): Anthropic.ContentBlockParam[] {
   if (images.length === 1) {
     return [
       { type: "image", source: { type: "base64", media_type: "image/jpeg", data: images[0]!.data } },
-      { type: "text", text: "이 매대 사진에서 카탈로그 제품과 가격을 읽어 주세요." },
+      { type: "text", text: mode === "single" ? SINGLE_ASK : "이 매대 사진에서 카탈로그 제품과 가격을 읽어 주세요." },
     ];
   }
   const blocks: Anthropic.ContentBlockParam[] = [];
@@ -141,7 +148,7 @@ export async function recognizeShelf(client: Anthropic, input: RecognizeInput): 
     messages: [
       {
         role: "user",
-        content: userContent(input.images),
+        content: userContent(input.images, input.mode),
       },
     ],
   });

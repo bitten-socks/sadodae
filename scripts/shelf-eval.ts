@@ -4,6 +4,7 @@
 //   npm run shelf:eval -- --rescore .shelf-eval/<시각>     (API 호출 없이 지난 응답을 지금 정답으로 다시 채점)
 //   옵션: --size hi|lo|t4|both(hi,lo)  --effort low|medium|high  --limit N  --concurrency N
 //   크기: hi = 한 장 최대 해상도, lo = 약 1/3, t4 = 2×2 겹친 조각 4장(작은 글씨용)
+//         slo·shi = 단품 사진(data/shelf-eval/single-crops.json 의 병 1개+가격표 잘라 낸 것)을 lo·hi 크기로
 // 결과: .shelf-eval/<시각>/ 에 사진별 응답(JSON)과 요약(summary.md). 사진 원본·결과는 git에 올리지 않는다.
 // API 키: .env.local 의 ANTHROPIC_API_KEY
 import Anthropic from "@anthropic-ai/sdk";
@@ -12,9 +13,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import type { CatalogEntry } from "../src/catalog/aliases";
 import { parseManualCsv } from "../src/collectors/manual";
-import { altPricesFromNote, scoreStore, type TruthRow } from "../src/shelf/evaluate";
-import { costUsd, recognizeShelf, type Effort, type ShelfItem, type ShelfModel } from "../src/shelf/recognize";
-import { prepareJpeg, prepareTiles, SIZES } from "./shelf-image";
+import { altPricesFromNote, judgePrice, scoreStore, type TruthRow } from "../src/shelf/evaluate";
+import { costUsd, recognizeShelf, taxIncludedYen, type Effort, type ShelfItem, type ShelfModel } from "../src/shelf/recognize";
+import { prepareCrop, prepareJpeg, prepareTiles, SIZES } from "./shelf-image";
 
 config({ path: ".env.local" });
 
@@ -28,8 +29,10 @@ const MODEL_ALIAS: Record<string, ShelfModel> = {
   haiku: "claude-haiku-5-5",
 };
 
-type Size = "hi" | "lo" | "t4";
-const SIZE_NAMES: Size[] = ["hi", "lo", "t4"];
+type Size = "hi" | "lo" | "t4" | "slo" | "shi";
+const SIZE_NAMES: Size[] = ["hi", "lo", "t4", "slo", "shi"];
+const CROPS_JSON = "data/shelf-eval/single-crops.json";
+interface Crop { file: string; store: string; product: string; box: [number, number, number, number]; hard?: string }
 
 /** 사진 → 매장 (CSV 주석 기준: 매장 A = 12-18 묶음, TENJIN = 104154949·_01~_03, 돈키호테 = _04~_12) */
 function storeOf(file: string): string {
@@ -56,7 +59,8 @@ function parseArgs(argv: string[]) {
     else if (a === "--size") {
       const s = v();
       o.sizes = s === "both" ? ["hi", "lo"] : (s.split(",") as Size[]);
-      if (!o.sizes.every((x) => SIZE_NAMES.includes(x))) throw new Error("--size hi|lo|t4|both");
+      if (!o.sizes.every((x) => SIZE_NAMES.includes(x))) throw new Error("--size hi|lo|t4|slo|shi|both");
+      if (o.sizes.some((x) => x.startsWith("s")) && !o.sizes.every((x) => x.startsWith("s"))) throw new Error("단품(slo·shi)은 매대 크기와 따로 실행");
     } else if (a === "--effort") {
       o.effort = v() as Effort;
       if (!["low", "medium", "high"].includes(o.effort)) throw new Error("--effort low|medium|high");
@@ -153,9 +157,86 @@ function rescore(dir: string) {
   console.log(table.join("\n"));
 }
 
+/** 단품 실측: 잘라 낸 병마다 한 번씩 부르고, 그 병을 맞혔는지·가격이 맞는지 본다 */
+async function runSingle(opt: ReturnType<typeof parseArgs>) {
+  const catalog = JSON.parse(readFileSync("data/catalog.json", "utf8")) as CatalogEntry[];
+  const { truth, count } = loadTruth();
+  const crops = (JSON.parse(readFileSync(CROPS_JSON, "utf8")).crops as Crop[]).slice(0, opt.limit);
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const outDir = join(".shelf-eval", stamp);
+  mkdirSync(outDir, { recursive: true });
+  const name = (i: number) => `c${String(i).padStart(2, "0")}.jpg`;
+  const prepared = new Map<string, { data: string; tokens: number }>();
+  for (const size of opt.sizes) {
+    const dir = join(".shelf-eval", "images", size);
+    mkdirSync(dir, { recursive: true });
+    for (const [i, c] of crops.entries()) {
+      const file = join(dir, name(i));
+      const meta = file + ".json";
+      const key = JSON.stringify([c.file, c.box]);
+      let tokens: number;
+      if (existsSync(meta) && JSON.parse(readFileSync(meta, "utf8")).key === key) tokens = JSON.parse(readFileSync(meta, "utf8")).tokens;
+      else {
+        const p = prepareCrop(readFileSync(join(PHOTO_DIR, c.file)), c.box, size === "slo" ? SIZES.lo : SIZES.hi);
+        writeFileSync(file, p.jpeg);
+        writeFileSync(meta, JSON.stringify({ key, w: p.w, h: p.h, tokens: p.tokens }));
+        tokens = p.tokens;
+      }
+      prepared.set(`${size}/${i}`, { data: readFileSync(file).toString("base64"), tokens });
+      console.log(`준비 ${size} ${name(i)} ${c.product} → 약 ${tokens} 토큰`);
+    }
+  }
+  if (opt.dryRun) {
+    console.log(`\n(dry-run) API 호출 없음. 단품 ${crops.length}장 × 크기 ${opt.sizes.length} × 모델 ${opt.models.length}`);
+    return;
+  }
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error(".env.local 에 ANTHROPIC_API_KEY 가 없습니다");
+  const client = new Anthropic();
+  const table = ["| 모델 | 크기 | 제품 맞힘 | 가격 정확 | 다른 제품도 보고 | 장당 비용 | 장당 시간 | 실패 |", "|---|---|---|---|---|---|---|---|"];
+  const lines: string[] = [];
+  for (const model of opt.models) {
+    for (const size of opt.sizes) {
+      const run = async (i: number) => {
+        const c = crops[i]!;
+        const t = truth.get(c.store)?.find((x) => x.productId === c.product);
+        if (!t) throw new Error(`정답 없음: ${c.store} ${c.product}`);
+        try {
+          const r = await recognizeShelf(client, { model, effort: opt.effort, images: [{ data: prepared.get(`${size}/${i}`)!.data }], catalog, mode: "single" });
+          const usd = costUsd(model, r.usage);
+          writeFileSync(join(outDir, `${model}_${size}_${name(i)}.json`), JSON.stringify({ crop: c, ...r, usd }, null, 2));
+          const items = r.result?.items ?? [];
+          const mine = items.filter((x) => x.product_id === c.product);
+          const read = mine.map(taxIncludedYen).filter((p): p is number => p != null);
+          const verdict = mine.length ? judgePrice(t, read) : "못 찾음";
+          const others = items.filter((x) => x.product_id !== c.product).map((x) => `${x.product_id} ¥${taxIncludedYen(x) ?? "-"}(${x.confidence})`);
+          console.log(`${model} ${size} ${name(i)} ${c.product}: ${verdict} ${read.join(",")} ${usd.toFixed(4)} ${(r.ms / 1000).toFixed(1)}s`);
+          return { c, ok: r.result != null, found: mine.length > 0, exact: verdict === "exact", verdict, read, others, usd, ms: r.ms, truth: t.price };
+        } catch (e) {
+          console.error(`${model} ${size} ${name(i)}: 오류 ${e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : String(e)}`);
+          return { c, ok: false, found: false, exact: false, verdict: "오류", read: [] as number[], others: [] as string[], usd: 0, ms: 0, truth: t.price };
+        }
+      };
+      const idx = crops.map((_, i) => i);
+      const first = idx.length ? [await run(0)] : [];
+      const res = [...first, ...(await pool(idx.slice(1), opt.concurrency, run))];
+      const ok = res.filter((r) => r.ok);
+      const avg = (k: "usd" | "ms") => ok.reduce((a, r) => a + r[k], 0) / (ok.length || 1);
+      const n = res.length;
+      table.push(`| ${model} | ${size} | ${res.filter((r) => r.found).length}/${n} | ${res.filter((r) => r.exact).length}/${n} | ${res.filter((r) => r.others.length).length}장 | ${avg("usd").toFixed(4)} (약 ${(avg("usd") * KRW_PER_USD).toFixed(1)}원) | ${(avg("ms") / 1000).toFixed(1)}s | ${n - ok.length} |`);
+      lines.push(`## ${model} / ${size}`, "");
+      for (const r of res) if (!r.exact || r.others.length) lines.push(`- ${r.c.product} (${r.c.store}${r.c.hard ? `, ${r.c.hard}` : ""}): 정답 ¥${r.truth}, 읽음 ${r.read.map((p) => `¥${p}`).join(", ") || "-"} (${r.verdict})${r.others.length ? `, 다른 제품: ${r.others.join(", ")}` : ""}`);
+      lines.push("");
+    }
+  }
+  const summary = [`# 단품 실측 ${stamp}`, "", `단품 ${crops.length}장(${CROPS_JSON}), effort ${opt.effort}, 정답 ${count}건 중`, "", ...table, "", ...lines].join("\n");
+  writeFileSync(join(outDir, "summary.md"), summary);
+  console.log(`\n${table.join("\n")}\n\n요약: ${join(outDir, "summary.md")}`);
+}
+
 async function main() {
   const opt = parseArgs(process.argv.slice(2));
   if (opt.rescore) return rescore(opt.rescore);
+  if (opt.sizes[0]?.startsWith("s")) return runSingle(opt);
   const catalog = JSON.parse(readFileSync("data/catalog.json", "utf8")) as CatalogEntry[];
   const { truth, count } = loadTruth();
 
@@ -177,7 +258,7 @@ async function main() {
         parts = m.parts ?? [{ file: f, tokens: m.tokens }]; // 예전 형식: 한 장 {w,h,tokens}
       } else {
         const src = readFileSync(join(PHOTO_DIR, f));
-        const made = size === "t4" ? prepareTiles(src, 2, 2, SIZES.hi) : [{ ...prepareJpeg(src, SIZES[size]), label: undefined }];
+        const made = size === "t4" ? prepareTiles(src, 2, 2, SIZES.hi) : [{ ...prepareJpeg(src, SIZES[size as "hi" | "lo"]), label: undefined }];
         parts = made.map((p, i) => {
           const file = made.length === 1 ? f : f.replace(/\.jpg$/, `_t${i + 1}.jpg`);
           writeFileSync(join(dir, file), p.jpeg);

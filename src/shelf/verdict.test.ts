@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { ListItem } from "../web/pricing";
+import type { ShelfItem } from "./recognize";
+import { buildVerdicts, pricedCount, summarize } from "./verdict";
+
+function item(id: string, domesticKrw: number | null): ListItem {
+  return {
+    id, no: 1, category: "whisky", subcategory: "japanese_whisky", brand: "B", nameKo: id, nameJa: id, volumeMl: 700,
+    isLimited: false, priceBandEst: "B", imageUrl: null, imageSource: null, multiBottle: false,
+    domestic: domesticKrw == null ? null : { krw: domesticKrw, sourceName: "신라면세점", price: 0, currency: "USD", observedOn: "2026-12-21", url: null },
+    domestic90d: null, japan: null, japanCities: [],
+  };
+}
+const read = (product_id: string, inc: number | null, confidence: ShelfItem["confidence"] = "high"): ShelfItem => ({
+  product_id, label_text: "", price_tax_included: inc, price_tax_excluded: null, box: "unknown", confidence, note: "",
+});
+
+// 1엔 = 10원. 국내 110,000원 → 면세 ¥8,800 (세금 포함 ¥9,680) 이하면 20%↓
+const FX = 10;
+const byId = new Map([
+  ["cheap", item("cheap", 110_000)],
+  ["mid", item("mid", 110_000)],
+  ["dear", item("dear", 110_000)],
+  ["nodom", item("nodom", null)],
+]);
+
+test("적정가 → 보통 → 비싼 편 → 국내 가격 없음 → 가격 못 읽음 순", () => {
+  const lines = buildVerdicts(
+    [read("noprice-is-out", 1000), read("nodom", 5000), read("dear", 13_200), read("mid", 11_000), read("cheap", 9_680), read("mid", null, "low")],
+    byId,
+    FX,
+  );
+  assert.deepEqual(lines.map((l) => `${l.productId}:${l.status}`), ["cheap:fair", "mid:normal", "dear:expensive", "nodom:no_domestic", "mid:no_price"]);
+  assert.ok(Math.abs(lines[0]!.savingsTaxFree! - 0.2) < 1e-9); // 경계 20%(제안가 ¥9,680 그대로) = 적정가
+  assert.equal(lines.find((l) => l.status === "no_price")!.needsConfirm, true);
+  assert.equal(lines[0]!.needsConfirm, false);
+});
+
+test("세금 별도만 읽었으면 ×1.1, 같은 제품·같은 가격은 한 줄", () => {
+  const lines = buildVerdicts([{ ...read("cheap", null), price_tax_excluded: 8000 }, read("cheap", 8800)], byId, FX);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0]!.yen, 8800);
+});
+
+test("요약 문구와 가격 읽힌 제품 수", () => {
+  const lines = buildVerdicts([read("cheap", 9000), read("cheap", 9500), read("dear", 20000), read("nodom", null, "low")], byId, FX);
+  assert.equal(summarize(lines), "이 매대에서 적정가 1병 · 비싼 편 1병 · 가격 못 읽음 1병");
+  assert.equal(pricedCount(lines), 2);
+  assert.equal(summarize([]), "인기 100종을 찾지 못했어요");
+});
