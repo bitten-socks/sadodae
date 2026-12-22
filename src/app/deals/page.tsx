@@ -1,0 +1,93 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { CartBar } from "../_components/CartBar";
+import { Chip, loadFailNotice, Thumb } from "../_components/ui";
+import { getListData } from "@/web/queries";
+import { CITIES, daysAgo, fmtKrwShort, fmtPct, fmtYen, parseFilter, topDeals, type ListItem } from "@/web/pricing";
+
+// 추천: 도시별 요즘 저렴한 술 Top 10 (spec §3-0). 국내·일본 가격이 모두 있고 실제로 더 싼 술만.
+export const metadata: Metadata = { title: "요즘 저렴한 술 · 사도돼" };
+
+type Query = { city?: string };
+
+export default function DealsPage({ searchParams }: { searchParams: Promise<Query> }) {
+  return (
+    <main className="mx-auto w-full max-w-md flex-1 px-4 pb-32">
+      <header className="pt-6">
+        <h1 className="text-xl font-bold">요즘 저렴한 술 Top 10</h1>
+        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">일본 면세가가 국내 최저가보다 많이 싼 순서예요.</p>
+      </header>
+      <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
+        <Body searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Body({ searchParams }: { searchParams: Promise<Query> }) {
+  const { city } = parseFilter({ city: (await searchParams).city });
+  const res = await getListData(city);
+  if (!res.ok) return loadFailNotice(res.reason);
+  const { items, fxJpy, fxUsd, computedOn } = res.data;
+  const deals = topDeals(items);
+  const cityName = CITIES.find((c) => c.id === city)!.label;
+  const q = city === "fukuoka" ? "" : `?city=${city}`;
+
+  return (
+    <>
+      <nav aria-label="도시 고르기" className="mt-3 flex gap-1.5">
+        {CITIES.map((c) => (
+          <Chip replace key={c.id} href={c.id === "fukuoka" ? "/deals" : `/deals?city=${c.id}`} active={c.id === city}>
+            {c.label}
+          </Chip>
+        ))}
+      </nav>
+
+      {deals.length > 0 ? (
+        <ol className="mt-4 flex flex-col gap-2">
+          {deals.map((d, i) => (
+            <Deal key={d.id} item={d} rank={i + 1} today={computedOn ?? ""} href={`/p/${d.id}${q}`} />
+          ))}
+        </ol>
+      ) : (
+        <div className="mt-6 rounded-xl bg-neutral-100 p-5 text-sm dark:bg-neutral-900">
+          <p className="font-semibold">{cityName} 가격을 모으는 중이에요</p>
+          <p className="mt-1 text-neutral-600 dark:text-neutral-400">
+            매장 가격이 등록되면 국내보다 싼 술부터 보여 드려요. 매장에 계시면 술과 가격표를 찍어 바로 비교해 보세요.
+          </p>
+          <Link href={`/shelf${q}`} className="mt-3 inline-block underline">
+            사진으로 확인하기
+          </Link>
+        </div>
+      )}
+      <p className="mt-4 text-xs text-neutral-500">최근 30일 안에 확인한 가격이에요. 가격은 바뀔 수 있으니 매장에서 다시 확인하세요.</p>
+      {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />}
+    </>
+  );
+}
+
+function Deal({ item, rank, today, href }: { item: ListItem; rank: number; today: string; href: string }) {
+  const j = item.japan!;
+  const d = item.domestic!;
+  return (
+    <li className="rounded-xl border border-neutral-200 dark:border-neutral-800">
+      <Link href={href} className="flex items-center gap-3 p-3">
+        <span className="w-5 shrink-0 text-center text-lg font-bold tabular-nums">{rank}</span>
+        <Thumb src={item.imageUrl} alt={item.nameKo} />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold leading-snug">
+            {item.nameKo} <span className="text-sm font-normal text-neutral-500">{item.volumeMl}ml</span>
+          </p>
+          <p className="mt-1 text-sm">
+            면세 {fmtYen(j.taxFreeYen)} = <b>{fmtKrwShort(j.krw)}</b> <span className="text-neutral-500">· 국내 {fmtKrwShort(d.krw)}</span>
+          </p>
+          <p className="mt-0.5 text-xs text-neutral-500">
+            {j.storeName} · {daysAgo(j.observedOn, today)} 확인
+          </p>
+        </div>
+        <span className="shrink-0 text-lg font-bold text-emerald-700 dark:text-emerald-400">{fmtPct(j.savingsRate!)}↓</span>
+      </Link>
+    </li>
+  );
+}

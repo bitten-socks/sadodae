@@ -8,8 +8,8 @@ export type Category = "whisky" | "sake" | "wine";
 export type Subcategory = "japanese_whisky" | "scotch" | "bourbon" | "sake" | "champagne";
 export type PriceBandEst = "A" | "B" | "C";
 export type City = "fukuoka" | "osaka" | "tokyo";
-export type SortKey = "brand" | "price" | "japan";
-export type Band = 1 | 2 | 3;
+export type SortKey = "name" | "price" | "japan";
+export type Band = 1 | 2 | 3 | 4;
 
 export const CITIES: { id: City; label: string }[] = [
   { id: "fukuoka", label: "후쿠오카" },
@@ -25,11 +25,12 @@ export const BANDS: { id: Band; label: string }[] = [
   { id: 1, label: "10만↓" },
   { id: 2, label: "10~20만" },
   { id: 3, label: "20~40만" },
+  { id: 4, label: "40만↑" },
 ];
 export const SORTS: { id: SortKey; label: string }[] = [
-  { id: "brand", label: "품목·브랜드" },
-  { id: "price", label: "국내 가격순" },
-  { id: "japan", label: "일본 가격 있는 순" },
+  { id: "name", label: "가나다순" },
+  { id: "price", label: "국내 비싼 순" },
+  { id: "japan", label: "일본 싼 순" },
 ];
 export const SUBCATEGORY_LABEL: Record<Subcategory, string> = {
   japanese_whisky: "일본 위스키",
@@ -124,43 +125,39 @@ export function checkShelfPrice(
   };
 }
 
-// ── 리스트: 가격대·정렬·섹션 ─────────────────────────────────
+export interface KrwCheck {
+  vsDomestic: number | null; // 국내 최저가보다 얼마나 싼가 (비율, 비싸면 음수)
+  vsJapan: number | null; // 일본 면세가보다 얼마나 싼가
+}
+
+/** 한국 매장 가격(원)을 국내 최저가·일본 면세가와 비교 (spec §3-0). */
+export function checkKrwPrice(krw: number, domesticKrw: number | null, japanKrw: number | null): KrwCheck {
+  const vs = (base: number | null) => (base && base > 0 ? 1 - krw / base : null);
+  return { vsDomestic: vs(domesticKrw), vsJapan: vs(japanKrw) };
+}
+
+// ── 리스트: 가격대·정렬 ─────────────────────────────────
 
 /** 국내 기준가(원화)로, 없으면 카탈로그 추정 가격대(A=10만 미만, B=10~20만, C=20~40만)로. 둘 다 없으면 null. */
 export function priceBand(item: Pick<ListItem, "domestic" | "priceBandEst">): Band | null {
   const krw = item.domestic?.krw;
-  if (krw != null) return krw < 100_000 ? 1 : krw < 200_000 ? 2 : 3;
+  if (krw != null) return krw < 100_000 ? 1 : krw < 200_000 ? 2 : krw < 400_000 ? 3 : 4;
   if (!item.priceBandEst) return null;
   return item.priceBandEst === "A" ? 1 : item.priceBandEst === "B" ? 2 : 3;
 }
 
-const CATEGORY_ORDER: Category[] = ["whisky", "sake", "wine"];
-const SUBCATEGORY_ORDER: Subcategory[] = ["japanese_whisky", "scotch", "bourbon", "sake", "champagne"];
+/** 가나다순 (가격순·일본 가격순에서 값이 같을 때). */
+const byName = (a: ListItem, b: ListItem) => a.nameKo.localeCompare(b.nameKo, "ko", { numeric: true }) || a.volumeMl - b.volumeMl;
 
-const subOrder = (i: ListItem) => (i.subcategory ? SUBCATEGORY_ORDER.indexOf(i.subcategory) : SUBCATEGORY_ORDER.length);
+/** 국내나 일본 가격이 하나라도 있는 술. 가격이 없는 술은 목록에서 뺀다 (spec §3-0). */
+export const hasPrice = (i: Pick<ListItem, "domestic" | "japanCities">) => i.domestic != null || i.japanCities.length > 0;
 
-function byBrand(a: ListItem, b: ListItem): number {
-  return (
-    CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) ||
-    subOrder(a) - subOrder(b) ||
-    a.brand.localeCompare(b.brand, "en") ||
-    (a.no ?? Infinity) - (b.no ?? Infinity) ||
-    a.nameKo.localeCompare(b.nameKo, "ko", { numeric: true })
-  );
-}
-
-export function sortItems(items: ListItem[], sort: SortKey): ListItem[] {
-  const list = [...items];
-  if (sort === "price") {
-    list.sort((a, b) => (b.domestic?.krw ?? -1) - (a.domestic?.krw ?? -1) || byBrand(a, b));
-  } else if (sort === "japan") {
-    // 일본 가격 있는 것 먼저(절약률 높은 순), 나머지는 품목·브랜드 순
-    const score = (i: ListItem) => (i.japan ? (i.japan.savingsRate ?? -9) : -99);
-    list.sort((a, b) => score(b) - score(a) || byBrand(a, b));
-  } else {
-    list.sort(byBrand);
-  }
-  return list;
+/** 가격순·일본 싼 순. 가나다순은 src/web/ganada.ts의 groupByLetter가 맡는다. */
+export function sortItems(items: ListItem[], sort: Exclude<SortKey, "name">): ListItem[] {
+  if (sort === "price") return [...items].sort((a, b) => (b.domestic?.krw ?? -1) - (a.domestic?.krw ?? -1) || byName(a, b));
+  // 일본 가격 있는 것 먼저(절약률 높은 순)
+  const score = (i: ListItem) => (i.japan ? (i.japan.savingsRate ?? -9) : -99);
+  return [...items].sort((a, b) => score(b) - score(a) || byName(a, b));
 }
 
 export interface ListFilter {
@@ -169,20 +166,39 @@ export interface ListFilter {
   sort: SortKey;
 }
 
-/** 필터를 적용하고, 국내 가격이 있는 제품과 "국내 가격 확인 중"으로 나눈다. */
-export function buildSections(items: ListItem[], f: ListFilter): { priced: ListItem[]; pending: ListItem[] } {
-  const filtered = items.filter(
-    (i) => (!f.category || i.category === f.category) && (!f.band || priceBand(i) === f.band),
-  );
-  const sorted = sortItems(filtered, f.sort);
-  return { priced: sorted.filter((i) => i.domestic), pending: sorted.filter((i) => !i.domestic) };
+/**
+ * 목록에 보일 술. "전체"에는 와인을 넣지 않고 수만 알려 준다 — 와인은 브랜드가 많고 흩어져 있어
+ * 위스키를 찾는 데 방해가 된다 (4.5단계 설계).
+ */
+export function filterItems(items: ListItem[], f: ListFilter): { shown: ListItem[]; hiddenWines: number } {
+  const ok = items.filter((i) => hasPrice(i) && (!f.band || priceBand(i) === f.band));
+  if (f.category) return { shown: ok.filter((i) => i.category === f.category), hiddenWines: 0 };
+  const shown = ok.filter((i) => i.category !== "wine");
+  return { shown, hiddenWines: ok.length - shown.length };
+}
+
+/** 추천: 국내·일본 가격이 모두 있고 그 도시에서 실제로 더 싼 술, 싼 비율 순. */
+export function topDeals(items: ListItem[], n = 10): ListItem[] {
+  return items
+    .filter((i) => i.domestic && i.japan?.savingsRate != null && i.japan.savingsRate > 0)
+    .sort((a, b) => b.japan!.savingsRate! - a.japan!.savingsRate! || byName(a, b))
+    .slice(0, n);
+}
+
+/** 카드에 필요한 값만 (목록이 약 1,000종이라 브라우저로 보내는 양을 줄인다). */
+export type CardItem = Pick<
+  ListItem,
+  "id" | "nameKo" | "nameJa" | "volumeMl" | "isLimited" | "imageUrl" | "multiBottle" | "domestic" | "japan" | "japanCities"
+>;
+export function toCard(i: ListItem): CardItem {
+  const { id, nameKo, nameJa, volumeMl, isLimited, imageUrl, multiBottle, domestic, japan, japanCities } = i;
+  return { id, nameKo, nameJa, volumeMl, isLimited, imageUrl, multiBottle, domestic: domestic && { ...domestic, url: null }, japan, japanCities };
 }
 
 export function parseFilter(q: { c?: string; band?: string; sort?: string; city?: string }): ListFilter & { city: City } {
   const category = CATEGORIES.some((c) => c.id === q.c) ? (q.c as Category) : null;
-  const bandNum = Number(q.band);
-  const band = bandNum === 1 || bandNum === 2 || bandNum === 3 ? (bandNum as Band) : null;
-  const sort = SORTS.some((s) => s.id === q.sort) ? (q.sort as SortKey) : "brand";
+  const band = BANDS.find((b) => String(b.id) === q.band)?.id ?? null;
+  const sort = SORTS.some((s) => s.id === q.sort) ? (q.sort as SortKey) : "name";
   const city = CITIES.some((c) => c.id === q.city) ? (q.city as City) : "fukuoka";
   return { category, band, sort, city };
 }

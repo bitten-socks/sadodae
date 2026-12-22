@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import catalogJson from "../../../../data/catalog.json";
+import { BackLink } from "../../_components/BackLink";
 import { CartBar } from "../../_components/CartBar";
 import { PriceCheck } from "../../_components/PriceCheck";
 import { Chip, LineChart, loadFailNotice, parseImageSource, Thumb } from "../../_components/ui";
@@ -45,7 +45,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ city?: s
 
 export default function DetailPage(props: Props) {
   return (
-    <main className="mx-auto w-full max-w-md flex-1 px-4 pb-24">
+    <main className="mx-auto w-full max-w-md flex-1 px-4 pb-32">
       <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
         <DetailBody {...props} />
       </Suspense>
@@ -75,9 +75,7 @@ async function DetailBody({ params, searchParams }: Props) {
   return (
     <>
       <header className="pt-6">
-        <Link href={city === "fukuoka" ? "/" : `/?city=${city}`} className="text-sm text-neutral-500">
-          ← 리스트
-        </Link>
+        <BackLink href={city === "fukuoka" ? "/" : `/?city=${city}`} />
         <div className="mt-3 flex gap-3">
           <div>
             <Thumb src={item.imageUrl} alt={item.nameKo} size={96} />
@@ -133,7 +131,7 @@ async function DetailBody({ params, searchParams }: Props) {
         ) : (
           <p className="mt-1 text-sm text-neutral-500">국내 가격을 아직 모으지 못했어요.</p>
         )}
-        {fxJpy && <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} domesticKrw={d?.krw ?? null} fxJpy={fxJpy} />}
+        {fxJpy && <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} domesticKrw={d?.krw ?? null} japanKrw={item.japan?.krw ?? null} fxJpy={fxJpy} />}
       </section>
 
       {/* 관점 ②: 일본 매장별 가격 */}

@@ -1,6 +1,6 @@
 // 3단계 화면이 읽는 데이터. 데이터는 하루 1회(03:00 KST 수집·계산) 바뀌므로 1시간 캐시한다.
 // 직접 조사 후 `npm run compute`를 돌리면 1시간 안에 화면에 반영된다.
-import { and, asc, desc, eq, gte, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { cacheLife } from "next/cache";
 import { getDb } from "@/db/client";
 import { fairPrices, fairStorePrices, products } from "@/db/schema";
@@ -96,8 +96,8 @@ async function cachedListData(city: City): Promise<LoadResult<ListData>> {
   if (!db) return { ok: false, reason: "no_db" };
   try {
     const [productRows, computedOn] = await Promise.all([
-      // 자동 등록한 술은 새 목록 화면(4.5단계 B)이 나올 때까지 숨긴다
-      db.select().from(products).where(ne(products.origin, "auto")).orderBy(asc(products.catalogNo)),
+      // 가격이 없는 술도 함께 돌려준다(사진 판정이 쓴다). 목록 화면은 filterItems로 거른다
+      db.select().from(products).orderBy(asc(products.catalogNo), asc(products.id)),
       latestComputedOn(db),
     ]);
     const rows = computedOn ? await db.select().from(fairPrices).where(eq(fairPrices.computedOn, computedOn)) : [];

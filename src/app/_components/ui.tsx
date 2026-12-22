@@ -19,11 +19,12 @@ export function loadFailNotice(reason: "no_db" | "error") {
   );
 }
 
-export function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+export function Chip({ href, active, replace, children }: { replace?: boolean; href: string; active: boolean; children: React.ReactNode }) {
   return (
     <Link
       href={href}
       scroll={false}
+      replace={replace}
       aria-current={active ? "true" : undefined}
       className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${
         active

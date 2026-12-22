@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  buildSections,
   chartPoints,
+  checkKrwPrice,
   checkShelfPrice,
   daysAgo,
+  filterItems,
   fmtKrwShort,
   parseFilter,
   priceBand,
   sortItems,
   suggestedYen,
+  topDeals,
   trendSentence,
   type ListItem,
 } from "./pricing";
@@ -91,6 +93,8 @@ describe("가격대", () => {
     assert.equal(priceBand(item({ domestic: dom(100_000) })), 2);
     assert.equal(priceBand(item({ domestic: dom(199_999) })), 2);
     assert.equal(priceBand(item({ domestic: dom(200_000) })), 3);
+    assert.equal(priceBand(item({ domestic: dom(399_999) })), 3);
+    assert.equal(priceBand(item({ domestic: dom(400_000) })), 4);
   });
   it("국내 가격이 없으면 카탈로그 추정 가격대", () => {
     assert.equal(priceBand(item({ priceBandEst: "A" })), 1);
@@ -100,44 +104,52 @@ describe("가격대", () => {
   });
 });
 
-describe("정렬·섹션", () => {
+describe("목록·추천", () => {
+  const jp = (savingsRate: number | null) => ({ status: "fair" as const, savingsRate, storeName: "A", priceYen: 1, taxFreeYen: 1, krw: 1, observedOn: "2026-12-21" });
   const items = [
-    item({ id: "wine", no: 91, category: "wine", subcategory: "champagne", brand: "Moet", domestic: dom(60_000) }),
-    item({ id: "scotch-b", no: 44, subcategory: "scotch", brand: "Lagavulin", domestic: dom(130_000) }),
-    item({ id: "jp", no: 1, subcategory: "japanese_whisky", brand: "Suntory", domestic: dom(97_000) }),
-    item({ id: "scotch-a", no: 41, subcategory: "scotch", brand: "Aberlour" }),
-    item({ id: "sake", no: 63, category: "sake", subcategory: "sake", brand: "Dassai", priceBandEst: "A" }),
+    item({ id: "wine", category: "wine", nameKo: "모엣", domestic: dom(60_000) }),
+    item({ id: "lagavulin", nameKo: "라가불린 16년", domestic: dom(130_000) }),
+    item({ id: "hibiki", nameKo: "히비키", japanCities: ["osaka"] }),
+    item({ id: "none", nameKo: "아벨라워" }),
+    item({ id: "dassai", category: "sake", nameKo: "닷사이 45", domestic: dom(500_000) }),
   ];
-  it("기본: 품목 → 소분류(일본→스카치→버번) → 브랜드", () => {
-    assert.deepEqual(
-      sortItems(items, "brand").map((i) => i.id),
-      ["jp", "scotch-a", "scotch-b", "sake", "wine"],
-    );
+  const f = { category: null, band: null, sort: "name" as const };
+  it("가격이 없는 술은 빼고, 전체에서는 와인을 수로만 알린다", () => {
+    const all = filterItems(items, f);
+    assert.deepEqual([all.shown.map((i) => i.id), all.hiddenWines], [["lagavulin", "hibiki", "dassai"], 1]);
+    const wine = filterItems(items, { ...f, category: "wine" });
+    assert.deepEqual([wine.shown.map((i) => i.id), wine.hiddenWines], [["wine"], 0]);
+    assert.deepEqual(filterItems(items, { ...f, band: 4 }).shown.map((i) => i.id), ["dassai"]);
   });
-  it("국내 가격순: 비싼 순, 국내 가격 없는 것은 뒤", () => {
-    assert.deepEqual(sortItems(items, "price").map((i) => i.id).slice(0, 3), ["scotch-b", "jp", "wine"]);
+  it("국내 비싼 순: 국내 가격 없는 것은 뒤", () => {
+    assert.deepEqual(sortItems(items, "price").map((i) => i.id), ["dassai", "lagavulin", "wine", "none", "hibiki"]);
   });
-  it("일본 가격 있는 순: 절약률 높은 순, 나머지는 품목 순", () => {
-    const withJapan = [
-      ...items,
-      item({ id: "j1", no: 2, brand: "Zz", japan: { status: "fair", savingsRate: 0.3, storeName: "A", priceYen: 1, taxFreeYen: 1, krw: 1, observedOn: "2026-12-21" } }),
-      item({ id: "j2", no: 3, brand: "Zz", japan: { status: "not_fair", savingsRate: 0.1, storeName: "A", priceYen: 1, taxFreeYen: 1, krw: 1, observedOn: "2026-12-21" } }),
+  it("일본 싼 순: 절약률 높은 순, 나머지는 가나다순", () => {
+    const more = [...items, item({ id: "j1", japan: jp(0.1) }), item({ id: "j2", japan: jp(0.3) })];
+    assert.deepEqual(sortItems(more, "japan").map((i) => i.id).slice(0, 3), ["j2", "j1", "dassai"]);
+  });
+  it("추천: 국내·일본 가격이 모두 있고 더 싼 술만, 싼 비율 순", () => {
+    const d = dom(100_000);
+    const deals = [
+      item({ id: "a", domestic: d, japan: jp(0.1) }),
+      item({ id: "b", domestic: d, japan: jp(0.4) }),
+      item({ id: "비쌈", domestic: d, japan: jp(-0.1) }),
+      item({ id: "같음", domestic: d, japan: jp(0) }),
+      item({ id: "국내 없음", japan: jp(null) }),
+      item({ id: "일본 없음", domestic: d }),
     ];
-    assert.deepEqual(sortItems(withJapan, "japan").map((i) => i.id).slice(0, 3), ["j1", "j2", "jp"]);
+    assert.deepEqual(topDeals(deals).map((i) => i.id), ["b", "a"]);
+    assert.equal(topDeals(deals, 1).length, 1);
   });
-  it("국내 가격 없는 제품은 '확인 중'으로, 필터는 둘 다에 적용", () => {
-    const s = buildSections(items, { category: "whisky", band: null, sort: "brand" });
-    assert.deepEqual(s.priced.map((i) => i.id), ["jp", "scotch-b"]);
-    assert.deepEqual(s.pending.map((i) => i.id), ["scotch-a"]);
-    const b1 = buildSections(items, { category: null, band: 1, sort: "brand" });
-    assert.deepEqual(b1.priced.map((i) => i.id), ["jp", "wine"]);
-    assert.deepEqual(b1.pending.map((i) => i.id), ["sake"]);
+  it("원화 가격은 국내 최저가·일본 면세가와 각각 비교", () => {
+    assert.deepEqual(checkKrwPrice(80_000, 100_000, 64_000), { vsDomestic: 1 - 0.8, vsJapan: -0.25 });
+    assert.deepEqual(checkKrwPrice(80_000, null, null), { vsDomestic: null, vsJapan: null });
   });
   it("잘못된 쿼리는 기본값", () => {
     assert.deepEqual(parseFilter({ c: "beer", band: "9", sort: "x", city: "nagoya" }), {
       category: null,
       band: null,
-      sort: "brand",
+      sort: "name",
       city: "fukuoka",
     });
     assert.deepEqual(parseFilter({ c: "sake", band: "2", sort: "price", city: "tokyo" }), {

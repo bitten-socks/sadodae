@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { memo, useState } from "react";
 import {
   CITIES,
   daysAgo,
@@ -8,22 +11,29 @@ import {
   fmtYen,
   suggestedYen,
   type City,
-  type ListItem,
+  type CardItem,
 } from "@/web/pricing";
+import { rememberListLink } from "./BackLink";
 import { PriceCheck } from "./PriceCheck";
 import { Thumb } from "./ui";
 
 const cityLabel = (c: City) => CITIES.find((x) => x.id === c)?.label ?? c;
 
-/** 국내 가격표 카드. 누르면 펼쳐져 매대 가격 입력·담기가 나온다(<details>, JS 없이 펼침). */
-export function ProductCard({ item, fxJpy, today, city }: { item: ListItem; fxJpy: number | null; today: string; city: City }) {
+/** 국내 가격표 카드. 누르면 펼쳐져 가격 입력·담기가 나온다. 목록이 길어 펼치기 전에는 입력칸을 만들지 않는다. */
+export const ProductCard = memo(function ProductCard({ item, fxJpy, today, city, anchor }: { item: CardItem; fxJpy: number | null; today: string; city: City; anchor?: string }) {
+  const [opened, setOpened] = useState(false);
+  const href = `/p/${item.id}${city === "fukuoka" ? "" : `?city=${city}`}`;
   const d = item.domestic;
   const suggest = d && fxJpy ? suggestedYen(d.krw, fxJpy) : null;
   const j = item.japan;
   const otherCities = item.japanCities.filter((c) => c !== city);
   return (
-    <li className="rounded-xl border border-neutral-200 dark:border-neutral-800">
-      <details className="group">
+    // 화면 밖 카드는 그리기를 미룬다 (content-visibility). 높이는 한 번 그린 뒤 기억한다
+    <li
+      id={anchor}
+      className="scroll-mt-28 rounded-xl border border-neutral-200 [contain-intrinsic-size:auto_106px] [content-visibility:auto] dark:border-neutral-800"
+    >
+      <details className="group" onToggle={(e) => e.currentTarget.open && setOpened(true)}>
         <summary className="flex cursor-pointer list-none gap-3 p-3 [&::-webkit-details-marker]:hidden">
           <Thumb src={item.imageUrl} alt={item.nameKo} />
           <div className="min-w-0 flex-1">
@@ -35,9 +45,11 @@ export function ProductCard({ item, fxJpy, today, city }: { item: ListItem; fxJp
                 ▾
               </span>
             </div>
-            <p className="truncate text-xs text-neutral-500" lang="ja">
-              {item.nameJa}
-            </p>
+            {item.nameJa && (
+              <p className="truncate text-xs text-neutral-500" lang="ja">
+                {item.nameJa}
+              </p>
+            )}
 
             {d ? (
               <p className="mt-1.5 text-sm">
@@ -80,17 +92,17 @@ export function ProductCard({ item, fxJpy, today, city }: { item: ListItem; fxJp
             )}
           </div>
         </summary>
-        <div className="px-3 pb-3">
+        {opened && <div className="px-3 pb-3">
           {fxJpy ? (
-            <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} domesticKrw={d?.krw ?? null} fxJpy={fxJpy} />
+            <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} domesticKrw={d?.krw ?? null} japanKrw={j?.krw ?? null} fxJpy={fxJpy} />
           ) : (
             <p className="text-xs text-neutral-500">환율을 아직 불러오지 못했어요.</p>
           )}
-          <Link href={`/p/${item.id}?city=${city}`} className="mt-2 block text-center text-sm text-neutral-600 underline dark:text-neutral-400">
+          <Link href={href} onClick={() => rememberListLink(href)} className="mt-2 block text-center text-sm text-neutral-600 underline dark:text-neutral-400">
             상세 보기 (매장별 가격·시세)
           </Link>
-        </div>
+        </div>}
       </details>
     </li>
   );
-}
+});

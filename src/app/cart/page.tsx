@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { getLatestFx } from "@/web/queries";
 import { loadFailNotice, Notice } from "../_components/ui";
@@ -9,12 +8,9 @@ export const metadata: Metadata = { title: "담은 술 · 사도돼" };
 
 export default function CartPage() {
   return (
-    <main className="mx-auto w-full max-w-md flex-1 px-4 pb-16">
+    <main className="mx-auto w-full max-w-md flex-1 px-4 pb-24">
       <header className="pt-6">
-        <Link href="/" className="text-sm text-neutral-500">
-          ← 리스트
-        </Link>
-        <h1 className="mt-2 text-xl font-bold">담은 술</h1>
+        <h1 className="text-xl font-bold">담은 술</h1>
       </header>
       <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
         <CartBody />

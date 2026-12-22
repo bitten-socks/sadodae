@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import type { ShelfMode } from "@/shelf/recognize";
 import type { City } from "@/shelf/reward";
@@ -14,10 +13,7 @@ export default function ShelfPage({ searchParams }: { searchParams: Promise<Quer
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-24">
       <header className="pt-6 pb-1">
-        <Link href="/" className="text-xs text-neutral-500">
-          ‹ 국내 가격표
-        </Link>
-        <h1 className="mt-1 text-xl font-bold">사진으로 확인</h1>
+        <h1 className="text-xl font-bold">사진으로 확인</h1>
         <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">찍으면 국내보다 얼마나 싼지 바로 알려 드려요.</p>
       </header>
       <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
