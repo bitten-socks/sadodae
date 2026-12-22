@@ -97,6 +97,7 @@ export async function POST(req: NextRequest) {
   const usd = costUsd(SHELF_MODEL, rec.usage);
   if (!rec.result) {
     await finishSubmission(db, submissionId, { status: rec.stopReason === "refusal" ? "refused" : "failed", usd });
+    if (rec.stopReason === "max_tokens") return fail(422, "병이 너무 많아 다 읽지 못했어요. 병이 적게 나오게 나눠 찍어 주세요");
     return fail(422, "이 사진은 읽을 수 없어요. 술과 가격표가 보이게 다시 찍어 주세요");
   }
 

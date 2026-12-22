@@ -138,6 +138,9 @@ const SINGLE_ASK =
   "이 사진은 사용자가 궁금한 술 한 병을 가까이 찍은 것입니다. 사진 가운데의 병 하나와 그 병의 가격표만 보고해 주세요(주변 병은 무시). 가격표가 안 보이면 병 라벨의 이름을 적고 가격은 null로 두세요. 위스키·사케·와인이 아니면 category를 other로 적어 주세요.";
 const SHELF_ASK = "이 매대 사진에서 위스키·사케·와인의 이름과 가격을 모두 읽어 주세요.";
 
+/** 병이 33개인 사진이 생각까지 13,600~16,000토큰을 넘게 쓴다 (2026-12-22 실측·미리보기) */
+const MAX_TOKENS = 32_000;
+
 export interface RecognizeOutput {
   result: ShelfResult | null;
   stopReason: string | null;
@@ -167,10 +170,11 @@ export function userContent(images: RecognizeInput["images"], mode: ShelfMode = 
 
 export async function recognizeShelf(client: Anthropic, input: RecognizeInput): Promise<RecognizeOutput> {
   const started = Date.now();
-  const message = await client.messages.parse({
+  const format = jsonSchemaOutputFormat(SHELF_SCHEMA);
+  const message = await client.messages.create({
     model: input.model,
-    max_tokens: 16000,
-    output_config: { effort: input.effort, format: jsonSchemaOutputFormat(SHELF_SCHEMA) },
+    max_tokens: MAX_TOKENS,
+    output_config: { effort: input.effort, format: { type: format.type, schema: format.schema } },
     system: [{ type: "text", text: systemPrompt(input.brands), cache_control: { type: "ephemeral" } }],
     messages: [
       {
@@ -178,8 +182,10 @@ export async function recognizeShelf(client: Anthropic, input: RecognizeInput): 
         content: userContent(input.images, input.mode),
       },
     ],
-  }, { signal: input.signal });
-  const result = message.stop_reason === "refusal" ? null : ((message.parsed_output as ShelfResult | null) ?? null);
+  }, { signal: input.signal, timeout: 120_000 });
+  // 답이 중간에 잘렸으면(max_tokens) 읽지 않는다. 비용은 그대로 돌려준다
+  const text = message.content.find((b) => b.type === "text")?.text;
+  const result = message.stop_reason === "end_turn" && text ? (JSON.parse(text) as ShelfResult) : null;
   return {
     result: result && { ...result, items: alignTax(result.items) },
     stopReason: message.stop_reason,
