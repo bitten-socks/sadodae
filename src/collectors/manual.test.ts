@@ -34,6 +34,11 @@ describe("직접 조사 CSV", () => {
     assert.equal(errors.length, 1);
   });
 
+  it("new!는 비슷한 술이 있어도 새 술로 정한 것이다", () => {
+    const { rows } = parseManualCsv([MANUAL_HEADER, "2026-12-22,new!|위스키|아란 10년|700,kr-market,국내 판매가,,89000,KRW,true,,"].join("\n"), ids);
+    assert.equal(rows[0].newProduct?.force, true);
+  });
+
   it("잘못된 줄은 행 번호와 함께 알리고 건너뛴다", () => {
     const { rows, errors } = parseManualCsv(
       [

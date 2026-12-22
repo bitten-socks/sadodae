@@ -200,12 +200,16 @@ async function cachedProductDetail(id: string, city: City): Promise<LoadResult<D
         )
         .orderBy(asc(fairPrices.computedOn)),
     ]);
+    // 가격이 없는 술은 계산 행이 없다(scripts/compute.ts). 환율은 그날 계산의 아무 행에서나 읽는다
+    const [fx] = rows.length
+      ? rows
+      : await db.select({ fxJpy: fairPrices.fxJpy, fxUsd: fairPrices.fxUsd }).from(fairPrices).where(eq(fairPrices.computedOn, computedOn)).limit(1);
     return {
       ok: true,
       data: {
         computedOn,
-        fxJpy: rows[0]?.fxJpy ?? null,
-        fxUsd: rows[0]?.fxUsd ?? null,
+        fxJpy: fx?.fxJpy ?? null,
+        fxUsd: fx?.fxUsd ?? null,
         item: toItem(product, rows, city),
         areas: rows.map((r) => ({
           area: r.area,

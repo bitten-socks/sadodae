@@ -4,7 +4,7 @@
 // DB를 쓰지 않는 순수 함수만 둔다.
 import type { RawOffer } from "../collectors/types";
 import type { MatchResult } from "../collectors/pipeline";
-import { baseNormalize, extractAgeYears, extractVolumeMl, hasBundleWord, normalizeName } from "./normalize";
+import { baseNormalize, extractAbv, extractAgeYears, extractVolumeMl, hasBundleWord, normalizeName, stripAbv } from "./normalize";
 
 export type Category = "whisky" | "sake" | "wine";
 
@@ -30,7 +30,8 @@ export interface ExistingProduct {
 export interface ReviewItem {
   sku: string;
   name: string;
-  reason: "no_volume" | "similar";
+  /** changed = 이미 등록한 SKU인데 용량·이름이 달라짐, unknown_product = registrations.json에 적힌 제품이 없음 */
+  reason: "no_volume" | "similar" | "changed" | "unknown_product";
   similarTo?: { id: string; name: string };
 }
 
@@ -44,11 +45,27 @@ export interface RegistrationPlan {
   skipped: { sku: string; name: string; reason: "bundle" | "decision" | "no_category" | "other_drink" }[];
 }
 
-/** 여러 병 묶음 표기: "700ml*6병", "(375ml X 2)", "듀오팩", "FOB Set" */
-const PACK_RE = /(?:ml|㎖|cl|l)\s*(?:\)|병)?\s*[*x×]\s*\d+|\d+\s*병\s*(?:세트|입)|듀오\s*팩|트리오\s*팩|\bset\b/i;
+/**
+ * 여러 병 묶음 표기: "700ml*6병", "(375ml X 2)", "2x700ml", "2병", "1+1", "트윈팩", "750ml & … 750ml", "FOB Set".
+ * "슬림팩·기프트팩·체커팩"은 낱병 포장이고 "600병 한정"은 생산 수량이라 묶음이 아니다.
+ */
+const PACK_RE = new RegExp(
+  [
+    String.raw`(?:ml|㎖|cl|l)\s*(?:\)|병)?\s*[*x×]\s*\d+`,
+    String.raw`(?<![\d.])(?:[2-9]|1\d|2[0-4])\s*[*x×]\s*\d+(?:\.\d+)?\s*(?:ml|㎖|cl|l)(?![a-z])`,
+    String.raw`\d+\s*병\s*(?:세트|입)`,
+    String.raw`(?<![\d.,])(?:[2-9]|1[0-2])\s*병(?!\s*한정)`,
+    String.raw`(?<![\d.])[1-9]\s*\+\s*[1-9](?!\d)`,
+    String.raw`(?:ml|㎖|cl|l)\s*[&+].*\d\s*(?:ml|㎖|cl|l)(?![a-z])`,
+    String.raw`(?:듀오|트리오|트윈)\s*팩|\b(?:twin|duo|trio)\s*pack\b|\bset\b`,
+  ].join("|"),
+  "i",
+);
 
 /** 승인받은 품목(위스키·사케·와인)이 아닌데 그 칸에 섞여 나오는 술 */
 const OTHER_DRINK_RE = /우메슈|매실주|아와모리|쇼츄|소주|리큐르|리큐어|서던\s*컴포트|테네시\s*(?:애플|허니|파이어)/;
+
+export const isOtherDrink = (name: string): boolean => OTHER_DRINK_RE.test(name.normalize("NFKC"));
 
 export function isPack(name: string): boolean {
   return PACK_RE.test(baseNormalize(name)) || hasBundleWord(name);
@@ -65,13 +82,17 @@ export function displayName(name: string): string {
     .trim();
 }
 
-/** 정리한 이름 + 용량. 이 값이 같으면 같은 술이다. */
+/** normalizeName은 대괄호 안을 지운다. 변형 표시("[피티드]")가 사라지지 않게 괄호만 벗긴다. */
+const comparable = (name: string) => normalizeName(displayName(name).replace(/[[\]【】〔〕]/g, " "));
+
+/** 정리한 이름 + 도수(적혀 있을 때) + 용량. 이 값이 같으면 같은 술이다. */
 export function productKey(name: string, volumeMl: number): string {
-  // normalizeName은 대괄호 안을 지우므로 먼저 화면용 이름으로 바꾼다
-  return `${normalizeName(displayName(name))}|${volumeMl}`;
+  const abv = extractAbv(displayName(name));
+  return `${comparable(name)}${abv == null ? "" : `@${abv}`}|${volumeMl}`;
 }
 
-const numbersOf = (name: string) => (displayName(name).match(/\d+(?:\.\d+)?/g) ?? []).join(",");
+/** 술을 가르는 숫자(연수·연도·캐스크 번호). 도수는 적기도 하고 안 적기도 해서 뺀다 → 도수만 다르면 "비슷함"으로 남는다. */
+const numbersOf = (name: string) => (stripAbv(displayName(name)).match(/\d+(?:\.\d+)?/g) ?? []).join(",");
 
 function bigrams(s: string): Map<string, number> {
   const m = new Map<string, number>();
@@ -81,8 +102,8 @@ function bigrams(s: string): Map<string, number> {
 
 /** 두 이름이 얼마나 같은가 (0~1, 두 글자 조각 겹침). */
 export function similarity(a: string, b: string): number {
-  const x = normalizeName(displayName(a));
-  const y = normalizeName(displayName(b));
+  const x = comparable(a);
+  const y = comparable(b);
   if (x === y) return 1;
   if (x.length < 2 || y.length < 2) return 0;
   const bx = bigrams(x);
@@ -92,6 +113,47 @@ export function similarity(a: string, b: string): number {
 }
 
 export const SIMILAR_AT = 0.85;
+
+/** 같은 용량의 술 중 이름이 아주 비슷한 것. 어순만 다른 것("더블우드 12년" / "12년 더블우드")도 찾는다 (조사 CSV용). */
+export function findSimilar(name: string, volumeMl: number, existing: ExistingProduct[]): { id: string; name: string } | null {
+  const sorted = (s: string) => displayName(s).split(" ").sort().join(" ");
+  const numbers = (s: string) => numbersOf(s).split(",").sort().join(",");
+  let best: { id: string; name: string; score: number } | null = null;
+  for (const p of existing) {
+    if (p.volumeMl !== volumeMl) continue;
+    for (const n of p.names) {
+      if (numbers(n) !== numbers(name)) continue;
+      const score = Math.max(similarity(n, name), similarity(sorted(n), sorted(name)));
+      if (score >= SIMILAR_AT && (!best || score > best.score)) best = { id: p.id, name: n, score };
+    }
+  }
+  return best && { id: best.id, name: best.name };
+}
+
+/** 사람이 정한 상품(registrations.json)은 매칭기에 넣지 않고 바로 planRegistrations로 보낸다. 이미 등록된 SKU에도 결정이 듣게. */
+export function splitDecided(offers: RawOffer[], decisions: Decisions = {}): { decided: RawOffer[]; rest: RawOffer[] } {
+  return { decided: offers.filter((o) => decisions[o.sku]), rest: offers.filter((o) => !decisions[o.sku]) };
+}
+
+/** 첫 등록 뒤 하루에 새로 등록할 수 있는 술 수. 넘으면 출처의 이름·SKU 체계가 바뀐 것으로 본다. */
+export const MAX_NEW_PER_DAY = 50;
+
+/**
+ * 새 술을 등록해도 되는지. 문제가 있으면 이유를 돌려준다.
+ * covered = 이미 있던 술 중 이번에 가격이 생긴 수, previous = 직전 성공 실행에서 가격이 생긴 수
+ */
+export function registrationProblem(a: { created: number; firstTime: boolean; covered: number; previous: number | null }): string | null {
+  if (a.created === 0 || a.firstTime) return null;
+  if (a.created > MAX_NEW_PER_DAY) return `새 술이 하루에 ${a.created}종 — ${MAX_NEW_PER_DAY}종을 넘어 등록하지 않음 (맞으면 --allow-new로 다시 실행)`;
+  if (a.previous != null && a.covered < a.previous / 2) return `이미 있던 술의 가격이 ${a.covered}종뿐(직전 ${a.previous}종)이라 새 술 ${a.created}종을 등록하지 않음`;
+  return null;
+}
+
+/** 계획에서 새 술만 뺀다. 이미 있던 술에 붙는 가격은 남긴다. */
+export function withoutNew(plan: RegistrationPlan): RegistrationPlan {
+  const ids = new Set(plan.created.map((c) => c.id));
+  return { ...plan, created: [], attached: plan.attached.filter((a) => !ids.has(a.productId)) };
+}
 
 /** 매칭 안 된 상품들로 무엇을 새로 등록할지 정한다. 순서가 같으면 결과도 같다. */
 export function planRegistrations(
@@ -115,7 +177,9 @@ export function planRegistrations(
   };
   existing.forEach(addKnown);
 
-  for (const offer of [...offers].sort((a, b) => a.sku.localeCompare(b.sku, "en", { numeric: true }))) {
+  // 다른 제품에 붙이는 결정은 맨 뒤에. 그 제품이 이번에 새로 등록되는 것일 수 있다
+  const redirect = (o: RawOffer) => (/^(?:new|skip)?$/.test(decisions[o.sku] ?? "") ? 0 : 1);
+  for (const offer of [...offers].sort((a, b) => redirect(a) - redirect(b) || a.sku.localeCompare(b.sku, "en", { numeric: true }))) {
     const base = { sku: offer.sku, name: offer.name };
     const decision = decisions[offer.sku];
     if (decision === "skip") {
@@ -123,7 +187,10 @@ export function planRegistrations(
       continue;
     }
     if (decision && decision !== "new") {
-      if (!known.has(decision)) throw new Error(`registrations.json ${sourceId} ${offer.sku}: 없는 제품 ${decision}`);
+      if (!known.has(decision)) {
+        plan.review.push({ ...base, reason: "unknown_product", similarTo: { id: decision, name: "registrations.json" } });
+        continue;
+      }
       plan.attached.push({ productId: decision, offer });
       continue;
     }
@@ -131,7 +198,7 @@ export function planRegistrations(
       plan.skipped.push({ ...base, reason: "no_category" });
       continue;
     }
-    if (OTHER_DRINK_RE.test(offer.name.normalize("NFKC"))) {
+    if (isOtherDrink(offer.name)) {
       plan.skipped.push({ ...base, reason: "other_drink" });
       continue;
     }
@@ -144,6 +211,12 @@ export function planRegistrations(
     const volumeMl = written != null && offer.volumeMl != null && written !== offer.volumeMl ? null : (written ?? offer.volumeMl ?? null);
     if (!volumeMl || !displayName(offer.name)) {
       plan.review.push({ ...base, reason: "no_volume" });
+      continue;
+    }
+    const id = `${prefix}-${offer.sku.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+    const own = known.get(id);
+    if (own?.volumeMl === volumeMl && own.names.some((n) => productKey(n, volumeMl) === productKey(offer.name, volumeMl))) {
+      plan.attached.push({ productId: id, offer });
       continue;
     }
     if (decision !== "new") {
@@ -164,8 +237,13 @@ export function planRegistrations(
         continue;
       }
     }
+    // 같은 SKU로 이미 등록한 술인데 용량이나 이름이 달라졌다. 새 병의 가격을 옛 술에 붙이지 않는다
+    if (own) {
+      plan.review.push({ ...base, reason: "changed", similarTo: { id, name: own.names[0] } });
+      continue;
+    }
     const created: NewProduct = {
-      id: `${prefix}-${offer.sku.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      id,
       category: offer.category,
       brand: offer.brandLabel?.trim() || displayName(offer.name).split(" ")[0], // 이름 채우기(scripts/enrich-names.ts) 전까지의 임시 값
       nameKo: displayName(offer.name),

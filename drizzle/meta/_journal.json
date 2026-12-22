@@ -78,6 +78,13 @@
       "when": 1797938866072,
       "tag": "0010_open_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797940803782,
+      "tag": "0011_names_filled_at",
+      "breakpoints": true
     }
   ]
 }

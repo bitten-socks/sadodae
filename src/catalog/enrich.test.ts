@@ -1,20 +1,34 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { checkEnriched, isSameDrinkName, unifyBrands, type EnrichInput, type EnrichRow } from "./enrich";
+import { checkEnriched, isSameDrinkName, splitDuplicates, unifyBrands, type EnrichInput, type EnrichRow } from "./enrich";
 
 const input = (id: string, name: string, brandLabel = ""): EnrichInput => ({ id, category: "whisky", brandLabel, name, volumeMl: 700 });
 const row = (id: string, brand_ko: string, name_ko: string, extra: Partial<EnrichRow> = {}): EnrichRow => ({
   id, kind: "whisky", subcategory: "scotch", brand_ko, brand_en: "", name_ko, name_en: "E", name_ja: "J", age_years: null, confidence: "medium", ...extra,
 });
-const same = (name: string, brand: string, ko: string, brandEn = "", label = "") =>
-  isSameDrinkName({ name, brandLabel: label }, { name_ko: ko, brand_ko: brand, brand_en: brandEn });
+const same = (name: string, brand: string, ko: string, brandEn = "", label = "", en = "") =>
+  isSameDrinkName({ name, brandLabel: label }, { name_ko: ko, name_en: en, brand_ko: brand, brand_en: brandEn });
 
 describe("AI가 채운 이름 확인", () => {
   it("표기만 다듬은 이름은 받는다", () => {
     assert.ok(same("시바스리갈 25년 700ml", "시바스 리갈", "시바스 리갈 25년"));
     assert.ok(same("NEW 올트모어 12년 500ml", "올트모어", "올트모어 12년"));
-    assert.ok(same("Balblair 12 Years Old 1000ml", "발블레어", "발블레어 12년", "Balblair"));
-    assert.ok(same("Jerez Sherry Cask 1000ml", "스페이번", "스페이번 제레즈 셰리 캐스크", "Speyburn", "스페이번"));
+    assert.ok(same("Balblair 12 Years Old 1000ml", "발블레어", "발블레어 12년", "Balblair", "", "Balblair 12 Year Old"));
+    assert.ok(same("Jerez Sherry Cask 1000ml", "스페이번", "스페이번 제레즈 셰리 캐스크", "Speyburn", "스페이번", "Speyburn Jerez Sherry Cask"));
+    assert.ok(same("아마하간 World Malt Editon No.5 700ml", "아마하간", "아마하간 월드 몰트 에디션 No.5", "Amahagan", "", "Amahagan World Malt Edition No.5"));
+  });
+
+  it("영문이 섞여도 다른 술이거나 구별하는 말이 빠지면 버린다", () => {
+    assert.ok(same("브룩라디 Port Charlotte 10년 700ml", "브룩라디", "브룩라디 포트 샬럿 10년", "Bruichladdich", "", "Bruichladdich Port Charlotte 10"));
+    assert.equal(same("브룩라디 Port Charlotte 10년 700ml", "브룩라디", "브룩라디 옥토모어 10년", "Bruichladdich", "", "Bruichladdich Octomore 10"), false);
+    assert.equal(same("듀어스 15년 (New Edition) 750ml", "듀어스", "듀어스 15년", "Dewar's", "", "Dewar's 15 Year Old"), false);
+  });
+
+  it("이미 있는 술과 이름·용량이 같아지면 갈라낸다", () => {
+    const u = { id: "shilla-1", brand: "마르스", nameKo: "마르스 이와이 트래디션", nameEn: null, nameJa: null, subcategory: null };
+    const db = [{ id: "mars", nameKo: "마르스 이와이 트래디션", volumeMl: 750 }, { id: "shilla-1", nameKo: "마르스 이와이 트레디션", volumeMl: 750 }];
+    assert.deepEqual(splitDuplicates([u], [{ id: "shilla-1", volumeMl: 750 }], db).duplicates.map((d) => d.same.id), ["mars"]);
+    assert.equal(splitDuplicates([u], [{ id: "shilla-1", volumeMl: 700 }], db).fresh.length, 1);
   });
 
   it("다른 술로 바뀐 이름은 버린다 (2026-12-22 실제 응답)", () => {

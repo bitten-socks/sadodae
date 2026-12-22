@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import registrations from "../../data/registrations.json";
 import type { RawOffer } from "../collectors/types";
-import { displayName, isPack, mergeRegistrations, planRegistrations, productKey, similarity } from "./register";
+import { displayName, findSimilar, isPack, mergeRegistrations, planRegistrations, productKey, registrationProblem, similarity, splitDecided, withoutNew } from "./register";
 
 const offer = (sku: string, name: string, extra: Partial<RawOffer> = {}): RawOffer => ({
   sku,
@@ -18,9 +18,11 @@ const plan = (offers: RawOffer[], existing: Parameters<typeof planRegistrations>
 
 describe("새 술 등록", () => {
   it("묶음 상품을 가려낸다", () => {
-    for (const n of ["패터캐른 200주년 세트 (700ml*6병)", "포트 에디션 700ml * 3", "듀오팩 (375ml X 2)", "잭다니엘 FOB Set 250ml", "미니어처 세트 50ml*5"])
+    for (const n of ["패터캐른 200주년 세트 (700ml*6병)", "포트 에디션 700ml * 3", "듀오팩 (375ml X 2)", "잭다니엘 FOB Set 250ml", "미니어처 세트 50ml*5",
+      "발렌타인 12년 700ml 2병", "발렌타인 12년 700ml 트윈팩", "발렌타인 12년 700ml 1+1", "발렌타인 12년 2x700ml", "쉬라즈 (2010년) 750ml & 화이트 (2014년) 750ml"])
       assert.equal(isPack(n), true, n);
-    for (const n of ["발렌타인 30년 700ml", "글렌피딕 XX 700ml", "잭다니엘 싱글배럴 100프루프 700ml", "시그나토리 #22 700ml"])
+    for (const n of ["발렌타인 30년 700ml", "글렌피딕 XX 700ml", "잭다니엘 싱글배럴 100프루프 700ml", "시그나토리 #22 700ml",
+      "글렌피딕 23년 그랑크뤼 슬림팩 700ml", "기원 달 기프트팩 700ml", "짐빔 블랙 체커팩 1000ml", "모엣 & 샹동 임페리얼 750ml", "아란 한정 600병 700ml", "아란 12병 한정 700ml", "No.7 x 피트 700ml"])
       assert.equal(isPack(n), false, n);
   });
 
@@ -50,7 +52,52 @@ describe("새 술 등록", () => {
     assert.equal(plan(offers, [], { "2": "new" }).created.length, 2);
     assert.equal(plan(offers, [], { "2": "skip" }).skipped[0].reason, "decision");
     assert.equal(plan(offers, [], { "2": "shilla-1" }).attached[1].productId, "shilla-1");
-    assert.throws(() => plan(offers, [], { "2": "nope" }), /없는 제품/);
+  });
+
+  it("결정 파일의 제품이 없으면 그 상품만 남기고 나머지는 등록한다", () => {
+    const p = plan([offer("1", "아란 10년 700ml"), offer("2", "보모어 12년 700ml")], [], { "1": "nope" });
+    assert.deepEqual(p.review.map((r) => [r.sku, r.reason]), [["1", "unknown_product"]]);
+    assert.equal(p.created.length, 1);
+    // SKU 순서가 앞서도 같은 날 새로 등록되는 제품에 붙일 수 있다
+    assert.equal(plan([offer("1", "아란 텐 700ml"), offer("2", "아란 10년 700ml")], [], { "1": "shilla-2" }).attached.at(-1)?.productId, "shilla-2");
+  });
+
+  it("이미 등록한 SKU의 용량이나 이름이 바뀌면 옛 술에 붙이지 않는다", () => {
+    const old = [{ id: "shilla-123", volumeMl: 1000, names: ["아란 10년", "아란 10년 1000ml"] }];
+    for (const name of ["아란 10년 700ml", "아란 10년 쉐리 피니시 1000ml"]) {
+      const p = plan([offer("123", name)], old);
+      assert.deepEqual([p.created.length, p.attached.length, p.review[0].reason], [0, 0, "changed"], name);
+    }
+    assert.equal(plan([offer("123", "아란 10년 1000ml")], old, { "123": "new" }).attached[0].productId, "shilla-123");
+  });
+
+  it("대괄호 표기나 도수가 다르면 합치지 않는다", () => {
+    assert.notEqual(productKey("글렌피딕 15년 [피티드] 700ml", 700), productKey("글렌피딕 15년 700ml", 700));
+    assert.notEqual(productKey("쿠라 46% 700ml", 700), productKey("쿠라 40% 700ml", 700));
+    const p = plan([offer("1", "쿠라 싱글몰트 40% 700ml"), offer("2", "쿠라 싱글몰트 46% 700ml"), offer("3", "쿠라 싱글몰트 700ml")]);
+    assert.deepEqual([p.created.length, p.review.map((r) => r.reason)], [1, ["similar", "similar"]]);
+  });
+
+  it("사람이 정한 상품은 매칭 전에 갈라낸다", () => {
+    const s = splitDecided([offer("1", "a"), offer("2", "b")], { "1": "skip" });
+    assert.deepEqual([s.decided.map((o) => o.sku), s.rest.map((o) => o.sku)], [["1"], ["2"]]);
+  });
+
+  it("첫 등록 뒤 새 술이 너무 많거나 기존 술이 반토막이면 등록을 막는다", () => {
+    const ok = { created: 5, firstTime: false, covered: 900, previous: 920 };
+    assert.equal(registrationProblem(ok), null);
+    assert.equal(registrationProblem({ ...ok, created: 900, firstTime: true, covered: 26, previous: 26 }), null);
+    assert.match(registrationProblem({ ...ok, created: 51 })!, /51종/);
+    assert.match(registrationProblem({ ...ok, covered: 100 })!, /100종뿐/);
+    const p = withoutNew(plan([offer("1", "아란 10년 700ml"), offer("2", "보모어 12년 700ml")], [{ id: "x", volumeMl: 700, names: ["아란 10년"] }]));
+    assert.deepEqual([p.created.length, p.attached.map((a) => a.productId)], [0, ["x"]]);
+  });
+
+  it("어순이 달라도 비슷한 술을 찾는다", () => {
+    const known = [{ id: "balvenie", volumeMl: 700, names: ["발베니 12년 더블우드"] }];
+    assert.equal(findSimilar("발베니 더블우드 12년", 700, known)?.id, "balvenie");
+    assert.equal(findSimilar("발베니 더블우드 17년", 700, known), null);
+    assert.equal(findSimilar("발베니 더블우드 12년", 1000, known), null);
   });
 
   it("위스키 칸에 섞인 다른 주류는 넣지 않는다", () => {

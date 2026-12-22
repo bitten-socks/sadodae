@@ -59,6 +59,8 @@ export const products = pgTable(
     nameEn: text("name_en"),
     /** false = AI가 채운 브랜드·외국어 이름이라 아직 사람이 확인하지 않음 */
     namesVerified: boolean("names_verified").notNull().default(true),
+    /** AI에 이름을 물어 결과를 넣은 때. 비어 있는 술만 묻는다 (scripts/enrich-names.ts) */
+    namesFilledAt: timestamp("names_filled_at", { withTimezone: true }),
     volumeMl: integer("volume_ml").notNull(),
     ageYears: integer("age_years"), // 숙성 연수. 없으면 NV
     priceBandEst: priceBandEnum("price_band_est"),

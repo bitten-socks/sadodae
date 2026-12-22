@@ -1,0 +1,1 @@
+ALTER TABLE "products" ADD COLUMN "names_filled_at" timestamp with time zone;

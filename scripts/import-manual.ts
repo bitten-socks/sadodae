@@ -8,8 +8,9 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { extractAgeYears } from "../src/catalog/normalize";
-import { productKey } from "../src/catalog/register";
+import { findSimilar, isOtherDrink, isPack, productKey } from "../src/catalog/register";
 import { parseManualCsv } from "../src/collectors/manual";
+import { loadCatalog } from "../src/collectors/save";
 import { prices, products, stores } from "../src/db/schema";
 
 config({ path: ".env.local" });
@@ -27,13 +28,13 @@ async function main() {
   const client = postgres(url, { prepare: false, max: 1 });
   const db = drizzle(client);
   try {
-    const known = await db
-      .select({ id: products.id, nameKo: products.nameKo, matchNames: products.matchNames, volumeMl: products.volumeMl })
-      .from(products);
-    const ids = new Set(known.map((r) => r.id));
-    const byKey = new Map(known.flatMap((p) => [p.nameKo, ...p.matchNames].map((n) => [productKey(n, p.volumeMl), p.id] as const)));
+    const { existing, matcher } = await loadCatalog(db);
     let total = 0;
     for (const file of files) {
+      // 파일마다 새로 만든다: 오류로 넣지 못한 파일의 새 술이 다음 파일에 남지 않게
+      const ids = new Set(existing.map((r) => r.id));
+      const pool = [...existing];
+      const byKey = new Map(existing.flatMap((p) => p.names.map((n) => [productKey(n, p.volumeMl), p.id] as const)));
       const { rows, errors } = parseManualCsv(readFileSync(file, "utf8"), ids);
       if (errors.length > 0) {
         console.error(`${file}\n${errors.join("\n")}`);
@@ -44,11 +45,23 @@ async function main() {
       const created = new Map<string, typeof products.$inferInsert>();
       for (const r of rows) {
         if (!r.newProduct) continue;
-        const { category, nameKo, volumeMl } = r.newProduct;
+        const { category, nameKo, volumeMl, force } = r.newProduct;
         const key = productKey(nameKo, volumeMl);
         r.productId = byKey.get(key) ?? `survey-${createHash("sha1").update(key).digest("hex").slice(0, 10)}`;
         if (byKey.has(key)) continue;
+        if (isPack(nameKo) || isOtherDrink(nameKo)) {
+          errors.push(`${nameKo} ${volumeMl}ml: 묶음이거나 위스키·사케·와인이 아닌 술`);
+          continue;
+        }
+        const aliasHit = matcher({ sourceId: SOURCE_ID, name: `${nameKo} ${volumeMl}ml` });
+        const near = aliasHit ? pool.find((p) => p.id === aliasHit)! : findSimilar(nameKo, volumeMl, pool);
+        if (near && !force) {
+          const nearName = "names" in near ? near.names[0] : near.name;
+          errors.push(`${nameKo} ${volumeMl}ml: 비슷한 술이 이미 있음 — ${nearName} (${near.id}). 같은 술이면 product_id에 그 id를, 다른 술이면 new!|… 로 적으세요`);
+          continue;
+        }
         byKey.set(key, r.productId);
+        pool.push({ id: r.productId, volumeMl, names: [nameKo] });
         created.set(r.productId, {
           id: r.productId,
           origin: "reviewed",
@@ -59,6 +72,11 @@ async function main() {
           ageYears: extractAgeYears(nameKo),
           matchNames: [nameKo],
         });
+      }
+      if (errors.length > 0) {
+        console.error(`${file}\n${errors.join("\n")}`);
+        process.exitCode = 1;
+        continue;
       }
       for (const p of created.values()) console.log(`새 술: ${p.nameKo} ${p.volumeMl}ml (${p.id})`);
       if (dryRun) {
@@ -106,6 +124,7 @@ async function main() {
           .returning({ id: prices.id });
         return res.length;
       });
+      for (const p of created.values()) existing.push({ id: p.id, volumeMl: p.volumeMl, names: [p.nameKo] });
       console.log(`${file}: ${rows.length}행 중 새로 ${inserted}행`);
       total += inserted;
     }

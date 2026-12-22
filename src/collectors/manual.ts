@@ -4,6 +4,7 @@
 // 열: date,product_id,store_code,store_name,city,price,currency,tax_included,url,note
 //   date          확인한 날짜 (YYYY-MM-DD)
 //   product_id    제품 id. 목록에 없는 술은 "new|품목|이름|용량" (예: new|위스키|아란 10년|700)
+//                 비슷한 술이 있다고 멈췄는데 정말 다른 술이면 new 대신 "new!"로 적는다
 //   store_code    매장 코드 (예: biccamera-tenjin). 같은 매장은 늘 같은 코드
 //   city          fukuoka / osaka / tokyo / 빈칸(온라인)
 //   tax_included  true / false / 빈칸
@@ -12,7 +13,7 @@
 export interface ManualRow {
   date: string;
   productId: string; // 새 술이면 "" (newProduct를 보고 import-manual이 정한다)
-  newProduct?: { category: "whisky" | "sake" | "wine"; nameKo: string; volumeMl: number };
+  newProduct?: { category: "whisky" | "sake" | "wine"; nameKo: string; volumeMl: number; force?: true };
   storeCode: string;
   storeName: string;
   city: "fukuoka" | "osaka" | "tokyo" | null;
@@ -60,14 +61,15 @@ const CATEGORY_WORDS: Record<string, "whisky" | "sake" | "wine"> = {
 /** "new|위스키|아란 10년|700" → 새 술. new로 시작하지 않으면 null, 형식이 틀리면 오류 문구. */
 export function parseNewProduct(value: string): ManualRow["newProduct"] | string | null {
   const parts = value.split("|").map((s) => s.trim());
-  if (parts[0]?.toLowerCase() !== "new") return null;
+  const head = parts[0]?.toLowerCase();
+  if (head !== "new" && head !== "new!") return null;
   const [, cat, nameKo, vol] = parts;
   const category = CATEGORY_WORDS[cat ?? ""];
   const volumeMl = Number((vol ?? "").replace(/\s*ml$/i, ""));
   if (parts.length !== 4 || !category || !nameKo || !Number.isInteger(volumeMl) || volumeMl <= 0) {
     return `새 술 형식 ${value} (예: new|위스키|아란 10년|700)`;
   }
-  return { category, nameKo, volumeMl };
+  return { category, nameKo, volumeMl, ...(head === "new!" ? { force: true as const } : {}) };
 }
 
 export function parseManualCsv(text: string, productIds: Set<string>): { rows: ManualRow[]; errors: string[] } {

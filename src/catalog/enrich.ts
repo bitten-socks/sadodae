@@ -46,11 +46,41 @@ const digits = (s: string) => (displayName(s).match(/\d+/g) ?? []).map(Number).s
 const latin = (s: string) => s.normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");
 const hangul = (s: string) => s.replace(/[^가-힣]/g, "");
 
+/** 원래 표기의 구별하는 말이 한국어 이름에서 빠지면 안 된다 (실측: "듀어스 15년 (New Edition)" → "듀어스 15년") */
+const KEEP_WORDS: [RegExp, RegExp][] = [
+  [/edit(?:ion|on)|에디션/i, /에디션|edit/i],
+  [/releas|릴리[스즈]/i, /릴리[스즈]|releas/i],
+  [/lim(?:i)?ted|리미티드|한정/i, /리미티드|한정|limited/i],
+];
+
+/** 출처가 앞에 붙이는 회사 표시("DALMORE LIQU")와 술을 가르지 않는 영문 */
+const latinWords = (name: string) =>
+  (displayName(name).replace(/^[a-z]+\s+liqu\s+/i, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z]{3,}/g) ?? []).filter(
+    (w) => !["the", "years", "year", "old"].includes(w),
+  );
+
+/** 원래 표기의 영문 단어가 모두 AI의 영어 이름에 있는가 (오타 한두 글자는 허용). */
+function keepsLatinWords(name: string, ...answers: string[]): boolean {
+  const all = answers.map(latin).join(" ");
+  const words = answers.flatMap(latinWords);
+  return latinWords(name).every((w) => all.includes(w) || words.some((x) => similarity(w, x) >= 0.7));
+}
+
+/** 원래 표기의 한글 중 새 이름에도 있는 비율 (두 글자 조각). */
+function hangulKept(name: string, nameKo: string): number {
+  const x = hangul(displayName(name));
+  const y = hangul(nameKo);
+  if (x.length < 2) return 1;
+  let hit = 0;
+  for (let i = 0; i < x.length - 1; i++) if (y.includes(x.slice(i, i + 2))) hit++;
+  return hit / (x.length - 1);
+}
+
 /**
  * AI가 고친 이름이 정말 같은 술인지 원래 표기와 비교한다. AI의 확신도는 쓰지 않는다
  * (실측: "글렌데브론 16년"을 확신 medium으로 "글렌드로낙 16년"이라 답함).
  */
-export function isSameDrinkName(p: Pick<EnrichInput, "name" | "brandLabel">, r: Pick<EnrichRow, "name_ko" | "brand_ko" | "brand_en">): boolean {
+export function isSameDrinkName(p: Pick<EnrichInput, "name" | "brandLabel">, r: Pick<EnrichRow, "name_ko" | "name_en" | "brand_ko" | "brand_en">): boolean {
   const nameKo = r.name_ko.trim();
   if (!/^[가-힣0-9]/.test(nameKo) || !r.brand_ko || !nameKo.startsWith(r.brand_ko)) return false;
   // 숫자(연수·연도·캐스크 번호)가 그대로이고, 연수가 아니던 숫자가 연수로 바뀌지 않아야 한다
@@ -62,9 +92,10 @@ export function isSameDrinkName(p: Pick<EnrichInput, "name" | "brandLabel">, r: 
     (brand.length > 0 && (original.startsWith(brand) || similarity(brand, original.slice(0, brand.length)) >= 0.6 || similarity(brand, hangul(p.brandLabel)) >= 0.6)) ||
     (latin(r.brand_en).length >= 4 && latin(p.name).includes(latin(r.brand_en)));
   if (!brandOk) return false;
-  // 원래 표기가 영문이면 한글로 옮긴 이름과 글자를 비교할 수 없다
-  const hasLatinWord = /[a-z]{3,}/i.test(displayName(p.name));
-  return hasLatinWord || similarity(p.name, nameKo) >= 0.6;
+  if (KEEP_WORDS.some(([from, to]) => from.test(p.name) && !to.test(nameKo))) return false;
+  if (similarity(p.name, nameKo) >= 0.6) return true;
+  // 원래 표기에 영문이 섞이면 한글로 옮긴 이름과 글자를 비교할 수 없다 → 영문은 영어 이름과, 한글은 한국어 이름과 비교한다
+  return latinWords(p.name).length > 0 && keepsLatinWords(p.name, r.name_en, nameKo) && hangulKept(p.name, nameKo) >= 0.5;
 }
 
 /** 같은 브랜드의 한글 표기를 가장 많이 나온 것으로 맞춘다 (가나다 목록에서 흩어지지 않게). */
@@ -83,6 +114,25 @@ export function unifyBrands(rows: EnrichRow[]): EnrichRow[] {
     if (best === r.brand_ko || !r.name_ko.startsWith(r.brand_ko) || (best !== clean(r.brand_ko) && similarity(best, r.brand_ko) < 0.6)) return r;
     return { ...r, brand_ko: best, name_ko: best + r.name_ko.slice(r.brand_ko.length) };
   });
+}
+
+/** 고친 이름이 DB의 다른 술과 이름·용량이 같으면 중복 등록이다. 이름을 바꾸지 않고 알린다. */
+export function splitDuplicates(
+  updates: EnrichUpdate[],
+  inputs: Pick<EnrichInput, "id" | "volumeMl">[],
+  existing: { id: string; nameKo: string; volumeMl: number }[],
+) {
+  const changing = new Set(updates.map((u) => u.id));
+  const volume = new Map(inputs.map((p) => [p.id, p.volumeMl]));
+  const byKey = new Map(existing.filter((p) => !changing.has(p.id)).map((p) => [productKey(p.nameKo, p.volumeMl), p]));
+  const fresh: EnrichUpdate[] = [];
+  const duplicates: { update: EnrichUpdate; same: { id: string; nameKo: string } }[] = [];
+  for (const u of updates) {
+    const same = byKey.get(productKey(u.nameKo, volume.get(u.id)!));
+    if (same) duplicates.push({ update: u, same });
+    else fresh.push(u);
+  }
+  return { fresh, duplicates };
 }
 
 /** fixes = 사람이 직접 정한 이름(data/name-fixes.json). AI 결과보다 먼저 쓴다. */

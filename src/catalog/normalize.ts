@@ -104,6 +104,15 @@ export function cleanText(input: string): string {
   return s.replace(/\s+/g, " ").trim();
 }
 
+/** 도수 표기(43%, 46도)를 지운다. */
+export const stripAbv = (input: string): string => baseNormalize(input).replace(ABV_RE, " ");
+
+/** 도수. 없으면 null. */
+export function extractAbv(input: string): number | null {
+  const [m] = baseNormalize(input).matchAll(ABV_RE);
+  return m ? parseFloat(m[0]) : null;
+}
+
 /** 글자(모든 언어)와 숫자만 남긴다. 일본어 장음 'ー'는 글자로 남긴다. */
 export function compact(input: string): string {
   return input.replace(/[^\p{L}\p{N}ー]/gu, "");
