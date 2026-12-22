@@ -1,7 +1,8 @@
 // 매대 사진에서 읽은 가격 중 사용자가 확인한 것만 저장한다 (prices.kind = shelf). 접수당 한 번.
 import type { NextRequest } from "next/server";
 import { getDb } from "@/db/client";
-import { confirmPrices, type ConfirmLine } from "@/shelf/store";
+import type { ConfirmLine } from "@/shelf/confirmLines";
+import { confirmPrices } from "@/shelf/store";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -9,6 +10,7 @@ const REASON_TEXT = {
   not_found: "보낼 사진을 찾지 못했어요",
   already: "이미 보낸 사진이에요",
   no_store: "매장을 고르지 않은 사진은 가격을 보낼 수 없어요",
+  not_live: "앨범에서 고른 사진은 판정만 해요. 카메라로 바로 찍은 가격만 보낼 수 있어요",
   bad_lines: "가격을 다시 확인해 주세요",
 } as const;
 

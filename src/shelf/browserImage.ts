@@ -80,6 +80,7 @@ export async function captureFrame(video: HTMLVideoElement, track: MediaStreamTr
 }
 
 const DEVICE_KEY = "sadodae:device:v1";
+let memoryId: string | null = null; // 저장이 막힌 브라우저: 화면을 여는 동안 같은 id를 쓴다
 
 /** 로그인 전 기기 구분용 무작위 id (이 브라우저에만) */
 export function deviceId(): string {
@@ -91,6 +92,6 @@ export function deviceId(): string {
     }
     return id;
   } catch {
-    return crypto.randomUUID();
+    return (memoryId ??= crypto.randomUUID());
   }
 }

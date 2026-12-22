@@ -67,3 +67,13 @@ test("100종 밖 안내: 가격표가 더 많을 때만, 개수만", () => {
   assert.equal(outsideText(2, lines), null);
   assert.match(outsideText(5, [])!, /인기 100종은 0개/);
 });
+
+test("0 이하로 읽은 가격은 못 읽은 것으로 본다", () => {
+  const lines = buildVerdicts([read("cheap", 0), { ...read("mid", 0), price_tax_excluded: 8000 }, read("dear", -5)], byId, FX);
+  const by = new Map(lines.map((l) => [l.productId, l]));
+  assert.equal(by.get("cheap")!.status, "no_price");
+  assert.equal(by.get("cheap")!.needsConfirm, true);
+  assert.equal(by.get("mid")!.yen, 8800);
+  assert.equal(by.get("dear")!.yen, null);
+  assert.equal(pricedCount(lines), 1);
+});

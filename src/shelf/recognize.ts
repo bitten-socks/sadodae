@@ -93,10 +93,11 @@ export function shelfSchema(productIds: string[]) {
   } as const;
 }
 
-/** 세금 포함가가 없고 별도가만 있으면 ×1.1(원 단위 버림)으로 채운다. 일본 소비세 10% */
+/** 세금 포함가가 없고 별도가만 있으면 ×1.1(원 단위 버림)으로 채운다. 일본 소비세 10%. 0 이하는 못 읽은 가격으로 본다 */
 export function taxIncludedYen(item: Pick<ShelfItem, "price_tax_included" | "price_tax_excluded">): number | null {
-  if (item.price_tax_included != null) return item.price_tax_included;
-  if (item.price_tax_excluded != null) return Math.floor(item.price_tax_excluded * 1.1);
+  const { price_tax_included: inc, price_tax_excluded: ex } = item;
+  if (inc != null && inc > 0) return inc;
+  if (ex != null && ex > 0) return Math.floor(ex * 1.1);
   return null;
 }
 
@@ -108,6 +109,8 @@ export interface RecognizeInput {
   catalog: CatalogEntry[];
   /** single = 병 1개와 그 가격표를 가까이 찍은 사진, shelf = 매대 전체(기본) */
   mode?: ShelfMode;
+  /** 시간 제한 등으로 중간에 끊을 때 */
+  signal?: AbortSignal;
 }
 
 export type ShelfMode = "single" | "shelf";
@@ -160,7 +163,7 @@ export async function recognizeShelf(client: Anthropic, input: RecognizeInput): 
         content: userContent(input.images, input.mode),
       },
     ],
-  });
+  }, { signal: input.signal });
   return {
     result: message.stop_reason === "refusal" ? null : ((message.parsed_output as ShelfResult | null) ?? null),
     stopReason: message.stop_reason,

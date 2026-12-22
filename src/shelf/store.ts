@@ -1,12 +1,15 @@
 // 매대 사진 DB 작업: 매장 목록·찾기/만들기, 하루 사용량, 접수 기록, 확인된 가격 저장.
 import { createHash, createHmac } from "node:crypto";
-import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
 import type { getDb } from "../db/client";
 import { prices, shelfSubmissions, stores } from "../db/schema";
-import type { Capture, City, UsageToday } from "./reward";
+import { checkConfirmLines, type ConfirmLine } from "./confirmLines";
+import { limitHit, type Capture, type City, type LimitHit, type UsageToday } from "./reward";
 import type { ShelfMode } from "./recognize";
 
 type Db = NonNullable<ReturnType<typeof getDb>>;
+/** 트랜잭션 안팎 어디서나 */
+type Conn = Pick<Db, "select" | "insert">;
 
 export const SHELF_SOURCE_ID = "shelf_photo";
 /** 매장 목록에 보여 줄 출처: 직접 조사 매장 + 사용자가 매대 사진에서 적은 매장 (온라인몰 가게는 빼기) */
@@ -33,16 +36,23 @@ export interface StoreOption {
   name: string;
 }
 
+/** 사용자가 적은 매장은 유효한 가격이 하나라도 있어야 모두에게 보인다 (시험·오타·장난 이름 거르기) */
 export async function listStores(db: Db, city: City): Promise<StoreOption[]> {
+  const hasPrice = exists(
+    db
+      .select({ one: sql`1` })
+      .from(prices)
+      .where(and(eq(prices.storeId, stores.id), isNull(prices.voidedAt))),
+  );
   return db
     .select({ id: stores.id, name: stores.name })
     .from(stores)
-    .where(and(eq(stores.city, city), inArray(stores.sourceId, STORE_SOURCES)))
+    .where(and(eq(stores.city, city), inArray(stores.sourceId, STORE_SOURCES), or(eq(stores.sourceId, "manual_survey"), hasPrice)))
     .orderBy(asc(stores.name));
 }
 
 /** 고른 매장(id) 또는 적은 이름 → 매장 id. 없으면 null(단품 모드는 매장 없이도 된다) */
-export async function resolveStore(db: Db, city: City, pick: { id?: number; name?: string }): Promise<number | null> {
+export async function resolveStore(db: Conn, city: City, pick: { id?: number; name?: string }): Promise<number | null> {
   if (pick.id) {
     const [row] = await db
       .select({ id: stores.id })
@@ -61,25 +71,46 @@ export async function resolveStore(db: Db, city: City, pick: { id?: number; name
   return row?.id ?? null;
 }
 
-export async function usageToday(db: Db, q: { mode: ShelfMode; deviceId: string; ipHash: string; day: string }): Promise<UsageToday> {
-  const day = eq(shelfSubmissions.createdOn, q.day);
-  const [[device], [ip], [total]] = await Promise.all([
-    db.select({ n: count() }).from(shelfSubmissions).where(and(day, eq(shelfSubmissions.deviceId, q.deviceId), eq(shelfSubmissions.mode, q.mode))),
-    db.select({ n: count() }).from(shelfSubmissions).where(and(day, eq(shelfSubmissions.ipHash, q.ipHash))),
-    db.select({ n: count() }).from(shelfSubmissions).where(day),
-  ]);
-  return { device: device?.n ?? 0, ip: ip?.n ?? 0, total: total?.n ?? 0 };
+async function usageToday(db: Conn, q: { mode: ShelfMode; deviceId: string; ipHash: string; day: string }): Promise<UsageToday> {
+  const [row] = await db
+    .select({
+      device: sql<number>`(count(*) filter (where ${shelfSubmissions.deviceId} = ${q.deviceId} and ${shelfSubmissions.mode} = ${q.mode}))::int`,
+      ip: sql<number>`(count(*) filter (where ${shelfSubmissions.ipHash} = ${q.ipHash}))::int`,
+      total: sql<number>`count(*)::int`,
+    })
+    .from(shelfSubmissions)
+    .where(eq(shelfSubmissions.createdOn, q.day));
+  return row ?? { device: 0, ip: 0, total: 0 };
 }
 
-/** 같은 기기·매장·날짜에 낸 매대 사진 지문 (반복 사진 판정) */
-export async function earlierHashes(db: Db, q: { deviceId: string; storeId: number; day: string; exceptId: string }): Promise<string[]> {
+export type OpenResult = { ok: true; id: string; storeId: number | null } | { ok: false; reason: "limit"; hit: LimitHit } | { ok: false; reason: "no_store" };
+
+/**
+ * 한도 확인과 접수 기록을 한 번에 한다. 동시에 온 요청이 같은 사용량을 보고 모두 통과하지 않게
+ * 잠금을 잡은 동안 세고 기록한다 (트랜잭션이 끝나면 풀린다. AI 호출은 이 밖에서 한다).
+ */
+export async function openSubmission(
+  db: Db,
+  v: Omit<NewSubmission, "storeId"> & { store: { id?: number; name?: string } },
+): Promise<OpenResult> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shelf_submissions_limit'))`);
+    const hit = limitHit(v.mode, await usageToday(tx, v));
+    if (hit) return { ok: false, reason: "limit", hit };
+    const storeId = await resolveStore(tx, v.city, v.store);
+    if (v.mode === "shelf" && !storeId) return { ok: false, reason: "no_store" };
+    return { ok: true, id: await createSubmission(tx, { ...v, storeId }), storeId };
+  });
+}
+
+/** 같은 기기가 그날 낸 매대 사진 지문 (반복 사진 판정). 매장 이름만 바꿔 다시 내는 것을 막으려고 매장은 보지 않는다 */
+export async function earlierHashes(db: Db, q: { deviceId: string; day: string; exceptId: string }): Promise<string[]> {
   const rows = await db
     .select({ h: shelfSubmissions.imageHash, id: shelfSubmissions.id })
     .from(shelfSubmissions)
     .where(
       and(
         eq(shelfSubmissions.deviceId, q.deviceId),
-        eq(shelfSubmissions.storeId, q.storeId),
         eq(shelfSubmissions.createdOn, q.day),
         eq(shelfSubmissions.mode, "shelf"),
         eq(shelfSubmissions.status, "ok"),
@@ -88,10 +119,20 @@ export async function earlierHashes(db: Db, q: { deviceId: string; storeId: numb
   return rows.filter((r) => r.id !== q.exceptId && r.h).map((r) => r.h!);
 }
 
-export async function createSubmission(
-  db: Db,
-  v: { day: string; mode: ShelfMode; deviceId: string; ipHash: string; city: City; storeId: number | null; capture: Capture; inCity: boolean | null; imageHash: string | null; model: string },
-): Promise<string> {
+interface NewSubmission {
+  day: string;
+  mode: ShelfMode;
+  deviceId: string;
+  ipHash: string;
+  city: City;
+  storeId: number | null;
+  capture: Capture;
+  inCity: boolean | null;
+  imageHash: string | null;
+  model: string;
+}
+
+async function createSubmission(db: Conn, v: NewSubmission): Promise<string> {
   const [row] = await db
     .insert(shelfSubmissions)
     .values({ createdOn: v.day, mode: v.mode, deviceId: v.deviceId, ipHash: v.ipHash, city: v.city, storeId: v.storeId, capture: v.capture, inCity: v.inCity, imageHash: v.imageHash, model: v.model })
@@ -107,19 +148,9 @@ export async function finishSubmission(
   await db.update(shelfSubmissions).set(v).where(eq(shelfSubmissions.id, id));
 }
 
-export interface ConfirmLine {
-  productId: string;
-  yen: number; // 세금 포함
-  userEdited: boolean;
-}
+export type ConfirmResult = { ok: true; saved: number } | { ok: false; reason: "not_found" | "already" | "no_store" | "not_live" | "bad_lines" };
 
-export type ConfirmResult = { ok: true; saved: number } | { ok: false; reason: "not_found" | "already" | "no_store" | "bad_lines" };
-
-/** 엔 가격 상식 범위 (사용자가 고친 값의 오타 방지) */
-const plausible = (yen: number, read: number | null) =>
-  Number.isInteger(yen) && yen >= 300 && yen <= 3_000_000 && (read == null || (yen >= read * 0.5 && yen <= read * 2));
-
-/** 확인된 가격을 prices에 넣는다. 그 접수에서 읽은 제품만, 접수당 한 번만 */
+/** 확인된 가격을 prices에 넣는다. 바로 찍은 사진에서 읽은 제품만, 접수당 한 번만 */
 export async function confirmPrices(db: Db, q: { submissionId: string; deviceId: string; lines: ConfirmLine[] }): Promise<ConfirmResult> {
   return db.transaction(async (tx) => {
     const [sub] = await tx
@@ -130,15 +161,10 @@ export async function confirmPrices(db: Db, q: { submissionId: string; deviceId:
     if (!sub) return { ok: false, reason: "not_found" };
     if (sub.confirmedAt) return { ok: false, reason: "already" };
     if (!sub.storeId) return { ok: false, reason: "no_store" };
-    const read = new Map((sub.items ?? []).map((i) => [i.productId, i.yen]));
-    const byProduct = new Map<string, ConfirmLine>();
-    for (const l of q.lines) {
-      if (!read.has(l.productId) || !plausible(l.yen, l.userEdited ? read.get(l.productId) ?? null : null)) return { ok: false, reason: "bad_lines" };
-      // 같은 제품이 여러 줄(상자 유무 등)이면 싼 쪽
-      const prev = byProduct.get(l.productId);
-      if (!prev || l.yen < prev.yen) byProduct.set(l.productId, l);
-    }
-    const lines = [...byProduct.values()];
+    // 앨범 사진은 언제 찍었는지 알 수 없어 판정만 한다 (spec §4-4)
+    if (sub.capture !== "live") return { ok: false, reason: "not_live" };
+    const lines = checkConfirmLines(sub.items ?? [], q.lines);
+    if (!lines) return { ok: false, reason: "bad_lines" };
     if (lines.length) {
       await tx
         .insert(prices)

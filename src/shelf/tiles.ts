@@ -60,6 +60,10 @@ export function tileRects(w: number, h: number, cols: number, rows: number, over
   return out;
 }
 
+const SHELF_LABELS = new Set(tileRects(100, 100, 2, 2).map((r) => r.label));
+/** 브라우저가 보낸 조각 이름은 우리가 만드는 네 가지만 쓴다 (AI 지시문에 그대로 붙으므로) */
+export const shelfLabel = (s: string | undefined): string | undefined => (s && SHELF_LABELS.has(s) ? s : undefined);
+
 /** 매대 사진을 보낼 방식: 충분히 크면 2×2, 아니면 한 장 */
 export function shelfPlan(w: number, h: number): Rect[] {
   if (Math.max(w, h) < TILE_MIN_LONG_EDGE) return [{ x: 0, y: 0, w, h, label: "" }];

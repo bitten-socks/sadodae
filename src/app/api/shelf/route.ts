@@ -7,12 +7,15 @@ import type { CatalogEntry } from "@/catalog/aliases";
 import { getDb } from "@/db/client";
 import { isHash } from "@/shelf/hash";
 import { costUsd, recognizeShelf, SHELF_EFFORT, SHELF_MODEL, type ShelfMode } from "@/shelf/recognize";
-import { LIMIT_TEXT, limitHit, REWARD_REASON_TEXT, rewardDecision, type Capture, type City } from "@/shelf/reward";
-import { createSubmission, earlierHashes, finishSubmission, hashIp, kstToday, resolveStore, usageToday } from "@/shelf/store";
+import { LIMIT_TEXT, REWARD_REASON_TEXT, rewardDecision, type Capture, type City } from "@/shelf/reward";
+import { earlierHashes, finishSubmission, hashIp, kstToday, openSubmission } from "@/shelf/store";
+import { shelfLabel } from "@/shelf/tiles";
 import { buildVerdicts, outsideText, pricedCount, summarize, type VerdictLine } from "@/shelf/verdict";
 import { getListData } from "@/web/queries";
 
 export const maxDuration = 60;
+/** 함수가 60초에 끊기기 전에 우리가 먼저 멈추고 안내한다 (요청 시작부터, 뒤처리 시간을 남김) */
+const RECOGNIZE_DEADLINE_MS = 52_000;
 
 const catalog = catalogJson as CatalogEntry[];
 const CITIES: City[] = ["fukuoka", "osaka", "tokyo"];
@@ -26,7 +29,8 @@ export interface ShelfResponse {
   lines: VerdictLine[];
   photoNote: string;
   outside: string | null; // 매대 모드: 100종 밖 술이 몇 개쯤인지
-  canSave: boolean; // 매장을 알아 가격을 보낼 수 있음
+  canSave: boolean; // 바로 찍은 사진이고 매장을 알아 가격을 보낼 수 있음
+  fxJpy: number; // 1엔 = 몇 원 (화면에서 고친 가격을 다시 판정할 때)
   reward: { eligible: boolean; text: string } | null; // 매대 모드만
 }
 
@@ -37,6 +41,7 @@ function clientIp(req: NextRequest): string {
 }
 
 export async function POST(req: NextRequest) {
+  const startedAt = Date.now();
   const db = getDb();
   if (!db || !process.env.ANTHROPIC_API_KEY) return fail(503, "지금은 사진 인식을 쓸 수 없어요");
 
@@ -64,26 +69,25 @@ export async function POST(req: NextRequest) {
     return fail(400, "사진 크기나 형식이 맞지 않아요. 다시 찍어 주세요");
   }
 
-  // ── 하루 한도 ──
+  // ── 하루 한도 + 접수 ──
   const day = kstToday();
   const ipHash = hashIp(clientIp(req), day);
-  const hit = limitHit(mode, await usageToday(db, { mode, deviceId, ipHash, day }));
-  if (hit) return fail(429, LIMIT_TEXT[hit]);
-
   const storeIdRaw = Number(str("storeId"));
-  const storeId = await resolveStore(db, city, Number.isInteger(storeIdRaw) && storeIdRaw > 0 ? { id: storeIdRaw } : { name: str("storeName") });
-  if (mode === "shelf" && !storeId) return fail(400, "매장을 골라 주세요");
-
-  const submissionId = await createSubmission(db, { day, mode, deviceId, ipHash, city, storeId, capture, inCity, imageHash, model: SHELF_MODEL });
+  const store = Number.isInteger(storeIdRaw) && storeIdRaw > 0 ? { id: storeIdRaw } : { name: str("storeName") };
+  const opened = await openSubmission(db, { day, mode, deviceId, ipHash, city, store, capture, inCity, imageHash, model: SHELF_MODEL });
+  if (!opened.ok) return opened.reason === "limit" ? fail(429, LIMIT_TEXT[opened.hit]) : fail(400, "매장을 골라 주세요");
+  const { id: submissionId, storeId } = opened;
 
   // ── 인식 ──
-  const images = await Promise.all(files.map(async (f, i) => ({ data: Buffer.from(await f.arrayBuffer()).toString("base64"), label: labels[i] || undefined })));
+  const images = await Promise.all(files.map(async (f, i) => ({ data: Buffer.from(await f.arrayBuffer()).toString("base64"), label: shelfLabel(labels[i]) })));
+  const signal = AbortSignal.timeout(Math.max(1000, RECOGNIZE_DEADLINE_MS - (Date.now() - startedAt)));
   let rec: Awaited<ReturnType<typeof recognizeShelf>>;
   try {
-    rec = await recognizeShelf(new Anthropic(), { model: SHELF_MODEL, effort: SHELF_EFFORT, images, catalog, mode });
+    rec = await recognizeShelf(new Anthropic({ maxRetries: 0 }), { model: SHELF_MODEL, effort: SHELF_EFFORT, images, catalog, mode, signal });
   } catch (e) {
     console.error("shelf recognize", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
     await finishSubmission(db, submissionId, { status: "failed" });
+    if (signal.aborted) return fail(504, "시간이 너무 오래 걸려 멈췄어요. 병이 적게 나오게 나눠 찍어 주세요");
     return fail(502, "사진을 읽지 못했어요. 잠시 뒤 다시 찍어 주세요");
   }
   const usd = costUsd(SHELF_MODEL, rec.usage);
@@ -105,7 +109,7 @@ export async function POST(req: NextRequest) {
   let reward: ShelfResponse["reward"] = null;
   let decision: ReturnType<typeof rewardDecision> | null = null;
   if (mode === "shelf") {
-    const earlier = storeId ? await earlierHashes(db, { deviceId, storeId, day, exceptId: submissionId }) : [];
+    const earlier = await earlierHashes(db, { deviceId, day, exceptId: submissionId });
     decision = rewardDecision({ mode, capture, inCity, pricedCount: priced, hash: imageHash, earlierHashes: earlier });
     reward = { eligible: decision.eligible, text: REWARD_REASON_TEXT[decision.reason] };
   }
@@ -126,7 +130,8 @@ export async function POST(req: NextRequest) {
     lines,
     photoNote: rec.result.photo_note,
     outside: mode === "shelf" ? outsideText(rec.result.tag_count, lines) : null,
-    canSave: storeId != null && lines.some((l) => l.yen != null),
+    canSave: capture === "live" && storeId != null && lines.some((l) => l.yen != null),
+    fxJpy: list.data.fxJpy,
     reward,
   };
   return Response.json(body);

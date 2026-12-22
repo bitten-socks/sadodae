@@ -14,6 +14,7 @@ test("각 규칙", () => {
   assert.equal(rewardDecision({ ...ok, inCity: null }).reason, "no_location");
   assert.equal(rewardDecision({ ...ok, inCity: false }).reason, "outside_city");
   assert.equal(rewardDecision({ ...ok, pricedCount: MIN_PRICED_FOR_REWARD - 1 }).reason, "too_few");
+  assert.equal(rewardDecision({ ...ok, hash: null }).reason, "no_hash"); // 지문을 빼면 반복 검사를 못 한다
   // 10비트 차이 = 비슷함, 11비트 = 다름
   assert.equal(rewardDecision({ ...ok, earlierHashes: ["00000000000003ff"] }).reason, "similar_photo");
   assert.equal(rewardDecision({ ...ok, hash: "0000000000000000", earlierHashes: ["00000000000007ff"] }).reason, "ok");

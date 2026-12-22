@@ -4,7 +4,8 @@
 import { useState } from "react";
 import type { ShelfResponse } from "@/app/api/shelf/route";
 import { deviceId } from "@/shelf/browserImage";
-import type { VerdictLine, VerdictStatus } from "@/shelf/verdict";
+import { inYenRange, judge, parseYen, summarize, type VerdictStatus } from "@/shelf/judge";
+import type { VerdictLine } from "@/shelf/verdict";
 import { fmtKrwShort, fmtPct, fmtYen } from "@/web/pricing";
 import { useCart } from "../_components/cart";
 
@@ -18,6 +19,13 @@ const BADGE: Record<VerdictStatus, { mark: string; text: string; cls: string }> 
   no_price: { mark: "❔", text: "가격 못 읽음", cls: "text-neutral-500" },
 };
 
+/** 가격을 고치는 중이면 고친 가격으로 다시 판정한다 (적다 만 값은 아직 판정하지 않음) */
+function current(l: VerdictLine, s: LineState | undefined, fxJpy: number): VerdictLine {
+  if (s?.kind !== "edit") return l;
+  const yen = parseYen(s.raw);
+  return { ...l, yen, ...judge(yen, l.domesticKrw, fxJpy) };
+}
+
 const word = (r: number) => (r >= 0 ? `${fmtPct(r)} 저렴` : `${fmtPct(-r)} 비쌈`);
 
 export function ShelfResult({ result, previewUrl, onAgain }: { result: ShelfResponse; previewUrl: string | null; onAgain: () => void }) {
@@ -29,10 +37,10 @@ export function ShelfResult({ result, previewUrl, onAgain }: { result: ShelfResp
 
   const toSend = result.lines.flatMap((l) => {
     const s = states[l.key];
-    if (s?.kind === "ok" && l.yen != null) return [{ productId: l.productId, yen: l.yen, userEdited: false }];
+    if (s?.kind === "ok" && l.yen != null && inYenRange(l.yen)) return [{ productId: l.productId, yen: l.yen, userEdited: false }];
     if (s?.kind === "edit") {
-      const yen = Number(s.raw.replace(/[^\d]/g, ""));
-      return yen > 0 ? [{ productId: l.productId, yen, userEdited: true }] : [];
+      const yen = parseYen(s.raw);
+      return yen != null ? [{ productId: l.productId, yen, userEdited: true }] : [];
     }
     return [];
   });
@@ -49,6 +57,7 @@ export function ShelfResult({ result, previewUrl, onAgain }: { result: ShelfResp
   };
 
   const empty = result.lines.length === 0;
+  const summary = summarize(result.lines.filter((l) => states[l.key]?.kind !== "no").map((l) => current(l, states[l.key], result.fxJpy)));
   return (
     <div className="mt-3">
       <div className="flex gap-3">
@@ -57,7 +66,7 @@ export function ShelfResult({ result, previewUrl, onAgain }: { result: ShelfResp
           <img src={previewUrl} alt="찍은 사진" className="h-24 w-20 shrink-0 rounded-lg object-cover" />
         )}
         <div className="min-w-0">
-          <p className="font-semibold leading-snug">{empty ? (result.mode === "single" ? "인기 100종에서 찾지 못했어요" : result.summary) : result.mode === "single" ? "이 술은" : result.summary}</p>
+          <p className="font-semibold leading-snug">{result.mode === "shelf" ? summary : empty ? "인기 100종에서 찾지 못했어요" : "이 술은"}</p>
           {result.outside && <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{result.outside}</p>}
           {empty && result.photoNote && <p className="mt-1 text-xs text-neutral-500">{result.photoNote}</p>}
           {result.reward && (
@@ -72,7 +81,7 @@ export function ShelfResult({ result, previewUrl, onAgain }: { result: ShelfResp
       {!empty && (
         <ul className="mt-4 flex flex-col gap-2">
           {result.lines.map((l) => (
-            <Line key={l.key} line={l} state={states[l.key] ?? { kind: "ok" }} onState={(s) => set(l.key, s)} />
+            <Line key={l.key} line={l} fxJpy={result.fxJpy} state={states[l.key] ?? { kind: "ok" }} onState={(s) => set(l.key, s)} />
           ))}
         </ul>
       )}
@@ -101,13 +110,13 @@ export function ShelfResult({ result, previewUrl, onAgain }: { result: ShelfResp
   );
 }
 
-function Line({ line: l, state, onState }: { line: VerdictLine; state: LineState; onState: (s: LineState) => void }) {
+function Line({ line, fxJpy, state, onState }: { line: VerdictLine; fxJpy: number; state: LineState; onState: (s: LineState) => void }) {
+  const l = current(line, state, fxJpy);
   const { add } = useCart();
   const [added, setAdded] = useState(false);
   const b = BADGE[l.status];
   const rejected = state.kind === "no";
-  const editYen = state.kind === "edit" ? Number(state.raw.replace(/[^\d]/g, "")) : null;
-  const yen = editYen && editYen > 0 ? editYen : l.yen;
+  const yen = l.yen;
 
   return (
     <li className={`rounded-xl border border-neutral-200 p-3 dark:border-neutral-800 ${rejected ? "opacity-40" : ""}`}>
@@ -118,7 +127,7 @@ function Line({ line: l, state, onState }: { line: VerdictLine; state: LineState
         <p className="shrink-0 tabular-nums">{yen != null ? fmtYen(yen) : "-"}</p>
       </div>
       <p className={`mt-0.5 text-sm ${b.cls}`}>
-        {b.mark} {b.text}
+        {b.mark} {state.kind === "edit" && yen == null ? "가격을 적어 주세요" : b.text}
         {l.savingsTaxFree != null && l.savingsWithTax != null && (
           <span>
             {" "}

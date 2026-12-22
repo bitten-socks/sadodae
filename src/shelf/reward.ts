@@ -39,11 +39,11 @@ export interface RewardInput {
   inCity: boolean | null;
   pricedCount: number; // 가격까지 읽힌 100종 제품 수(같은 제품은 한 번)
   hash: string | null;
-  /** 같은 기기·매장·날짜에 이미 낸 사진들의 지문 */
+  /** 같은 기기가 그날 이미 낸 사진들의 지문 (매장 이름은 자유롭게 적을 수 있어 매장으로 나누지 않는다) */
   earlierHashes: string[];
 }
 
-export type RewardReason = "ok" | "single_mode" | "not_live" | "no_location" | "outside_city" | "too_few" | "similar_photo";
+export type RewardReason = "ok" | "single_mode" | "not_live" | "no_location" | "outside_city" | "too_few" | "no_hash" | "similar_photo";
 
 export const REWARD_REASON_TEXT: Record<RewardReason, string> = {
   ok: "이 사진은 이용권 적립 대상이에요 (로그인 기능이 생기면 지급해요)",
@@ -52,7 +52,8 @@ export const REWARD_REASON_TEXT: Record<RewardReason, string> = {
   no_location: "위치 확인을 허용해야 적립돼요",
   outside_city: "고른 도시 밖에서 찍은 사진은 적립되지 않아요",
   too_few: `인기 100종이 ${MIN_PRICED_FOR_REWARD}병 이상 가격과 함께 보여야 적립돼요`,
-  similar_photo: "오늘 이 매장에서 비슷한 사진을 이미 찍었어요",
+  no_hash: "사진 확인 정보를 받지 못해 적립되지 않아요. 다시 찍어 주세요",
+  similar_photo: "오늘 비슷한 사진을 이미 찍었어요",
 };
 
 /** 첫 번째로 걸린 이유를 돌려준다(모두 맞으면 ok) */
@@ -63,7 +64,9 @@ export function rewardDecision(r: RewardInput): { eligible: boolean; reason: Rew
   if (r.inCity == null) return no("no_location");
   if (!r.inCity) return no("outside_city");
   if (r.pricedCount < MIN_PRICED_FOR_REWARD) return no("too_few");
-  if (r.hash && r.earlierHashes.some((h) => hamming(h, r.hash!) <= SIMILAR_HASH_DISTANCE)) return no("similar_photo");
+  const hash = r.hash;
+  if (!hash) return no("no_hash"); // 지문이 없으면 반복 사진인지 알 수 없다
+  if (r.earlierHashes.some((h) => hamming(h, hash) <= SIMILAR_HASH_DISTANCE)) return no("similar_photo");
   return { eligible: true, reason: "ok" };
 }
 

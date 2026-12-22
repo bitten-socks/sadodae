@@ -34,6 +34,9 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
   const [result, setResult] = useState<ShelfResponse | null>(null);
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   const [camError, setCamError] = useState(false);
+  const [shooting, setShooting] = useState(false);
+  const shootingRef = useRef(false); // 화면이 다시 그려지기 전의 연타도 막는다
+  const camSeq = useRef(0); // 카메라를 열거나 닫을 때마다 +1. 늦게 온 영상·사진이 지금 것인지 가린다
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const posRef = useRef<{ lat: number; lng: number } | null | undefined>(undefined);
@@ -47,13 +50,24 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
       .catch(() => ({}))
       .then((j: { stores?: { id: number; name: string }[] }) => {
         if (!alive) return;
-        setStores(j.stores ?? []);
-        setStore(loadStore(city));
+        const list = j.stores ?? [];
+        const saved = loadStore(city);
+        setStores(list);
+        // 목록에서 사라진 매장은 되살리지 않는다
+        setStore(saved && "id" in saved && !list.some((s) => s.id === saved.id) ? null : saved);
       });
     return () => {
       alive = false;
     };
   }, [city]);
+
+  /** 새 도시의 목록이 올 때까지 이전 도시 매장이 남아 있지 않게 비운다 */
+  const changeCity = (c: City) => {
+    if (c === city) return;
+    setCity(c);
+    setStores([]);
+    setStore(null);
+  };
 
   const pickStore = (s: StorePick) => {
     setStore(s);
@@ -63,6 +77,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
   };
 
   const stopCamera = useCallback(() => {
+    camSeq.current++;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
   }, []);
@@ -80,20 +95,24 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
 
   const openCamera = async () => {
     setError(null);
+    setCamError(false);
     if (mode === "shelf") askLocation();
     setStage("camera");
+    const seq = ++camSeq.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" }, width: { ideal: 4096 }, height: { ideal: 3072 } },
         audio: false,
       });
+      // 권한 창이 떠 있는 동안 취소했거나 화면을 나갔으면 바로 끈다
+      if (seq !== camSeq.current) return stream.getTracks().forEach((t) => t.stop());
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play().catch(() => {});
       }
     } catch {
-      setCamError(true);
+      if (seq === camSeq.current) setCamError(true);
     }
   };
 
@@ -135,9 +154,23 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
 
   const shoot = async () => {
     const v = videoRef.current;
-    if (!v || !v.videoWidth) return;
-    const track = streamRef.current?.getVideoTracks()[0] ?? null;
-    await send(await captureFrame(v, track), "live");
+    if (!v || !v.videoWidth || shootingRef.current) return;
+    shootingRef.current = true;
+    setShooting(true);
+    const seq = camSeq.current;
+    try {
+      const shot = await captureFrame(v, streamRef.current?.getVideoTracks()[0] ?? null);
+      if (seq !== camSeq.current) return; // 찍는 사이에 취소함
+      await send(shot, "live");
+    } catch {
+      if (seq !== camSeq.current) return;
+      stopCamera();
+      setError("사진을 찍지 못했어요. 다시 시도해 주세요");
+      setStage("setup");
+    } finally {
+      shootingRef.current = false;
+      setShooting(false);
+    }
   };
 
   const onFile = async (f: File | undefined) => {
@@ -149,6 +182,13 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
       setError("이 사진은 열 수 없어요");
       setStage("setup");
     }
+  };
+
+  /** 입력값을 비워야 같은 사진을 다시 골라도 change가 생긴다 */
+  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    void onFile(f);
   };
 
   const needStore = mode === "shelf" && (!store || ("name" in store && store.name.trim().length < 2));
@@ -203,7 +243,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
                     key={c.id}
                     type="button"
                     aria-pressed={city === c.id}
-                    onClick={() => setCity(c.id)}
+                    onClick={() => changeCity(c.id)}
                     className={`rounded-full px-3 py-1.5 ${city === c.id ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" : "bg-neutral-100 dark:bg-neutral-800"}`}
                   >
                     {c.label}
@@ -226,12 +266,12 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
           </button>
           {needStore && <p className="mt-1 text-center text-xs text-neutral-500">매대 모드는 매장을 먼저 골라 주세요</p>}
           <button type="button" onClick={() => fileRef.current?.click()} disabled={needStore} className="mt-3 w-full text-center text-xs text-neutral-500 underline disabled:opacity-40">
-            앨범에서 고르기{mode === "shelf" ? " (이용권 적립 제외)" : ""}
+            앨범에서 고르기 ({mode === "shelf" ? "판정만, 이용권 적립 제외" : "판정만"})
           </button>
         </>
       )}
 
-      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/heic,image/webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/heic,image/webp" className="hidden" onChange={onPick} />
 
       {stage === "camera" && (
         <div className="mt-3">
@@ -240,7 +280,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
               <p>카메라를 열 수 없어요. 브라우저 설정에서 카메라를 허용하거나, 기본 카메라로 찍어 올려 주세요.</p>
               <label className="mt-3 block w-full cursor-pointer rounded-lg bg-neutral-900 py-3 text-center font-semibold text-white dark:bg-white dark:text-neutral-900">
                 기본 카메라로 찍기
-                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
               </label>
               <button type="button" onClick={() => (setCamError(false), setStage("setup"))} className="mt-2 w-full text-xs text-neutral-500 underline">
                 돌아가기
@@ -256,8 +296,8 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
                 <button type="button" onClick={() => (stopCamera(), setStage("setup"))} className="rounded-xl bg-neutral-100 px-4 py-4 text-sm dark:bg-neutral-800">
                   취소
                 </button>
-                <button type="button" onClick={shoot} className="flex-1 rounded-xl bg-neutral-900 py-4 text-base font-semibold text-white dark:bg-white dark:text-neutral-900">
-                  찍기
+                <button type="button" onClick={shoot} disabled={shooting} className="flex-1 rounded-xl bg-neutral-900 py-4 text-base font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-neutral-900">
+                  {shooting ? "찍는 중…" : "찍기"}
                 </button>
               </div>
             </>

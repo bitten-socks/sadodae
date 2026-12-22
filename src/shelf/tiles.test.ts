@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitSize, shelfPlan, SIZES, tileRects, visualTokens } from "./tiles";
+import { fitSize, shelfLabel, shelfPlan, SIZES, tileRects, visualTokens } from "./tiles";
 
 test("2×2 조각은 사진 안에 있고 서로 10% 겹친다", () => {
   for (const [w, h] of [[4000, 3000], [2160, 2880], [3024, 4032]] as const) {
@@ -29,4 +29,11 @@ test("fitSize는 토큰·긴 변 한도를 지키고 키우지 않는다", () =>
   assert.ok(visualTokens(hi.w, hi.h) <= SIZES.hi.maxTokens);
   assert.ok(Math.max(hi.w, hi.h) <= SIZES.hi.maxLongEdge);
   assert.deepEqual(fitSize(500, 400, SIZES.lo), { w: 500, h: 400 });
+});
+
+test("조각 이름은 우리가 만드는 것만 받는다", () => {
+  for (const r of tileRects(4000, 3000, 2, 2)) assert.equal(shelfLabel(r.label), r.label);
+  assert.equal(shelfLabel("위 왼쪽".repeat(1000)), undefined);
+  assert.equal(shelfLabel(""), undefined);
+  assert.equal(shelfLabel(undefined), undefined);
 });
