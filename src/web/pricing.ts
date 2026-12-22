@@ -16,10 +16,11 @@ export const CITIES: { id: City; label: string }[] = [
   { id: "osaka", label: "오사카" },
   { id: "tokyo", label: "도쿄" },
 ];
-/** 지금 사는 곳. 일본이면 도시, 한국이면 korea */
-export type Place = City | "korea";
+/** 지금 사는 곳. 일본이면 도시, 한국 매장이면 korea, 한국 면세점이면 dutyfree */
+export type Place = City | "korea" | "dutyfree";
+export const isCity = (v: string | null | undefined): v is City => CITIES.some((c) => c.id === v);
 export const PLACE_COOKIE = "sadodae_place";
-export const isPlace = (v: string | null | undefined): v is Place => v === "korea" || CITIES.some((c) => c.id === v);
+export const isPlace = (v: string | null | undefined): v is Place => v === "korea" || v === "dutyfree" || isCity(v);
 export const cityLabel = (area: string) => CITIES.find((c) => c.id === area)?.label ?? (area === "online" ? "일본 온라인" : area);
 
 export const CATEGORIES: { id: Category; label: string }[] = [
@@ -156,7 +157,7 @@ export interface KrwCheck {
   vsJapan: number | null; // 일본 면세가보다 얼마나 싼가
 }
 
-/** 한국 매장 가격(원)을 국내 판매가·일본 면세가와 비교 (spec §3-0). */
+/** 한국 매장이나 면세점에서 낼 돈(원)을 국내 판매가·일본 면세가와 비교 (spec §3-0). */
 export function checkKrwPrice(krw: number, retailKrw: number | null, japanKrw: number | null): KrwCheck {
   const vs = (base: number | null) => (base && base > 0 ? 1 - krw / base : null);
   return { vsRetail: vs(retailKrw), vsJapan: vs(japanKrw) };

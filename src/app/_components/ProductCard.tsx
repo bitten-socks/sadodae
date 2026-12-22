@@ -11,6 +11,7 @@ import {
   fmtPct,
   fmtSourcePrice,
   fmtYen,
+  isCity,
   retailNote,
   suggestedYen,
   type CardItem,
@@ -21,15 +22,17 @@ import { PriceCheck } from "./PriceCheck";
 import { Thumb } from "./ui";
 
 /** 국내 가격표 카드. 누르면 펼쳐져 가격 입력·담기가 나온다. 목록이 길어 펼치기 전에는 입력칸을 만들지 않는다. */
-export const ProductCard = memo(function ProductCard({ item, fxJpy, today, place, anchor }: { item: CardItem; fxJpy: number | null; today: string; place: Place; anchor?: string }) {
+export const ProductCard = memo(function ProductCard({ item, fxJpy, fxUsd, today, place, anchor }: { item: CardItem; fxJpy: number | null; fxUsd: number | null; today: string; place: Place; anchor?: string }) {
   const [opened, setOpened] = useState(false);
   const korea = place === "korea";
+  const japan = isCity(place);
   const href = `/p/${item.id}?city=${place}`;
   const d = basisOf(item);
-  const prices = [item.retail, item.dutyFree].filter((x) => x != null);
-  const suggest = !korea && d && fxJpy ? suggestedYen(d.krw, fxJpy) : null;
+  // 지금 사는 곳의 가격을 먼저
+  const prices = (place === "dutyfree" ? [item.dutyFree, item.retail] : [item.retail, item.dutyFree]).filter((x) => x != null);
+  const suggest = japan && d && fxJpy ? suggestedYen(d.krw, fxJpy) : null;
   const j = item.japan;
-  const otherCities = korea ? [] : item.japanCities.filter((c) => c !== place);
+  const otherCities = !japan ? [] : item.japanCities.filter((c) => c !== place);
   return (
     // 화면 밖 카드는 그리기를 미룬다 (content-visibility). 높이는 한 번 그린 뒤 기억한다
     <li
@@ -80,7 +83,7 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, today, place
               </p>
             )}
 
-            {korea && j && (
+            {!japan && j && (
               <p className="mt-0.5 text-sm">
                 일본 면세가 <b>{fmtKrwShort(j.krw)}</b>{" "}
                 <span className="text-xs text-neutral-500">
@@ -88,7 +91,7 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, today, place
                 </span>
               </p>
             )}
-            {!korea && j && (
+            {japan && j && (
               <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">
                 {cityLabel(place)} 최근 {fmtYen(j.priceYen)} · {j.storeName} · {daysAgo(j.observedOn, today)}
                 {j.status === "fair" && <span className="ml-1 font-semibold text-emerald-700 dark:text-emerald-400">적정가 ✓</span>}
@@ -112,8 +115,8 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, today, place
           </div>
         </summary>
         {opened && <div className="px-3 pb-3">
-          {fxJpy ? (
-            <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} retail={item.retail} dutyFree={item.dutyFree} japanKrw={j?.krw ?? null} fxJpy={fxJpy} korea={korea} />
+          {fxJpy && fxUsd ? (
+            <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} retail={item.retail} dutyFree={item.dutyFree} japanKrw={j?.krw ?? null} fxJpy={fxJpy} fxUsd={fxUsd} place={place} key={place} />
           ) : (
             <p className="text-xs text-neutral-500">환율을 아직 불러오지 못했어요.</p>
           )}

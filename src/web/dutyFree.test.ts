@@ -91,6 +91,23 @@ describe("면세 한도", () => {
     });
   });
 
+  it("일본 1병 + 한국 면세점 1병은 한 한도로 합친다", () => {
+    const base = { productId: "p", nameKo: "술", taxIncluded: true, taxRefund: true };
+    const lines = [
+      { ...base, key: "jp", volumeMl: 700, yen: 11_000, domesticKrw: null },
+      { ...base, key: "df", volumeMl: 1000, yen: 0, usd: 100, domesticKrw: 200_000 },
+    ];
+    const s = summarizeCart(lines, FX_JPY, FX_USD);
+    assert.deepEqual([s.count, s.dutyFreeCount, s.volumeMl, s.over], [2, 1, 1700, false]);
+    assert.equal(Math.round(s.paidKrw), Math.round(10_000 * FX_JPY + 100 * FX_USD));
+    assert.equal(Math.round(s.savings.paidKrw), 100 * FX_USD);
+    assert.equal(s.savings.excluded, 1);
+    // 각각은 한도 안이어도 합치면 넘는다
+    const over = summarizeCart([lines[0], lines[1], { ...lines[1], key: "df2", volumeMl: 500 }], FX_JPY, FX_USD);
+    assert.deepEqual([over.volumeMl, over.overVolume], [2200, true]);
+    assert.equal(summarizeKorea(lines).count, 0);
+  });
+
   it("빈 담기", () => {
     const s = summarizeCart([], FX_JPY, FX_USD);
     assert.equal(s.count, 0);

@@ -1,6 +1,6 @@
 "use client";
 
-// 아래 탭 바로 위에 고정: 일본은 담은 병 수와 면세 한도(2L·$400), 한국은 병 수와 합계. 누르면 담기 화면.
+// 아래 탭 바로 위에 고정: 일본·한국 면세점은 담은 병 수와 합친 면세 한도(2L·$400), 한국 매장은 병 수와 합계. 누르면 담기 화면.
 import Link from "next/link";
 import { isKorean, LIQUOR_ALLOWANCE, summarizeCart, summarizeKorea } from "@/web/dutyFree";
 import { fmtKrwShort, fmtUsd } from "@/web/pricing";

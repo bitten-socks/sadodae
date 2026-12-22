@@ -6,7 +6,7 @@ import type { CardItem, Place } from "@/web/pricing";
 import { GanadaBar, jumpTo, letterAnchor, refreshLetter } from "./GanadaBar";
 import { ProductCard } from "./ProductCard";
 
-export function GanadaList({ sections, fxJpy, today, place }: { sections: LetterSection<CardItem>[]; fxJpy: number | null; today: string; place: Place }) {
+export function GanadaList({ sections, fxJpy, fxUsd, today, place }: { sections: LetterSection<CardItem>[]; fxJpy: number | null; fxUsd: number | null; today: string; place: Place }) {
   return (
     <>
       <GanadaBar letters={sections.map((s) => s.letter)} />
@@ -33,7 +33,7 @@ export function GanadaList({ sections, fxJpy, today, place }: { sections: Letter
             <ul className="flex flex-col gap-2">
               {s.brands.flatMap((b, i) =>
                 b.items.map((item, n) => (
-                  <ProductCard key={item.id} item={item} fxJpy={fxJpy} today={today} place={place} anchor={n === 0 ? `${letterAnchor(s.letter)}-${i}` : undefined} />
+                  <ProductCard key={item.id} item={item} fxJpy={fxJpy} fxUsd={fxUsd} today={today} place={place} anchor={n === 0 ? `${letterAnchor(s.letter)}-${i}` : undefined} />
                 )),
               )}
             </ul>

@@ -177,8 +177,8 @@ describe("목록·추천", () => {
     assert.equal(retailNote({ count: 1, min: 89_000, max: 89_000 }), "매장 1곳 기준");
     assert.equal(retailNote({ count: 5, min: 79_000, max: 98_000 }), "매장 5곳 (7.9만 원~9.8만 원)");
   });
-  it("장소: 일본 세 도시와 한국만", () => {
-    assert.deepEqual(["fukuoka", "tokyo", "korea", "nagoya", "", undefined, null].map(isPlace), [true, true, true, false, false, false, false]);
+  it("장소: 일본 세 도시, 한국 매장, 한국 면세점만", () => {
+    assert.deepEqual(["fukuoka", "tokyo", "korea", "dutyfree", "nagoya", "", undefined, null].map(isPlace), [true, true, true, true, false, false, false, false]);
   });
 });
 

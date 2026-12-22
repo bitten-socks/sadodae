@@ -3,6 +3,8 @@
 // 관세청 '여행자 휴대품 통관' 면세범위 (2026-12-21 확인):
 //   "주류(전체 용량이 2L이하이고 총 가격이 미화 400달러 이하)" — 기본 면세 800달러와 별도
 //   만 19세 미만(출생년도 기준)은 주류 면세 없음. 병 수 제한은 안내에 없다.
+//   외국이나 출국장·시내면세점에서 산 술은 모두 같은 별도 면세에 들어간다 → 일본과 한국 면세점에서 산 술을 합친다
+//   (관세청 '입국장 면세점' 안내, 2026-12-22 확인: https://www.customs.go.kr/kcs/cm/cntnts/cntntsView.do?cntntsId=830&mi=2794)
 //   넘는 물품은 자진신고 대상(자진신고 시 관세 30% 경감, 미신고 시 가산세).
 import { JP_CONSUMPTION_TAX } from "../pricing/fair";
 
@@ -13,6 +15,16 @@ export const LIQUOR_ALLOWANCE = {
   checkedOn: "2026-12-21",
   sourceUrl: "https://www.customs.go.kr/kcs/cm/cntnts/cntntsView.do?mi=2837&cntntsId=829",
   sourceName: "관세청 여행자 휴대품 통관",
+} as const;
+
+/** 한국 면세점 술을 일본에 들고 들어갈 때의 일본 쪽 면세 범위 (일본 세관 3105, 2026-12-22 확인) */
+export const JAPAN_ENTRY = {
+  bottles: 3,
+  bottleMl: 760,
+  minAge: 20,
+  checkedOn: "2026-12-22",
+  sourceUrl: "https://www.customs.go.jp/english/c-answer_e/kojin/3105_e.htm",
+  sourceName: "일본 세관",
 } as const;
 
 export interface CartLine {
@@ -27,12 +39,17 @@ export interface CartLine {
   domesticLabel?: string; // 기준가의 이름 (면세점가 / 국내 판매가)
   // 한국에서 담은 술: 낸 돈(원). 있으면 yen은 0이고 면세 한도 계산에 넣지 않는다
   won?: number;
+  // 한국 면세점에서 담은 술: 낸 돈(달러). 있으면 yen은 0이고, 일본에서 산 술과 한 한도로 합친다
+  usd?: number;
   dutyFreeKrw?: number | null;
   japanKrw?: number | null;
 }
 
 /** 한국에서 담은 줄인가 */
 export const isKorean = (l: Pick<CartLine, "won">): l is { won: number } => (l.won ?? 0) > 0;
+
+/** 한국 면세점에서 담은 줄인가 */
+export const isDutyFree = (l: Pick<CartLine, "usd">): l is { usd: number } => (l.usd ?? 0) > 0;
 
 export interface KoreaSummary {
   count: number;
@@ -62,8 +79,14 @@ export function paidYen(line: Pick<CartLine, "yen" | "taxIncluded" | "taxRefund"
   return line.taxRefund ? taxFree : taxFree * (1 + JP_CONSUMPTION_TAX);
 }
 
+/** 이 병에 낸 돈(원). 일본이면 엔, 면세점이면 달러를 오늘 환율로 */
+export function paidKrwOf(l: CartLine, fxJpy: number, fxUsd: number): number {
+  return isKorean(l) ? l.won : isDutyFree(l) ? l.usd * fxUsd : paidYen(l) * fxJpy;
+}
+
 export interface CartSummary {
   count: number;
+  dutyFreeCount: number; // 그중 한국 면세점에서 담은 병 수
   volumeMl: number;
   paidKrw: number;
   paidUsd: number;
@@ -81,7 +104,7 @@ export interface CartSummary {
   };
 }
 
-/** 일본에서 담은 술만 센다. 한국에서 산 술은 면세 한도와 상관없다. */
+/** 한국에 들고 들어오는 술(일본 + 한국 면세점)을 합쳐 센다. 한국 매장에서 산 술은 면세 한도와 상관없다. */
 export function summarizeCart(all: CartLine[], fxJpy: number, fxUsd: number): CartSummary {
   const lines = all.filter((l) => !isKorean(l));
   let volumeMl = 0;
@@ -90,7 +113,7 @@ export function summarizeCart(all: CartLine[], fxJpy: number, fxUsd: number): Ca
   let comparablePaid = 0;
   let excluded = 0;
   for (const l of lines) {
-    const krw = paidYen(l) * fxJpy;
+    const krw = paidKrwOf(l, fxJpy, fxUsd);
     volumeMl += l.volumeMl;
     paidKrw += krw;
     if (l.domesticKrw != null && l.domesticKrw > 0) {
@@ -103,6 +126,7 @@ export function summarizeCart(all: CartLine[], fxJpy: number, fxUsd: number): Ca
   const overUsd = paidUsd > LIQUOR_ALLOWANCE.usd;
   return {
     count: lines.length,
+    dutyFreeCount: lines.filter(isDutyFree).length,
     volumeMl,
     paidKrw,
     paidUsd,

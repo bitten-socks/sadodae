@@ -19,7 +19,7 @@ function isLine(x: unknown): x is CartLine {
     typeof l.nameKo === "string" &&
     typeof l.volumeMl === "number" &&
     typeof l.yen === "number" &&
-    (l.yen > 0 || (typeof l.won === "number" && l.won > 0)) &&
+    (l.yen > 0 || (typeof l.won === "number" && l.won > 0) || (typeof l.usd === "number" && l.usd > 0)) &&
     typeof l.taxIncluded === "boolean" &&
     typeof l.taxRefund === "boolean" &&
     (l.domesticKrw === null || typeof l.domesticKrw === "number")

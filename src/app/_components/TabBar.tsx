@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useSyncExternalStore } from "react";
-import { isPlace, PLACE_COOKIE, type Place } from "@/web/pricing";
+import { isCity, isPlace, PLACE_COOKIE, type Place } from "@/web/pricing";
 import { useCart } from "./cart";
 
 const TABS = [
@@ -48,7 +48,7 @@ function Bar({ path, place }: { path: string; place: Place | null }) {
       aria-label="주요 화면"
       className="fixed inset-x-0 bottom-0 z-30 mx-auto flex h-14 w-full max-w-md border-t border-neutral-200 bg-background dark:border-neutral-800"
     >
-      {TABS.filter((t) => place !== "korea" || !t.japanOnly).map((t) => {
+      {TABS.filter((t) => !place || isCity(place) || !t.japanOnly).map((t) => {
         const active = path === t.href;
         return (
           <Link

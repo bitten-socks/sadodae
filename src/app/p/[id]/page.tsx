@@ -19,6 +19,7 @@ import {
   fmtPct,
   fmtSourcePrice,
   fmtYen,
+  isCity,
   retailNote,
   suggestedYen,
   SUBCATEGORY_LABEL,
@@ -59,18 +60,18 @@ export default function DetailPage(props: Props) {
 async function DetailBody({ params, searchParams }: Props) {
   const [{ id }, q] = await Promise.all([params, searchParams]);
   const { place } = await resolvePlace(q.city);
-  const korea = place === "korea";
+  const japan = isCity(place);
   const res = await getProductDetail(id, place);
   if (!res.ok) return loadFailNotice(res.reason);
   if (!res.data) notFound();
   const { item, areas, stores, history, fxJpy, fxUsd, computedOn } = res.data;
   const today = computedOn ?? "";
   const d = item.domestic;
-  const suggest = !korea && d && fxJpy ? suggestedYen(d.krw, fxJpy) : null;
+  const suggest = japan && d && fxJpy ? suggestedYen(d.krw, fxJpy) : null;
   const img = parseImageSource(item.imageSource);
   const cityArea = areas.find((a) => a.area === place);
   const cityStores = stores.filter((s) => s.area === place);
-  const otherCities = korea ? [] : areas.filter((a) => a.area !== place && a.area !== "all" && a.area !== "online" && a.best);
+  const otherCities = !japan ? [] : areas.filter((a) => a.area !== place && a.area !== "all" && a.area !== "online" && a.best);
   const online = areas.find((a) => a.area === "online");
   const onlineStores = stores.filter((s) => s.area === "online");
 
@@ -146,14 +147,14 @@ async function DetailBody({ params, searchParams }: Props) {
         ) : (
           <p className="mt-1 text-sm text-neutral-500">국내 가격을 아직 모으지 못했어요.</p>
         )}
-        {fxJpy && <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} retail={item.retail} dutyFree={item.dutyFree} japanKrw={item.japan?.krw ?? null} fxJpy={fxJpy} korea={korea} />}
+        {fxJpy && fxUsd && <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} retail={item.retail} dutyFree={item.dutyFree} japanKrw={item.japan?.krw ?? null} fxJpy={fxJpy} fxUsd={fxUsd} place={place} key={place} />}
       </section>
 
       {/* 관점 ②: 일본 매장별 가격 */}
       <section className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">일본 매장 가격</h2>
-          {!korea && <div className="flex gap-1">
+          {japan && <div className="flex gap-1">
             {CITIES.map((c) => (
               <Chip key={c.id} replace href={`/p/${item.id}?city=${c.id}`} active={c.id === place}>
                 {c.label}
@@ -161,7 +162,7 @@ async function DetailBody({ params, searchParams }: Props) {
             ))}
           </div>}
         </div>
-        {korea ? (
+        {!japan ? (
           <KoreaJapanStores stores={stores} today={today} />
         ) : cityStores.length > 0 ? (
           <StoreList stores={cityStores} today={today} />
@@ -196,7 +197,7 @@ async function DetailBody({ params, searchParams }: Props) {
           </p>
         )}
       </footer>
-      {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} korea={korea} />}
+      {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} korea={place === "korea"} />}
     </>
   );
 }

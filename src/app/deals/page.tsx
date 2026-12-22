@@ -5,7 +5,7 @@ import { CartBar } from "../_components/CartBar";
 import { Chip, loadFailNotice, Thumb } from "../_components/ui";
 import { resolvePlace } from "@/web/place";
 import { getListData } from "@/web/queries";
-import { CITIES, daysAgo, domesticLabel, fmtKrwShort, fmtPct, fmtYen, topDeals, type ListItem } from "@/web/pricing";
+import { CITIES, daysAgo, isCity, domesticLabel, fmtKrwShort, fmtPct, fmtYen, topDeals, type ListItem } from "@/web/pricing";
 
 // 추천: 도시별 요즘 저렴한 술 Top 10 (spec §3-0). 국내·일본 가격이 모두 있고 실제로 더 싼 술만.
 export const metadata: Metadata = { title: "요즘 저렴한 술 · 사도돼" };
@@ -28,7 +28,7 @@ export default function DealsPage({ searchParams }: { searchParams: Promise<Quer
 
 async function Body({ searchParams }: { searchParams: Promise<Query> }) {
   const { place } = await resolvePlace((await searchParams).city);
-  const city = place === "korea" ? "fukuoka" : place; // 추천은 일본 도시만. 탭도 한국에서는 숨긴다
+  const city = isCity(place) ? place : "fukuoka"; // 추천은 일본 도시만. 탭도 한국에서는 숨긴다
   const res = await getListData(city);
   if (!res.ok) return loadFailNotice(res.reason);
   const { items, fxJpy, fxUsd, computedOn } = res.data;

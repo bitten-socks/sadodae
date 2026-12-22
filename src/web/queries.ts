@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { cacheLife } from "next/cache";
 import { getDb } from "@/db/client";
 import { fairPrices, fairStorePrices, products } from "@/db/schema";
-import type { City, Place, Domestic, JapanBest, ListItem } from "./pricing";
+import { isCity, type City, type Place, type Domestic, type JapanBest, type ListItem } from "./pricing";
 
 const CITY_IDS: City[] = ["fukuoka", "osaka", "tokyo"];
 
@@ -89,7 +89,7 @@ function toJapan(r: FairRow | undefined): JapanBest | null {
 
 /** 고른 도시의 가격. 한국에서 살 때는 세 도시에서 확인된 면세가 중 가장 싼 것 */
 function japanRow(rows: FairRow[], place: Place): FairRow | undefined {
-  if (place !== "korea") return rows.find((r) => r.area === place);
+  if (isCity(place)) return rows.find((r) => r.area === place);
   return rows
     .filter((r) => CITY_IDS.includes(r.area as City) && r.bestKrw != null)
     .sort((a, b) => a.bestKrw! - b.bestKrw!)[0];
