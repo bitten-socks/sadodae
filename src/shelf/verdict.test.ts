@@ -75,6 +75,14 @@ test("리워드용 수: 목록에 없는 술도 세고, 같은 술은 한 번, �
   assert.equal(r.lines.length, 5);
 });
 
+test("용량 없이 한 번 더 읽은 같은 병은 합치고, 가격이나 용량이 다르면 남긴다", () => {
+  const price = 5000;
+  const r = buildVerdicts([unknown("아란 10년", price), unknown("아란 10년", price, { volume_ml: 700 }), unknown("아란 10년", 9000, { volume_ml: 1000 })], byId, FX);
+  assert.equal(r.pricedCount, 2);
+  assert.deepEqual(r.lines.map((l) => l.readVolumeMl).sort(), [1000, 700]);
+  assert.equal(buildVerdicts([unknown("아란 10년", price), unknown("아란 10년", 6000, { volume_ml: 700 })], byId, FX).lines.length, 2);
+});
+
 test("확인을 묻는 이유: 8% 세금, 계산 불일치, 가격 없음, 낮은 확신", () => {
   const r = (inc: number | null, ex: number | null, confidence: ShelfItem["confidence"] = "high") =>
     confirmReasonOf({ price_tax_included: inc, price_tax_excluded: ex, confidence });
@@ -84,6 +92,7 @@ test("확인을 묻는 이유: 8% 세금, 계산 불일치, 가격 없음, 낮�
   assert.match(r(20000, 10000)!, /맞지 않아요/);
   assert.match(r(null, null)!, /읽지 못/);
   assert.match(r(26400, 24000, "low")!, /확실하지 않아요/);
+  assert.match(confirmReasonOf({ price_tax_included: 14300, price_tax_excluded: null, confidence: "high", tax_unsure: true })!, /세금이 포함된/);
 });
 
 test("0 이하로 읽은 가격은 못 읽은 것으로 본다", () => {

@@ -89,8 +89,13 @@ export function planCandidates(rows: Candidate[], decisions: Map<number, Decisio
       continue;
     }
     const id = `photo-${c.id}`;
-    const nameJa = /[ぁ-んァ-ヶ一-龠]/.test(c.labelText) ? c.labelText : null;
-    const names = [...new Set([nameKo, nameJa, c.nameEn].filter((n): n is string => Boolean(n)))];
+    // 이름을 고쳤으면 연수도 고친 이름을 따른다. 연수가 다른 외국어 이름은 잘못 읽은 것이라 버린다
+    const written = extractAgeYears(nameKo);
+    const ageYears = d.nameKo == null ? (c.ageYears ?? written) : (written ?? (extractAgeYears(c.nameKo ?? "") == null ? c.ageYears : null));
+    const sameAge = (n: string | null) => (n && d.nameKo != null && (extractAgeYears(n) ?? ageYears) !== ageYears ? null : n);
+    const nameJa = sameAge(/[ぁ-んァ-ヶ一-龠]/.test(c.labelText) ? c.labelText : null);
+    const nameEn = sameAge(c.nameEn);
+    const names = [...new Set([nameKo, nameJa, nameEn].filter((n): n is string => Boolean(n)))];
     plan.created.push({
       id,
       origin: "reviewed",
@@ -98,9 +103,9 @@ export function planCandidates(rows: Candidate[], decisions: Map<number, Decisio
       brand: nameKo.split(" ")[0]!,
       nameKo,
       nameJa,
-      nameEn: c.nameEn,
+      nameEn,
       volumeMl,
-      ageYears: c.ageYears ?? extractAgeYears(nameKo),
+      ageYears,
       matchNames: names,
     });
     plan.prices.push({ candidate: c, productId: id });

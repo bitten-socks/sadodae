@@ -54,6 +54,10 @@ test("세금 칸이 섞이면 두 숫자를 다 읽은 표가 없을 때만 별�
   assert.deepEqual(alignTax([t(null, 9000), t(7200, null), t(7920, null)]).map((i) => i.price_tax_excluded), [9000, 7200, null]);
   const both = [t(null, 9000), t(7200, null), t(1100, 1000)];
   assert.equal(alignTax(both), both);
+  // 진짜 포함가일 수 있는 값(÷1.1이 100엔 단위)은 그대로 두고, 짐작한 줄은 모두 확인을 받는다
+  const mixed = alignTax([t(14300, null), t(25300, null), t(7200, null), t(null, 9000)]);
+  assert.deepEqual(mixed.map(taxIncludedYen), [14300, 25300, 7920, 9900]);
+  assert.deepEqual(mixed.map((i) => i.tax_unsure ?? false), [true, true, true, false]);
   const incOnly = [t(7200, null), t(5000, null)];
   assert.equal(alignTax(incOnly), incOnly);
 });

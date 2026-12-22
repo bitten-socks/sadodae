@@ -19,6 +19,8 @@ export interface ShelfItem {
   price_tax_excluded: number | null;
   confidence: "high" | "medium" | "low";
   note: string;
+  /** alignTax가 채운다: 읽은 숫자가 세금 별도인지 포함인지 확실하지 않음 */
+  tax_unsure?: boolean;
 }
 
 export interface ShelfResult {
@@ -103,16 +105,19 @@ export function taxIncludedYen(item: Pick<ShelfItem, "price_tax_included" | "pri
 /**
  * 한 매장의 가격표는 모양이 같다. 같은 사진에서 어떤 표는 큰 숫자를 "별도"로, 어떤 표는 "포함"으로 적었고
  * 두 숫자를 다 읽은 표가 하나도 없으면, 끝이 00인 "포함" 숫자는 작은 포함가를 놓친 별도가로 본다.
+ * 단, 1.1로 나눠 100엔 단위로 떨어지는 값(14,300 = 13,000 × 1.1)은 진짜 포함가일 수 있어 그대로 둔다.
+ * 어느 쪽이든 짐작이므로 사용자에게 확인을 받는다(tax_unsure).
  */
 export function alignTax(items: ShelfItem[]): ShelfItem[] {
   const both = items.some((i) => i.price_tax_included != null && i.price_tax_excluded != null);
   const exOnly = items.some((i) => i.price_tax_included == null && i.price_tax_excluded != null);
   if (both || !exOnly) return items;
-  return items.map((i) =>
-    i.price_tax_excluded == null && i.price_tax_included != null && i.price_tax_included % 100 === 0
-      ? { ...i, price_tax_included: null, price_tax_excluded: i.price_tax_included }
-      : i,
-  );
+  return items.map((i) => {
+    const inc = i.price_tax_included;
+    if (i.price_tax_excluded != null || inc == null || inc <= 0 || inc % 100 !== 0) return i;
+    if (inc % 110 === 0) return { ...i, tax_unsure: true };
+    return { ...i, price_tax_included: null, price_tax_excluded: inc, tax_unsure: true };
+  });
 }
 
 export interface RecognizeInput {

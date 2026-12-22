@@ -14,8 +14,8 @@ export interface KnownProduct {
   category: "whisky" | "sake" | "wine";
   volumeMl: number;
   ageYears: number | null;
-  /** 연수 표기가 없는 것이 확인된 술 (사람이 고른 100종). 자동 등록한 술의 빈 연수는 "모름"이다 */
-  noAge: boolean;
+  /** 사람이 고른 첫 100종. 연수가 비었으면 연수 표기가 없는 술이고(자동 등록한 술은 "모름"), 용량은 그 술의 보통 병이다 */
+  curated: boolean;
   names: string[]; // 한국어·일본어·영어 표기와 별칭
   excludes: string[];
 }
@@ -107,7 +107,7 @@ export function createIdentifier(products: KnownProduct[], byAlias: (name: strin
     const texts = [read.name_ja, read.name_en, read.name_ko].map((t) => t.trim()).filter(Boolean);
     if (texts.length === 0 || read.category === "other") return { kind: "unknown" };
     const age = read.age_years ?? texts.map(extractAgeYears).find((a) => a != null) ?? null;
-    const volumeOk = (p: KnownProduct) => (read.volume_ml == null ? STANDARD[p.category].includes(p.volumeMl) : p.volumeMl === read.volume_ml);
+    const volumeOk = (p: KnownProduct) => (read.volume_ml == null ? p.curated || STANDARD[p.category].includes(p.volumeMl) : p.volumeMl === read.volume_ml);
 
     const special = texts.some((t) => SPECIAL.test(t));
     // 읽은 이름에 이 술에 없는 말이 더 있으면 다른 판(기념판·캐스크 변형)일 수 있다
@@ -137,7 +137,7 @@ export function createIdentifier(products: KnownProduct[], byAlias: (name: strin
     const scored: { id: string; score: number; sure: boolean }[] = [];
     for (const e of entries) {
       if (e.p.category !== read.category || !volumeOk(e.p)) continue;
-      if (age != null && (e.age != null ? e.age !== age : e.p.noAge)) continue;
+      if (age != null && (e.age != null ? e.age !== age : e.p.curated)) continue;
       if (!sameBrand(e.ko)) continue;
       if (e.p.excludes.some((w) => texts.some((t) => hasExcludeWord(t, w)))) continue;
       let score = 0;
@@ -151,6 +151,7 @@ export function createIdentifier(products: KnownProduct[], byAlias: (name: strin
         !otherEdition(e.p) &&
         e.age === age &&
         (!read.name_ko || leftoverOf(e.ko, [read.name_ko]) < 2) && // "레어 캐스크"는 "레어 캐스크 블랙"이 아니다
+        leftover(read.name_ko, e.p) < 2 && // 거꾸로 "더블 오크 셰리"는 "더블 오크"가 아니다 (자동 등록한 술은 일본어 이름이 없어 한국어로도 본다)
         e.numbers.every((n) => readNumbers.has(n)) &&
         [...readNumbers].every((n) => own.has(n) || Number(n) === e.age);
       scored.push({ id: e.p.id, score, sure });

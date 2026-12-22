@@ -30,6 +30,15 @@ test("용량·이름이 없거나 비슷한 술이 있으면 멈춘다", () => {
   assert.equal(plan([near], ["--force", "1"]).created.length, 1);
 });
 
+test("연수를 고쳐 승인하면 연수도 바뀌고, 연수가 다른 외국어 이름은 버린다", () => {
+  const made = (x: Partial<Candidate>, name: string) => plan([c(1, x)], ["--approve", "1", "--name", `1=${name}`]).created[0]!;
+  const fixed = made({ nameEn: "Arran 10 Year Old" }, "아란 18년");
+  assert.deepEqual([fixed.ageYears, fixed.nameJa, fixed.nameEn, fixed.matchNames], [18, null, null, ["아란 18년"]]);
+  assert.equal(made({}, "아란 배럴 리저브").ageYears, null);
+  const spelling = made({ nameKo: "아랑", labelText: "アラン" }, "아란"); // 연수를 따로 읽었고 철자만 고침
+  assert.deepEqual([spelling.ageYears, spelling.nameJa], [10, "アラン"]);
+});
+
 test("인자 검사", () => {
   assert.throws(() => parseDecisions(["--approve", "3", "--reject", "3"]), /두 번/);
   assert.throws(() => parseDecisions(["--name", "3=아란"]), /--approve/);

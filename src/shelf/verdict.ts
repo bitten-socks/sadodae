@@ -42,7 +42,7 @@ export interface VerdictLine extends Omit<Judgement, "status"> {
 const ORDER: Record<LineStatus, number> = { fair: 0, normal: 1, expensive: 2, choose: 3, no_domestic: 4, no_price: 5, unlisted: 6 };
 
 /** 확인을 묻는 이유. 물을 필요가 없으면 null */
-export function confirmReasonOf(it: Pick<ShelfItem, "price_tax_included" | "price_tax_excluded" | "confidence">): string | null {
+export function confirmReasonOf(it: Pick<ShelfItem, "price_tax_included" | "price_tax_excluded" | "confidence" | "tax_unsure">): string | null {
   const { price_tax_included: inc, price_tax_excluded: ex } = it;
   if (taxIncludedYen(it) == null) return "가격을 읽지 못했어요";
   if (inc != null && ex != null && inc > 0 && ex > 0) {
@@ -50,6 +50,7 @@ export function confirmReasonOf(it: Pick<ShelfItem, "price_tax_included" | "pric
     if (Math.abs(r - 1.08) < 0.004) return "세금이 8%로 계산된 가격표예요. 2019년 이전의 오래된 가격일 수 있어요";
     if (Math.abs(r - 1.1) > 0.01) return "세금 별도 가격과 포함 가격이 서로 맞지 않아요";
   }
+  if (it.tax_unsure) return "세금이 포함된 가격인지 확실하지 않아요. 가격표를 확인해 주세요";
   return it.confidence === "low" ? "글씨가 흐리거나, 어느 병의 가격표인지 확실하지 않아요" : null;
 }
 
@@ -64,7 +65,8 @@ const toProduct = (p: ListItem): LineProduct => ({
 });
 
 /** 읽은 이름이 같은지 볼 때의 글자. 조각이 겹친 곳에서 두 번 읽은 술을 하나로 센다 */
-const readKey = (it: ShelfItem) => `${compact(cleanText(it.name_ko || it.name_ja || it.name_en))}|${it.volume_ml ?? ""}`;
+const nameKey = (it: ShelfItem) => compact(cleanText(it.name_ko || it.name_ja || it.name_en));
+const readKey = (it: ShelfItem) => `${nameKey(it)}|${it.volume_ml ?? ""}`;
 
 export interface FoundLabel {
   item: ShelfItem;
@@ -78,7 +80,9 @@ export interface FoundLabel {
  */
 export function buildVerdicts(labels: FoundLabel[], byId: Map<string, ListItem>, fxJpy: number): { lines: VerdictLine[]; items: StoredItem[]; count: number; pricedCount: number } {
   const rows = new Map<string, { line: Omit<VerdictLine, "index">; item: ShelfItem; drink: string }>();
-  for (const { item: it, found } of labels) {
+  // 용량을 읽은 줄 먼저. 같은 병을 용량 없이 한 번 더 읽은 줄을 거기에 합친다
+  const ordered = [...labels].sort((a, b) => Number(a.item.volume_ml == null) - Number(b.item.volume_ml == null));
+  for (const { item: it, found } of ordered) {
     const labelText = (it.name_ja || it.name_en || it.name_ko).trim();
     if (it.category === "other" || !labelText) continue;
     const hit = found.kind === "match" ? byId.get(found.id) : undefined;
@@ -88,6 +92,7 @@ export function buildVerdicts(labels: FoundLabel[], byId: Map<string, ListItem>,
     const drink = product?.productId ?? `?${readKey(it)}`;
     const key = `${drink}:${yen ?? "-"}`;
     if (rows.has(key)) continue;
+    if (!product && it.volume_ml == null && [...rows.values()].some((r) => !r.line.product && r.line.yen === yen && nameKey(r.item) === nameKey(it))) continue;
     const confirmReason = confirmReasonOf(it);
     rows.set(key, {
       item: it,
