@@ -2,7 +2,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { and, asc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
 import type { getDb } from "../db/client";
-import { prices, shelfSubmissions, stores } from "../db/schema";
+import { prices, productCandidates, shelfSubmissions, stores } from "../db/schema";
 import { checkConfirmLines, type ConfirmLine } from "./confirmLines";
 import { limitHit, type Capture, type City, type LimitHit, type UsageToday } from "./reward";
 import type { ShelfMode } from "./recognize";
@@ -150,7 +150,7 @@ export async function finishSubmission(
 
 export type ConfirmResult = { ok: true; saved: number } | { ok: false; reason: "not_found" | "already" | "no_store" | "not_live" | "bad_lines" };
 
-/** 확인된 가격을 prices에 넣는다. 바로 찍은 사진에서 읽은 제품만, 접수당 한 번만 */
+/** 확인된 가격을 prices에, 목록에 없는 술은 product_candidates에 넣는다. 바로 찍은 사진에서 읽은 줄만, 접수당 한 번만 */
 export async function confirmPrices(db: Db, q: { submissionId: string; deviceId: string; lines: ConfirmLine[] }): Promise<ConfirmResult> {
   return db.transaction(async (tx) => {
     const [sub] = await tx
@@ -163,8 +163,26 @@ export async function confirmPrices(db: Db, q: { submissionId: string; deviceId:
     if (!sub.storeId) return { ok: false, reason: "no_store" };
     // 앨범 사진은 언제 찍었는지 알 수 없어 판정만 한다 (spec §4-4)
     if (sub.capture !== "live") return { ok: false, reason: "not_live" };
-    const lines = checkConfirmLines(sub.items ?? [], q.lines);
-    if (!lines) return { ok: false, reason: "bad_lines" };
+    const checked = checkConfirmLines(sub.items ?? [], q.lines);
+    if (!checked) return { ok: false, reason: "bad_lines" };
+    const { prices: lines, candidates } = checked;
+    if (candidates.length) {
+      await tx.insert(productCandidates).values(
+        candidates.map(({ read, yen }) => ({
+          submissionId: sub.id,
+          labelText: read.label,
+          nameKo: read.nameKo || null,
+          nameEn: read.nameEn || null,
+          category: read.category,
+          volumeMl: read.volumeMl,
+          ageYears: read.ageYears,
+          priceYen: yen,
+          city: sub.city,
+          storeId: sub.storeId,
+          observedOn: sub.createdOn,
+        })),
+      );
+    }
     if (lines.length) {
       await tx
         .insert(prices)
@@ -190,6 +208,6 @@ export async function confirmPrices(db: Db, q: { submissionId: string; deviceId:
         });
     }
     await tx.update(shelfSubmissions).set({ confirmedAt: new Date() }).where(eq(shelfSubmissions.id, sub.id));
-    return { ok: true, saved: lines.length };
+    return { ok: true, saved: lines.length + candidates.length };
   });
 }

@@ -37,7 +37,7 @@
 - 2026-12-21: 3단계 main 병합 (`feat/3-web-mvp`). 메인은 국내 가격 리스트(제안가·매대 가격 입력), 담기(주류 면세 2L·$400, 이 기기 localStorage), 상세(`/p/[id]`). 화면 데이터는 `src/web/queries.ts`(1시간 캐시). 일본 가격이 들어오면 상세·카드에 자동으로 보임
 - 2026-12-22: 4단계 main 병합 (`feat/4-shelf-photo`). `/shelf`에서 사진 판정(단품·매대 두 모드, Claude Haiku 5.5, 원본 저장 안 함). 바로 찍은 사진의 가격만 `prices`(kind=shelf)에 저장, 리워드는 자격만 기록
 - 2026-12-22: 4.5단계 A main 병합 (`feat/4.5-catalog`). 100종 제한 해제. 신라 상품은 수집 때 자동 등록(`src/catalog/register.ts`), 헷갈리는 상품은 `data/registrations.json`, 이름은 `npm run enrich:names`.
-- 2026-12-22: 4.5단계 B와 4.6단계 1 main 병합 (`feat/4.5-flow`, `feat/4.6-korea-price`). 메인은 가나다 목록과 조절바, 추천은 `/deals`. 사는 곳(일본 세 도시·한국 매장·한국 면세점)에 따라 가격 단위와 비교 기준이 바뀜(`src/web/place.ts`). 국내 판매가는 매장별 최근 가격의 가운데 값(§8-⑪), 조사 양식은 `npm run survey:korea`, 사용자가 알려준 가격은 `npm run review:reports`로 확인. 다음은 C(`feat/4.5-shelf-open`, §9-2)
+- 2026-12-22: 4.5단계 B와 4.6단계 1 main 병합 (`feat/4.5-flow`, `feat/4.6-korea-price`). 메인은 가나다 목록과 조절바, 추천은 `/deals`. 사는 곳(일본 세 도시·한국 매장·한국 면세점)에 따라 가격 단위와 비교 기준이 바뀜(`src/web/place.ts`). 국내 판매가는 매장별 최근 가격의 가운데 값(§8-⑪), 조사 양식은 `npm run survey:korea`, 사용자가 알려준 가격은 `npm run review:reports`로 확인. C(`feat/4.5-shelf-open`)는 구현 완료, 병합 전: 사진에서 글자·가격만 읽고 술은 DB에서 찾음(`src/shelf/identify.ts`), 목록에 없는 술은 `npm run review:candidates`로 확인
 - Next.js 16은 학습 데이터와 API가 다르다. 코드를 쓰기 전에 `AGENTS.md`의 안내대로 `node_modules/next/dist/docs/`를 읽는다
 
 ## 개발 워크플로우

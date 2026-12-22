@@ -1,0 +1,159 @@
+// 매대 사진에서 나온, 목록에 없는 술의 승인·거절 (spec §4-3, 4.5단계 C). scripts/review-candidates.ts가 트랜잭션 안에서 부른다.
+// 승인하면 술과 그 가격이 함께 올라간다. 사람이 확인하지 않은 술은 목록에 나오지 않는다.
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { extractAgeYears } from "../catalog/normalize";
+import { displayName, findSimilar, productKey, type ExistingProduct } from "../catalog/register";
+import { prices, productCandidates, products } from "../db/schema";
+import { SHELF_SOURCE_ID } from "./store";
+
+export type Candidate = typeof productCandidates.$inferSelect;
+type Tx = Pick<PostgresJsDatabase, "select" | "insert" | "update">;
+
+export interface Decision {
+  /** approve = 새 술로, force = 비슷한 술이 있어도 새 술로, link = 이미 있는 술의 가격으로, reject = 올리지 않음 */
+  kind: "approve" | "force" | "link" | "reject";
+  productId?: string; // link
+  nameKo?: string; // 고친 이름
+  volumeMl?: number; // 못 읽은 용량
+}
+
+/** "--approve 3,5 --link 4=yamazaki-12-700 --name 3=아란 10년 --volume 3=700 --reject 6" */
+export function parseDecisions(argv: string[]): Map<number, Decision> {
+  const out = new Map<number, Decision>();
+  const extra: { id: number; set: Partial<Decision> }[] = [];
+  const num = (s: string, arg: string) => {
+    const n = Number(s);
+    if (!Number.isInteger(n) || n <= 0) throw new Error(`번호가 아닙니다: ${arg} ${s}`);
+    return n;
+  };
+  const put = (id: number, d: Decision) => {
+    if (out.has(id)) throw new Error(`${id}번을 두 번 적었습니다`);
+    out.set(id, d);
+  };
+  for (let i = 0; i < argv.length; i += 2) {
+    const key = argv[i]!;
+    const value = argv[i + 1] ?? "";
+    if (key === "--approve" || key === "--force" || key === "--reject") {
+      for (const s of value.split(",")) put(num(s, key), { kind: key.slice(2) as Decision["kind"] });
+    } else if (key === "--link" || key === "--name" || key === "--volume") {
+      const at = value.indexOf("=");
+      const id = num(value.slice(0, Math.max(at, 0)), key);
+      const v = value.slice(at + 1).trim();
+      if (!v) throw new Error(`${key} ${id}= 뒤가 비었습니다`);
+      if (key === "--link") put(id, { kind: "link", productId: v });
+      else extra.push({ id, set: key === "--name" ? { nameKo: v } : { volumeMl: num(v, key) } });
+    } else throw new Error(`모르는 인자: ${key}`);
+  }
+  for (const { id, set } of extra) {
+    const d = out.get(id);
+    if (d?.kind !== "approve" && d?.kind !== "force") throw new Error(`${id}번은 --approve나 --force에도 적어 주세요`);
+    Object.assign(d, set);
+  }
+  return out;
+}
+
+export interface CandidatePlan {
+  created: (typeof products.$inferInsert)[];
+  prices: { candidate: Candidate; productId: string }[];
+}
+
+/** 무엇을 올릴지 정한다. 순수 함수. 문제가 하나라도 있으면 모두 모아 오류로 던진다 */
+export function planCandidates(rows: Candidate[], decisions: Map<number, Decision>, existing: ExistingProduct[]): CandidatePlan {
+  const plan: CandidatePlan = { created: [], prices: [] };
+  const errors: string[] = [];
+  const pool = [...existing];
+  const byKey = new Map(existing.flatMap((p) => p.names.map((n) => [productKey(n, p.volumeMl), p.id] as const)));
+  for (const c of [...rows].sort((a, b) => a.id - b.id)) {
+    const d = decisions.get(c.id);
+    if (!d || d.kind === "reject") continue;
+    if (d.kind === "link") {
+      if (pool.some((p) => p.id === d.productId)) plan.prices.push({ candidate: c, productId: d.productId! });
+      else errors.push(`${c.id}번: 목록에 없는 제품 ${d.productId}`);
+      continue;
+    }
+    const nameKo = displayName(d.nameKo ?? c.nameKo ?? "");
+    const volumeMl = d.volumeMl ?? c.volumeMl;
+    if (!nameKo || !volumeMl || !c.category) {
+      errors.push(`${c.id}번: ${!nameKo ? `한국어 이름이 없습니다 (--name ${c.id}=이름)` : !volumeMl ? `용량을 못 읽었습니다 (--volume ${c.id}=700)` : "품목이 없습니다"}`);
+      continue;
+    }
+    const same = byKey.get(productKey(nameKo, volumeMl));
+    if (same) {
+      plan.prices.push({ candidate: c, productId: same });
+      continue;
+    }
+    const near = d.kind === "force" ? null : findSimilar(nameKo, volumeMl, pool);
+    if (near) {
+      errors.push(`${c.id}번 ${nameKo}: 비슷한 술이 있습니다 — ${near.name} (${near.id}). 같은 술이면 --link ${c.id}=${near.id}, 다른 술이면 --force ${c.id}`);
+      continue;
+    }
+    const id = `photo-${c.id}`;
+    const nameJa = /[ぁ-んァ-ヶ一-龠]/.test(c.labelText) ? c.labelText : null;
+    const names = [...new Set([nameKo, nameJa, c.nameEn].filter((n): n is string => Boolean(n)))];
+    plan.created.push({
+      id,
+      origin: "reviewed",
+      category: c.category,
+      brand: nameKo.split(" ")[0]!,
+      nameKo,
+      nameJa,
+      nameEn: c.nameEn,
+      volumeMl,
+      ageYears: c.ageYears ?? extractAgeYears(nameKo),
+      matchNames: names,
+    });
+    plan.prices.push({ candidate: c, productId: id });
+    pool.push({ id, volumeMl, names });
+    byKey.set(productKey(nameKo, volumeMl), id);
+  }
+  if (errors.length) throw new Error(`${errors.join("\n")}\n아무것도 바꾸지 않았습니다`);
+  return plan;
+}
+
+export const loadExisting = async (db: Pick<Tx, "select">): Promise<ExistingProduct[]> =>
+  (await db.select().from(products)).map((p) => ({ id: p.id, volumeMl: p.volumeMl, names: [...new Set([p.nameKo, ...p.matchNames])] }));
+
+export const loadPending = (db: Pick<Tx, "select">): Promise<Candidate[]> =>
+  db.select().from(productCandidates).where(eq(productCandidates.status, "pending")).orderBy(asc(productCandidates.nameKo), asc(productCandidates.id));
+
+/** 하나라도 대기 중이 아니거나 문제가 있으면 오류를 던져 전부 되돌린다 */
+export async function applyCandidates(tx: Tx, decisions: Map<number, Decision>): Promise<CandidatePlan> {
+  const rows: Candidate[] = [];
+  for (const [id, d] of decisions) {
+    const [row] = await tx
+      .update(productCandidates)
+      .set({ status: d.kind === "reject" ? "rejected" : "approved", reviewedAt: new Date() })
+      .where(and(eq(productCandidates.id, id), eq(productCandidates.status, "pending")))
+      .returning();
+    if (!row) throw new Error(`${id}번은 확인 대기가 아닙니다. 아무것도 바꾸지 않았습니다`);
+    rows.push(row);
+  }
+  const plan = planCandidates(rows, decisions, await loadExisting(tx));
+  if (plan.created.length) await tx.insert(products).values(plan.created);
+  for (const { candidate: c, productId } of plan.prices) {
+    await tx.update(productCandidates).set({ productId }).where(eq(productCandidates.id, c.id));
+    if (c.priceYen == null || c.storeId == null) continue;
+    await tx
+      .insert(prices)
+      .values({
+        productId,
+        sourceId: SHELF_SOURCE_ID,
+        storeId: c.storeId,
+        collectedOn: c.observedOn,
+        currency: "JPY",
+        price: c.priceYen,
+        kind: "shelf",
+        taxIncluded: true,
+        sourceSku: productId,
+        sourceName: "매대 사진(확인 후 등록)",
+      })
+      // 같은 매장·제품·날짜는 싼 값을 남긴다 (store.ts의 가격 보내기와 같은 규칙)
+      .onConflictDoUpdate({
+        target: [prices.sourceId, prices.storeId, prices.sourceSku, prices.collectedOn],
+        set: { price: sql`least(${prices.price}, excluded.price)`, collectedAt: sql`now()` },
+        setWhere: isNull(prices.voidedAt),
+      });
+  }
+  return plan;
+}

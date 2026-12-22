@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { altPricesFromNote, judgePrice, scoreStore } from "./evaluate";
-import { costUsd, taxIncludedYen, type ShelfItem } from "./recognize";
+import { alignTax, costUsd, taxIncludedYen, type ShelfItem } from "./recognize";
+import type { FoundItem } from "./evaluate";
 
-const item = (p: Partial<ShelfItem> & { product_id: string }): ShelfItem => ({
-  label_text: "",
+const item = (id: string, p: Partial<FoundItem>): FoundItem => ({
   price_tax_included: null,
   price_tax_excluded: null,
-  box: "unknown",
   confidence: "high",
-  note: "",
+  found: { kind: "match", id },
   ...p,
 });
 
@@ -39,13 +38,24 @@ test("매장 채점: 찾음·정확·정답 밖 항목", () => {
     { productId: "b", price: 2200, altPrices: [] },
   ];
   const s = scoreStore(truth, [
-    item({ product_id: "a", price_tax_excluded: 1000 }),
-    item({ product_id: "c", price_tax_included: 500, confidence: "low" }),
+    item("a", { price_tax_excluded: 1000 }),
+    item("c", { price_tax_included: 500, confidence: "low" }),
+    item("", { price_tax_included: 2200, found: { kind: "choose", ids: ["x", "b"] } }),
   ]);
+  assert.equal(s.offered, 1); // b는 후보로만
   assert.equal(s.found, 1);
   assert.equal(s.exact, 1);
   assert.equal(s.total, 2);
   assert.deepEqual(s.extras, [{ productId: "c", price: 500, confidence: "low" }]);
+});
+
+test("세금 칸이 섞이면 두 숫자를 다 읽은 표가 없을 때만 별도가로 맞춘다", () => {
+  const t = (inc: number | null, ex: number | null) => ({ price_tax_included: inc, price_tax_excluded: ex }) as ShelfItem;
+  assert.deepEqual(alignTax([t(null, 9000), t(7200, null), t(7920, null)]).map((i) => i.price_tax_excluded), [9000, 7200, null]);
+  const both = [t(null, 9000), t(7200, null), t(1100, 1000)];
+  assert.equal(alignTax(both), both);
+  const incOnly = [t(7200, null), t(5000, null)];
+  assert.equal(alignTax(incOnly), incOnly);
 });
 
 test("비용 계산 (Opus 5.5: 입력 $4, 출력 $20, 캐시 읽기 $0.2 / 100만)", () => {

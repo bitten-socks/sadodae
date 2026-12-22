@@ -40,17 +40,28 @@ export function judge(yen: number | null, domesticKrw: number | null, fxJpy: num
   };
 }
 
-/** "이 매대에서 적정가 2병 · 보통 3병 · 비싼 편 1병 · 국내 가격 확인 중 1병" */
-export function summarize(lines: { productId: string; status: VerdictStatus }[]): string {
-  const n = (s: VerdictStatus) => new Set(lines.filter((l) => l.status === s).map((l) => l.productId)).size;
+/** choose = 후보 중에서 골라야 함, unlisted = 목록에 없는 술 (이름·가격·원화만) */
+export type LineStatus = VerdictStatus | "choose" | "unlisted";
+
+/** 사진의 한 줄. 어떤 술인지 정해졌으면 국내 기준가와 비교하고, 아니면 원화로만 바꾼다 */
+export function judgeLine(yen: number | null, product: { domesticKrw: number | null } | null, hasChoices: boolean, fxJpy: number): Omit<Judgement, "status"> & { status: LineStatus } {
+  const j = judge(yen, product?.domesticKrw ?? null, fxJpy);
+  return product ? j : { ...j, status: hasChoices ? "choose" : "unlisted" };
+}
+
+/** "이 매대에서 적정가 2병 · 보통 3병 · 비싼 편 1병 · 국내 가격 확인 중 1병". drink = 같은 술이면 같은 값 */
+export function summarize(lines: { drink: string; status: LineStatus }[]): string {
+  const n = (s: LineStatus) => new Set(lines.filter((l) => l.status === s).map((l) => l.drink)).size;
   const parts = [
     ["적정가", n("fair")],
     ["보통", n("normal")],
     ["비싼 편", n("expensive")],
+    ["골라 주세요", n("choose")],
     ["국내 가격 확인 중", n("no_domestic")],
     ["가격 못 읽음", n("no_price")],
+    ["목록에 없는 술", n("unlisted")],
   ]
     .filter(([, c]) => (c as number) > 0)
     .map(([t, c]) => `${t} ${c}병`);
-  return parts.length ? `이 매대에서 ${parts.join(" · ")}` : "인기 100종을 찾지 못했어요";
+  return parts.length ? `이 매대에서 ${parts.join(" · ")}` : "위스키·사케·와인을 찾지 못했어요";
 }

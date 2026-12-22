@@ -1,3 +1,4 @@
+import type { StoredItem } from "../shelf/confirmLines";
 import {
   bigserial,
   boolean,
@@ -345,10 +346,10 @@ export const shelfSubmissions = pgTable(
     imageHash: text("image_hash"), // dHash 16진 16자리
     model: text("model").notNull(),
     status: shelfStatusEnum("status").notNull().default("pending"),
-    recognizedCount: integer("recognized_count").notNull().default(0), // 100종 제품 수
+    recognizedCount: integer("recognized_count").notNull().default(0), // 읽은 서로 다른 술 수
     pricedCount: integer("priced_count").notNull().default(0), // 가격까지 읽힌 제품 수
-    // 읽은 제품·세금 포함가만 (사진·글자 원문 없음). 가격 보내기에서 이 제품들만 받는다
-    items: jsonb("items").$type<{ productId: string; yen: number | null }[]>(),
+    // 읽은 술과 세금 포함가 (사진 없음. 하나로 정하지 못한 술은 읽은 이름과 후보도). 가격 보내기에서 이 줄들만 받는다
+    items: jsonb("items").$type<StoredItem[]>(),
     usd: numeric("usd", { precision: 10, scale: 6, mode: "number" }),
     rewardEligible: boolean("reward_eligible").notNull().default(false),
     rewardReason: text("reward_reason"),
@@ -361,13 +362,16 @@ export const shelfSubmissions = pgTable(
   ],
 );
 
-// ── 4.5단계: 매대 사진에서 나온, 목록에 없는 술. 사람이 확인한 뒤 products로 옮긴다 ──
+// ── 4.5단계: 매대 사진에서 나온, 목록에 없는 술. 사람이 확인한 뒤 products로 옮긴다 (npm run review:candidates) ──
 export const productCandidates = pgTable(
   "product_candidates",
   {
     id: serial("id").primaryKey(),
     submissionId: uuid("submission_id").references(() => shelfSubmissions.id, { onDelete: "set null" }),
     labelText: text("label_text").notNull(),
+    nameKo: text("name_ko"), // AI가 적은 한국어·영어 이름
+    nameEn: text("name_en"),
+    category: categoryEnum("category"),
     volumeMl: integer("volume_ml"),
     ageYears: integer("age_years"),
     priceYen: integer("price_yen"), // 세금 포함가
@@ -376,6 +380,7 @@ export const productCandidates = pgTable(
     observedOn: date("observed_on", { mode: "string" }).notNull(),
     status: text("status").notNull().default("pending"), // pending / approved / rejected
     productId: text("product_id").references(() => products.id), // 승인한 뒤 이어진 술
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("product_candidates_status_idx").on(t.status)],

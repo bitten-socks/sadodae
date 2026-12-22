@@ -1,33 +1,62 @@
 // [가격 보내기]로 온 줄을 검사한다. 순수 함수 (저장은 store.ts).
 import { inYenRange } from "./judge";
 
+/** 접수 기록(shelf_submissions.items)에 남기는 한 줄 */
+export interface StoredItem {
+  productId: string | null; // 하나로 정한 술
+  yen: number | null; // 세금 포함
+  // 하나로 정하지 못한 줄에만: 보여 준 후보와 읽은 이름
+  choices?: string[];
+  read?: ReadLabel;
+}
+
+export interface ReadLabel {
+  label: string; // 라벨에 적힌 그대로
+  nameKo: string;
+  nameEn: string;
+  category: "whisky" | "sake" | "wine";
+  volumeMl: number | null;
+  ageYears: number | null;
+}
+
 export interface ConfirmLine {
-  productId: string;
+  index: number; // StoredItem의 자리
+  productId: string | null; // null = 목록에 없는 술
   yen: number; // 세금 포함
   userEdited: boolean;
 }
 
+export interface CheckedLines {
+  prices: { productId: string; yen: number; userEdited: boolean }[];
+  /** 목록에 없는 술: 운영자가 확인한 뒤 올린다 (npm run review:candidates) */
+  candidates: { read: ReadLabel; yen: number }[];
+}
+
 /**
- * 그 사진에서 읽은 제품만 받는다.
- * - 고치지 않은 줄: 그 제품에서 읽은 가격 중 하나와 정확히 같아야 한다 (읽지 않은 가격을 끼워 넣지 못하게)
- * - 고친 줄: 읽은 가격 중 하나의 0.5~2배 (가격을 못 읽었으면 상식 범위만)
+ * 그 사진에서 읽은 줄만 받는다.
+ * - 술: 정해진 줄은 그 술만, 후보가 있던 줄은 보여 준 후보 중 하나이거나 "목록에 없음"
+ * - 고치지 않은 가격: 읽은 가격과 정확히 같아야 한다 (읽지 않은 가격을 끼워 넣지 못하게)
+ * - 고친 가격: 읽은 가격의 0.5~2배 (가격을 못 읽었으면 상식 범위만)
  * 하나라도 어긋나면 null. 같은 제품이 여러 줄(상자 유무 등)이면 싼 쪽을 남긴다.
  */
-export function checkConfirmLines(items: { productId: string; yen: number | null }[], lines: ConfirmLine[]): ConfirmLine[] | null {
-  const read = new Map<string, number[]>();
-  for (const i of items) {
-    const list = read.get(i.productId) ?? [];
-    if (i.yen != null) list.push(i.yen);
-    read.set(i.productId, list);
-  }
-  const byProduct = new Map<string, ConfirmLine>();
+export function checkConfirmLines(items: StoredItem[], lines: ConfirmLine[]): CheckedLines | null {
+  const prices = new Map<string, CheckedLines["prices"][number]>();
+  const candidates: CheckedLines["candidates"] = [];
+  const used = new Set<number>();
   for (const l of lines) {
-    const prices = read.get(l.productId);
-    if (!prices || !inYenRange(l.yen)) return null;
-    const ok = l.userEdited ? prices.length === 0 || prices.some((p) => l.yen >= p * 0.5 && l.yen <= p * 2) : prices.includes(l.yen);
-    if (!ok) return null;
-    const prev = byProduct.get(l.productId);
-    if (!prev || l.yen < prev.yen) byProduct.set(l.productId, l);
+    const item = items[l.index];
+    if (!item || used.has(l.index) || !inYenRange(l.yen)) return null;
+    used.add(l.index);
+    const yenOk = l.userEdited ? item.yen == null || (l.yen >= item.yen * 0.5 && l.yen <= item.yen * 2) : item.yen === l.yen;
+    if (!yenOk) return null;
+    if (l.productId == null) {
+      if (item.productId != null || !item.read) return null;
+      candidates.push({ read: item.read, yen: l.yen });
+      continue;
+    }
+    if (item.productId != null ? item.productId !== l.productId : !item.choices?.includes(l.productId)) return null;
+    const prev = prices.get(l.productId);
+    if (!prev || l.yen < prev.yen) prices.set(l.productId, { productId: l.productId, yen: l.yen, userEdited: l.userEdited });
   }
-  return [...byProduct.values()];
+  return { prices: [...prices.values()], candidates };
 }

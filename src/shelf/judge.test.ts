@@ -21,5 +21,5 @@ test("고친 가격으로 판정이 바뀐다 (¥3,218 → ¥32,180)", () => {
 });
 
 test("요약은 지금 판정으로 센다", () => {
-  assert.equal(summarize([{ productId: "a", status: "expensive" }, { productId: "b", status: "fair" }]), "이 매대에서 적정가 1병 · 비싼 편 1병");
+  assert.equal(summarize([{ drink: "a", status: "expensive" }, { drink: "b", status: "fair" }, { drink: "?c", status: "unlisted" }]), "이 매대에서 적정가 1병 · 비싼 편 1병 · 목록에 없는 술 1병");
 });

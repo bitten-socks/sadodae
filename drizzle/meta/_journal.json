@@ -99,6 +99,13 @@
       "when": 1797945422662,
       "tag": "0013_korea_price",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797948063568,
+      "tag": "0014_candidate_names",
+      "breakpoints": true
     }
   ]
 }

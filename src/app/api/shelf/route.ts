@@ -1,23 +1,22 @@
 // 매대 사진 인식 (4단계, spec §4). 브라우저가 줄이거나 나눈 사진 조각만 받는다. 원본·조각은 저장하지 않는다.
-// 순서: 입력 확인 → 하루 한도 → 접수 기록 → Claude 인식(Haiku) → 판정 → 리워드 자격 → 접수 갱신
+// 순서: 입력 확인 → 하루 한도 → 접수 기록 → Claude가 글자·가격 읽기(Haiku) → DB에서 술 찾기 → 판정 → 리워드 자격 → 접수 갱신
 import Anthropic from "@anthropic-ai/sdk";
 import type { NextRequest } from "next/server";
-import catalogJson from "../../../../data/catalog.json";
-import type { CatalogEntry } from "@/catalog/aliases";
 import { getDb } from "@/db/client";
 import { isHash } from "@/shelf/hash";
+import { identifierFor } from "@/shelf/known";
 import { costUsd, recognizeShelf, SHELF_EFFORT, SHELF_MODEL, type ShelfMode } from "@/shelf/recognize";
 import { LIMIT_TEXT, REWARD_REASON_TEXT, rewardDecision, type Capture, type City } from "@/shelf/reward";
 import { earlierHashes, finishSubmission, hashIp, kstToday, openSubmission } from "@/shelf/store";
 import { shelfLabel } from "@/shelf/tiles";
-import { buildVerdicts, outsideText, pricedCount, summarize, type VerdictLine } from "@/shelf/verdict";
-import { getListData } from "@/web/queries";
+import { buildVerdicts, type VerdictLine } from "@/shelf/verdict";
+import { getKnownProducts, getListData } from "@/web/queries";
 
-export const maxDuration = 60;
-/** 함수가 60초에 끊기기 전에 우리가 먼저 멈추고 안내한다 (요청 시작부터, 뒤처리 시간을 남김) */
-const RECOGNIZE_DEADLINE_MS = 52_000;
+/** 병이 30개 넘는 매대는 50초쯤 걸린다 (2026-12-22 실측 최대 52초) */
+export const maxDuration = 120;
+/** 함수가 끊기기 전에 우리가 먼저 멈추고 안내한다 (요청 시작부터, 뒤처리 시간을 남김) */
+const RECOGNIZE_DEADLINE_MS = 100_000;
 
-const catalog = catalogJson as CatalogEntry[];
 const CITIES: City[] = ["fukuoka", "osaka", "tokyo"];
 const MAX_BYTES = 4_000_000; // Vercel 함수 본문 한도(4.5MB) 안
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -25,10 +24,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export interface ShelfResponse {
   submissionId: string;
   mode: ShelfMode;
-  summary: string;
   lines: VerdictLine[];
   photoNote: string;
-  outside: string | null; // 매대 모드: 100종 밖 술이 몇 개쯤인지
   canSave: boolean; // 바로 찍은 사진이고 매장을 알아 가격을 보낼 수 있음
   fxJpy: number; // 1엔 = 몇 원 (화면에서 고친 가격을 다시 판정할 때)
   reward: { eligible: boolean; text: string } | null; // 매대 모드만
@@ -78,12 +75,19 @@ export async function POST(req: NextRequest) {
   if (!opened.ok) return opened.reason === "limit" ? fail(429, LIMIT_TEXT[opened.hit]) : fail(400, "매장을 골라 주세요");
   const { id: submissionId, storeId } = opened;
 
+  // 견줄 술 목록과 가격을 먼저 불러온다. 없으면 AI를 부르지 않는다(비용)
+  const [list, known] = await Promise.all([getListData(city), getKnownProducts()]);
+  if (!list.ok || list.data.fxJpy == null || !known.ok) {
+    await finishSubmission(db, submissionId, { status: "failed" });
+    return fail(503, "가격 정보를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요");
+  }
+
   // ── 인식 ──
   const images = await Promise.all(files.map(async (f, i) => ({ data: Buffer.from(await f.arrayBuffer()).toString("base64"), label: shelfLabel(labels[i]) })));
   const signal = AbortSignal.timeout(Math.max(1000, RECOGNIZE_DEADLINE_MS - (Date.now() - startedAt)));
   let rec: Awaited<ReturnType<typeof recognizeShelf>>;
   try {
-    rec = await recognizeShelf(new Anthropic({ maxRetries: 0 }), { model: SHELF_MODEL, effort: SHELF_EFFORT, images, catalog, mode, signal });
+    rec = await recognizeShelf(new Anthropic({ maxRetries: 0 }), { model: SHELF_MODEL, effort: SHELF_EFFORT, images, brands: known.data.brands, mode, signal });
   } catch (e) {
     console.error("shelf recognize", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
     await finishSubmission(db, submissionId, { status: "failed" });
@@ -97,39 +101,36 @@ export async function POST(req: NextRequest) {
   }
 
   // ── 판정 ──
-  const list = await getListData(city);
-  if (!list.ok || list.data.fxJpy == null) {
-    await finishSubmission(db, submissionId, { status: "failed", usd });
-    return fail(503, "가격 정보를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요");
-  }
+  const identify = identifierFor(known.data.known);
   const byId = new Map(list.data.items.map((p) => [p.id, p]));
-  const lines = buildVerdicts(rec.result.items, byId, list.data.fxJpy);
-  const priced = pricedCount(lines);
+  const { lines, items, count, pricedCount } = buildVerdicts(
+    rec.result.items.map((item) => ({ item, found: identify(item) })),
+    byId,
+    list.data.fxJpy,
+  );
 
   let reward: ShelfResponse["reward"] = null;
   let decision: ReturnType<typeof rewardDecision> | null = null;
   if (mode === "shelf") {
     const earlier = await earlierHashes(db, { deviceId, day, exceptId: submissionId });
-    decision = rewardDecision({ mode, capture, inCity, pricedCount: priced, hash: imageHash, earlierHashes: earlier });
+    decision = rewardDecision({ mode, capture, inCity, pricedCount, hash: imageHash, earlierHashes: earlier });
     reward = { eligible: decision.eligible, text: REWARD_REASON_TEXT[decision.reason] };
   }
   await finishSubmission(db, submissionId, {
     status: "ok",
     usd,
-    recognizedCount: new Set(lines.map((l) => l.productId)).size,
-    pricedCount: priced,
+    recognizedCount: count,
+    pricedCount,
     rewardEligible: decision?.eligible ?? false,
     rewardReason: decision?.reason ?? null,
-    items: lines.map((l) => ({ productId: l.productId, yen: l.yen })),
+    items,
   });
 
   const body: ShelfResponse = {
     submissionId,
     mode,
-    summary: summarize(lines),
     lines,
     photoNote: rec.result.photo_note,
-    outside: mode === "shelf" ? outsideText(rec.result.tag_count, lines) : null,
     canSave: capture === "live" && storeId != null && lines.some((l) => l.yen != null),
     fxJpy: list.data.fxJpy,
     reward,

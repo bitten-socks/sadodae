@@ -4,6 +4,7 @@ import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { cacheLife } from "next/cache";
 import { getDb } from "@/db/client";
 import { fairPrices, fairStorePrices, products } from "@/db/schema";
+import { loadKnown } from "@/shelf/known";
 import { isCity, type City, type Place, type Domestic, type JapanBest, type ListItem } from "./pricing";
 
 const CITY_IDS: City[] = ["fukuoka", "osaka", "tokyo"];
@@ -20,6 +21,21 @@ async function uncachedError<T>(p: Promise<LoadResult<T>>): Promise<LoadResult<T
 export const getListData = (place: Place) => uncachedError(cachedListData(place));
 export const getProductDetail = (id: string, place: Place) => uncachedError(cachedProductDetail(id, place));
 export const getLatestFx = () => uncachedError(cachedLatestFx());
+export const getKnownProducts = () => uncachedError(cachedKnownProducts());
+
+/** 사진에서 읽은 이름을 견줄 술 목록 (src/shelf/known.ts) */
+async function cachedKnownProducts(): Promise<LoadResult<Awaited<ReturnType<typeof loadKnown>>>> {
+  "use cache";
+  cacheLife("hours");
+  const db = getDb();
+  if (!db) return { ok: false, reason: "no_db" };
+  try {
+    return { ok: true, data: await loadKnown(db) };
+  } catch (err) {
+    console.error("getKnownProducts failed", err);
+    throw err;
+  }
+}
 
 export type LoadResult<T> = { ok: true; data: T } | { ok: false; reason: "no_db" | "error" };
 

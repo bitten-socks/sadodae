@@ -1,4 +1,4 @@
-// 매대 사진에서 읽은 가격 중 사용자가 확인한 것만 저장한다 (prices.kind = shelf). 접수당 한 번.
+// 매대 사진에서 읽은 가격 중 사용자가 확인한 것만 저장한다 (prices.kind = shelf, 목록에 없는 술은 product_candidates). 접수당 한 번.
 import type { NextRequest } from "next/server";
 import { getDb } from "@/db/client";
 import type { ConfirmLine } from "@/shelf/confirmLines";
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     !UUID.test(body.deviceId) ||
     !lines ||
     lines.length > 60 ||
-    !lines.every((l) => typeof l?.productId === "string" && typeof l.yen === "number" && typeof l.userEdited === "boolean")
+    !lines.every((l) => Number.isInteger(l?.index) && (l.productId === null || typeof l.productId === "string") && typeof l.yen === "number" && typeof l.userEdited === "boolean")
   ) {
     return Response.json({ error: "요청 형식이 맞지 않아요" }, { status: 400 });
   }

@@ -6,7 +6,7 @@ import type { ShelfMode } from "./recognize";
 export type City = "fukuoka" | "osaka" | "tokyo";
 export type Capture = "live" | "file";
 
-/** 리워드 자격에 필요한 "가격까지 읽힌 100종 제품" 수 (spec §4-2 예시값, 2026-12-21 초기값) */
+/** 리워드 자격에 필요한 "가격까지 읽힌 서로 다른 술" 수. 목록에 없는 술도 센다 (spec §4-2, 2026-12-22) */
 export const MIN_PRICED_FOR_REWARD = 5;
 /** 이 거리(비트) 이하면 비슷한 사진으로 본다 */
 export const SIMILAR_HASH_DISTANCE = 10;
@@ -37,7 +37,7 @@ export interface RewardInput {
   mode: ShelfMode;
   capture: Capture;
   inCity: boolean | null;
-  pricedCount: number; // 가격까지 읽힌 100종 제품 수(같은 제품은 한 번)
+  pricedCount: number; // 가격까지 읽힌 서로 다른 술 수
   hash: string | null;
   /** 같은 기기가 그날 이미 낸 사진들의 지문 (매장 이름은 자유롭게 적을 수 있어 매장으로 나누지 않는다) */
   earlierHashes: string[];
@@ -51,7 +51,7 @@ export const REWARD_REASON_TEXT: Record<RewardReason, string> = {
   not_live: "앨범에서 고른 사진은 적립 대상이 아니에요. 카메라로 바로 찍어 주세요",
   no_location: "위치 확인을 허용해야 적립돼요",
   outside_city: "고른 도시 밖에서 찍은 사진은 적립되지 않아요",
-  too_few: `인기 100종이 ${MIN_PRICED_FOR_REWARD}병 이상 가격과 함께 보여야 적립돼요`,
+  too_few: `서로 다른 술 ${MIN_PRICED_FOR_REWARD}병 이상의 가격이 읽혀야 적립돼요`,
   no_hash: "사진 확인 정보를 받지 못해 적립되지 않아요. 다시 찍어 주세요",
   similar_photo: "오늘 비슷한 사진을 이미 찍었어요",
 };

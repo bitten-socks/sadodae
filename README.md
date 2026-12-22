@@ -25,6 +25,7 @@ npm run dev                  # http://localhost:3000/catalog
 | `npm test` | 표기 정규화·매칭·카탈로그 데이터 검사 |
 | `npm run typecheck` | 타입 검사 |
 | `npm run lint` | 린트 |
+| `npm run review:candidates` | 매대 사진에서 나온, 목록에 없는 술 확인·승인 |
 | `npm run db:generate` | `src/db/schema.ts`를 바꾼 뒤 마이그레이션 SQL 만들기 |
 
 ## 폴더

@@ -13,8 +13,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import type { CatalogEntry } from "../src/catalog/aliases";
 import { parseManualCsv } from "../src/collectors/manual";
-import { altPricesFromNote, judgePrice, scoreStore, type TruthRow } from "../src/shelf/evaluate";
-import { costUsd, recognizeShelf, taxIncludedYen, type Effort, type ShelfItem, type ShelfModel } from "../src/shelf/recognize";
+import { altPricesFromNote, judgePrice, scoreStore, type FoundItem, type TruthRow } from "../src/shelf/evaluate";
+import { alignTax, costUsd, recognizeShelf, taxIncludedYen, type Effort, type ShelfItem, type ShelfModel } from "../src/shelf/recognize";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { identifierFor, loadKnown } from "../src/shelf/known";
 import { prepareCrop, prepareJpeg, prepareTiles, SIZES } from "./shelf-image";
 
 config({ path: ".env.local" });
@@ -100,6 +103,31 @@ function loadTruth(): { truth: Map<string, TruthRow[]>; count: number } {
   return { truth, count: rows.length };
 }
 
+/** 견줄 술 목록은 DB에서 (읽기만). main에서 한 번 채운다 */
+let identify: ReturnType<typeof identifierFor>;
+let brands: string[] = [];
+async function loadProducts() {
+  if (!process.env.DATABASE_URL) throw new Error(".env.local 에 DATABASE_URL 이 없습니다");
+  const sql = postgres(process.env.DATABASE_URL, { prepare: false, max: 1 });
+  try {
+    const k = await loadKnown(drizzle(sql) as never);
+    identify = identifierFor(k.known);
+    brands = k.brands;
+    console.log(`견줄 술 ${k.known.length}종, 브랜드 ${brands.length}개`);
+  } finally {
+    await sql.end();
+  }
+}
+const withFound = (items: ShelfItem[]): (ShelfItem & FoundItem)[] => items.map((i) => ({ ...i, found: identify(i) }));
+
+/** 읽은 줄마다 무엇으로 찾았는지 (정답이 없는 술도 눈으로 확인하게) */
+function foundLines(f: string, items: ShelfItem[]): string[] {
+  return withFound(items).map((i) => {
+    const r = i.found;
+    return `- ${f.slice(-9, -4)} ${i.name_ja} / ${i.name_ko} [${i.category} ${i.age_years ?? "-"} ${i.volume_ml ?? "-"}] ¥${taxIncludedYen(i) ?? "-"} ${i.confidence} → ${r.kind === "match" ? r.id : r.kind === "choose" ? `후보 ${r.ids.join(", ")}` : "모름"}`;
+  });
+}
+
 interface PhotoResult {
   f: string;
   items: ShelfItem[];
@@ -110,38 +138,50 @@ interface PhotoResult {
 
 /** 한 모델·크기 묶음을 채점해 표 한 줄과 상세 줄들을 돌려준다 */
 function score(model: string, size: string, results: PhotoResult[], truth: Map<string, TruthRow[]>) {
-  const byStore = new Map<string, ShelfItem[]>();
-  for (const r of results) byStore.set(storeOf(r.f), [...(byStore.get(storeOf(r.f)) ?? []), ...r.items]);
-  let found = 0, exact = 0, total = 0, extras = 0;
+  const byStore = new Map<string, FoundItem[]>();
+  for (const r of results) byStore.set(storeOf(r.f), [...(byStore.get(storeOf(r.f)) ?? []), ...withFound(r.items)]);
+  let found = 0, offered = 0, exact = 0, total = 0, extras = 0;
   const lines = [`## ${model} / ${size}`, ""];
   for (const [store, t] of truth) {
     const s = scoreStore(t, byStore.get(store) ?? []);
     found += s.found;
+    offered += s.offered;
     exact += s.exact;
     total += s.total;
     extras += new Set(s.extras.map((x) => x.productId)).size;
     lines.push(`### ${store}: 찾음 ${s.found}/${s.total}, 가격 정확 ${s.exact}/${s.total}`, "");
-    for (const c of s.checks) if (c.verdict !== "exact") lines.push(`- ${c.productId}: 정답 ¥${c.truth}, 읽음 ${c.readPrices.map((p) => `¥${p}`).join(", ") || "-"} (${c.found ? c.verdict : "못 찾음"})`);
+    for (const c of s.checks) if (c.verdict !== "exact") lines.push(`- ${c.productId}: 정답 ¥${c.truth}, 읽음 ${c.readPrices.map((p) => `¥${p}`).join(", ") || "-"} (${c.found ? c.verdict : c.offered ? "후보에 있음" : "못 찾음"})`);
     if (s.extras.length) lines.push(`- 정답 밖: ${s.extras.map((x) => `${x.productId} ${x.price != null ? `¥${x.price}` : "-"}(${x.confidence})`).join(", ")}`);
     lines.push("");
   }
+  lines.push("### 읽은 줄", "", ...results.flatMap((r) => foundLines(r.f, r.items)), "");
   const ok = results.filter((r) => r.ok);
   const avgUsd = ok.reduce((a, r) => a + r.usd, 0) / (ok.length || 1);
   const avgMs = ok.reduce((a, r) => a + r.ms, 0) / (ok.length || 1);
-  const row = `| ${model} | ${size} | ${found}/${total} | ${exact}/${total} | ${extras}종 | $${avgUsd.toFixed(4)} (약 ${Math.round(avgUsd * KRW_PER_USD)}원) | ${avgMs ? `${(avgMs / 1000).toFixed(1)}s` : "-"} | ${results.length - ok.length} |`;
+  const row = `| ${model} | ${size} | ${found}/${total} | ${offered} | ${exact}/${total} | ${extras}종 | $${avgUsd.toFixed(4)} (약 ${Math.round(avgUsd * KRW_PER_USD)}원) | ${avgMs ? `${(avgMs / 1000).toFixed(1)}s` : "-"} | ${results.length - ok.length} |`;
   return { row, lines };
 }
 
-const TABLE_HEAD = ["| 모델 | 크기 | 찾음 | 가격 정확 | 정답 밖 항목 | 장당 비용 | 장당 시간 | 실패 |", "|---|---|---|---|---|---|---|---|"];
+const TABLE_HEAD = ["| 모델 | 크기 | 찾음 | 후보에만 있음 | 가격 정확 | 정답 밖 항목 | 장당 비용 | 장당 시간 | 실패 |", "|---|---|---|---|---|---|---|---|---|"];
 
 function rescore(dir: string) {
   const { truth, count } = loadTruth();
+  const singles = readdirSync(dir).filter((x) => /_s(?:lo|hi)_c\d+\.jpg\.json$/.test(x));
+  if (singles.length > 0) {
+    const res = singles.map((f) => {
+      const j = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      return judgeSingle(j.crop, truthOf(truth, j.crop), j.result?.items ?? null, j.usd ?? 0, j.ms ?? 0);
+    });
+    const { row, lines } = scoreSingle("다시 채점", singles[0].split("_")[1], res);
+    writeFileSync(join(dir, "rescore.md"), [...SINGLE_HEAD, row, "", ...lines].join("\n"));
+    return console.log([...SINGLE_HEAD, row, "", ...lines].join("\n"));
+  }
   const groups = new Map<string, PhotoResult[]>();
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".jpg.json"))) {
     const j = JSON.parse(readFileSync(join(dir, f), "utf8"));
     const key = f.split("_").slice(0, 2).join(" / "); // <model>_<size>_<file>
     const list = groups.get(key) ?? [];
-    list.push({ f: j.file, items: j.result?.items ?? [], usd: j.usd ?? 0, ms: j.ms ?? 0, ok: j.result != null });
+    list.push({ f: j.file, items: alignTax(j.result?.items ?? []), usd: j.usd ?? 0, ms: j.ms ?? 0, ok: j.result != null });
     groups.set(key, list);
   }
   const table = [...TABLE_HEAD];
@@ -157,9 +197,34 @@ function rescore(dir: string) {
   console.log(table.join("\n"));
 }
 
+const SINGLE_HEAD = ["| 모델 | 크기 | 제품 맞힘 | 후보에만 있음 | 가격 정확 | 다른 제품으로 정함 | 장당 비용 | 장당 시간 | 실패 |", "|---|---|---|---|---|---|---|---|---|"];
+function truthOf(truth: Map<string, TruthRow[]>, c: Crop): TruthRow {
+  const t = truth.get(c.store)?.find((x) => x.productId === c.product);
+  if (!t) throw new Error(`정답 없음: ${c.store} ${c.product}`);
+  return t;
+}
+/** 단품 한 장 채점. items가 null이면 실패 */
+function judgeSingle(c: Crop, t: TruthRow, items: ShelfItem[] | null, usd: number, ms: number) {
+  const all = withFound(items ?? []);
+  const mine = all.filter((x) => x.found.kind === "match" && x.found.id === c.product);
+  const read = mine.map(taxIncludedYen).filter((p): p is number => p != null);
+  const offered = mine.length === 0 && all.some((x) => x.found.kind === "choose" && x.found.ids.includes(c.product));
+  const verdict = items == null ? "오류" : mine.length ? judgePrice(t, read) : offered ? "후보에 있음" : "못 찾음";
+  const wrong = all.some((x) => x.found.kind === "match" && x.found.id !== c.product);
+  return { c, ok: items != null, found: mine.length > 0, offered, exact: verdict === "exact", verdict, read, wrong, items: items ?? [], usd, ms, truth: t.price };
+}
+function scoreSingle(model: string, size: string, res: ReturnType<typeof judgeSingle>[]) {
+  const ok = res.filter((r) => r.ok);
+  const avg = (k: "usd" | "ms") => ok.reduce((a, r) => a + r[k], 0) / (ok.length || 1);
+  const n = res.length;
+  const count = (f: (r: (typeof res)[number]) => boolean) => res.filter(f).length;
+  const row = `| ${model} | ${size} | ${count((r) => r.found)}/${n} | ${count((r) => r.offered)} | ${count((r) => r.exact)}/${n} | ${count((r) => r.wrong)}장 | $${avg("usd").toFixed(4)} (약 ${(avg("usd") * KRW_PER_USD).toFixed(1)}원) | ${(avg("ms") / 1000).toFixed(1)}s | ${n - ok.length} |`;
+  const lines = res.flatMap((r) => [`- ${r.exact ? "✓" : "✗"} ${r.c.product} (${r.c.store}${r.c.hard ? `, ${r.c.hard}` : ""}): 정답 ¥${r.truth}, 읽음 ${r.read.map((p) => `¥${p}`).join(", ") || "-"} (${r.verdict})`, ...foundLines(r.c.file, r.items).map((l) => `  ${l}`)]);
+  return { row, lines };
+}
+
 /** 단품 실측: 잘라 낸 병마다 한 번씩 부르고, 그 병을 맞혔는지·가격이 맞는지 본다 */
 async function runSingle(opt: ReturnType<typeof parseArgs>) {
-  const catalog = JSON.parse(readFileSync("data/catalog.json", "utf8")) as CatalogEntry[];
   const { truth, count } = loadTruth();
   const crops = (JSON.parse(readFileSync(CROPS_JSON, "utf8")).crops as Crop[]).slice(0, opt.limit);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
@@ -192,40 +257,31 @@ async function runSingle(opt: ReturnType<typeof parseArgs>) {
   }
   if (!process.env.ANTHROPIC_API_KEY) throw new Error(".env.local 에 ANTHROPIC_API_KEY 가 없습니다");
   const client = new Anthropic();
-  const table = ["| 모델 | 크기 | 제품 맞힘 | 가격 정확 | 다른 제품도 보고 | 장당 비용 | 장당 시간 | 실패 |", "|---|---|---|---|---|---|---|---|"];
+  const table = [...SINGLE_HEAD];
   const lines: string[] = [];
   for (const model of opt.models) {
     for (const size of opt.sizes) {
       const run = async (i: number) => {
         const c = crops[i]!;
-        const t = truth.get(c.store)?.find((x) => x.productId === c.product);
-        if (!t) throw new Error(`정답 없음: ${c.store} ${c.product}`);
+        const t = truthOf(truth, c);
         try {
-          const r = await recognizeShelf(client, { model, effort: opt.effort, images: [{ data: prepared.get(`${size}/${i}`)!.data }], catalog, mode: "single" });
+          const r = await recognizeShelf(client, { model, effort: opt.effort, images: [{ data: prepared.get(`${size}/${i}`)!.data }], brands, mode: "single" });
           const usd = costUsd(model, r.usage);
           writeFileSync(join(outDir, `${model}_${size}_${name(i)}.json`), JSON.stringify({ crop: c, ...r, usd }, null, 2));
-          const items = r.result?.items ?? [];
-          const mine = items.filter((x) => x.product_id === c.product);
-          const read = mine.map(taxIncludedYen).filter((p): p is number => p != null);
-          const verdict = mine.length ? judgePrice(t, read) : "못 찾음";
-          const others = items.filter((x) => x.product_id !== c.product).map((x) => `${x.product_id} ¥${taxIncludedYen(x) ?? "-"}(${x.confidence})`);
-          console.log(`${model} ${size} ${name(i)} ${c.product}: ${verdict} ${read.join(",")} ${usd.toFixed(4)} ${(r.ms / 1000).toFixed(1)}s`);
-          return { c, ok: r.result != null, found: mine.length > 0, exact: verdict === "exact", verdict, read, others, usd, ms: r.ms, truth: t.price };
+          const j = judgeSingle(c, t, r.result?.items ?? null, usd, r.ms);
+          console.log(`${model} ${size} ${name(i)} ${c.product}: ${j.verdict} ${j.read.join(",")} ${usd.toFixed(4)} ${(r.ms / 1000).toFixed(1)}s`);
+          return j;
         } catch (e) {
           console.error(`${model} ${size} ${name(i)}: 오류 ${e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : String(e)}`);
-          return { c, ok: false, found: false, exact: false, verdict: "오류", read: [] as number[], others: [] as string[], usd: 0, ms: 0, truth: t.price };
+          return judgeSingle(c, t, null, 0, 0);
         }
       };
       const idx = crops.map((_, i) => i);
       const first = idx.length ? [await run(0)] : [];
       const res = [...first, ...(await pool(idx.slice(1), opt.concurrency, run))];
-      const ok = res.filter((r) => r.ok);
-      const avg = (k: "usd" | "ms") => ok.reduce((a, r) => a + r[k], 0) / (ok.length || 1);
-      const n = res.length;
-      table.push(`| ${model} | ${size} | ${res.filter((r) => r.found).length}/${n} | ${res.filter((r) => r.exact).length}/${n} | ${res.filter((r) => r.others.length).length}장 | ${avg("usd").toFixed(4)} (약 ${(avg("usd") * KRW_PER_USD).toFixed(1)}원) | ${(avg("ms") / 1000).toFixed(1)}s | ${n - ok.length} |`);
-      lines.push(`## ${model} / ${size}`, "");
-      for (const r of res) if (!r.exact || r.others.length) lines.push(`- ${r.c.product} (${r.c.store}${r.c.hard ? `, ${r.c.hard}` : ""}): 정답 ¥${r.truth}, 읽음 ${r.read.map((p) => `¥${p}`).join(", ") || "-"} (${r.verdict})${r.others.length ? `, 다른 제품: ${r.others.join(", ")}` : ""}`);
-      lines.push("");
+      const s = scoreSingle(model, size, res);
+      table.push(s.row);
+      lines.push(`## ${model} / ${size}`, "", ...s.lines, "");
     }
   }
   const summary = [`# 단품 실측 ${stamp}`, "", `단품 ${crops.length}장(${CROPS_JSON}), effort ${opt.effort}, 정답 ${count}건 중`, "", ...table, "", ...lines].join("\n");
@@ -235,9 +291,9 @@ async function runSingle(opt: ReturnType<typeof parseArgs>) {
 
 async function main() {
   const opt = parseArgs(process.argv.slice(2));
+  await loadProducts();
   if (opt.rescore) return rescore(opt.rescore);
   if (opt.sizes[0]?.startsWith("s")) return runSingle(opt);
-  const catalog = JSON.parse(readFileSync("data/catalog.json", "utf8")) as CatalogEntry[];
   const { truth, count } = loadTruth();
 
   const files = readdirSync(PHOTO_DIR).filter((f) => f.endsWith(".jpg")).sort().slice(0, opt.limit);
@@ -286,7 +342,7 @@ async function main() {
       const run = async (f: string): Promise<PhotoResult> => {
         const img = prepared.get(`${size}/${f}`)!;
         try {
-          const r = await recognizeShelf(client, { model, effort: opt.effort, images: img.images, catalog });
+          const r = await recognizeShelf(client, { model, effort: opt.effort, images: img.images, brands });
           const usd = costUsd(model, r.usage);
           writeFileSync(join(outDir, `${model}_${size}_${f}.json`), JSON.stringify({ file: f, store: storeOf(f), ...r, usd }, null, 2));
           console.log(`${model} ${size} ${f}: ${r.result?.items.length ?? "실패"}개, $${usd.toFixed(4)}, ${(r.ms / 1000).toFixed(1)}s, stop=${r.stopReason}`);
