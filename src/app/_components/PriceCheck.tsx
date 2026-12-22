@@ -1,38 +1,11 @@
 "use client";
 
 // 매대 가격을 입력하면 국내 대비 몇 % 싼지 바로 보여 주고 담을 수 있게 한다 (관점 ①).
-// ₩로 바꾸면 한국 매장 가격을 국내 참고가·일본 면세가와 비교한다. 담기는 일본 면세 한도용이라 ₩에서는 숨긴다 (spec §3-0).
-import { useId, useState, useSyncExternalStore } from "react";
+// 한국에서 살 때(korea)는 원으로 적은 가격을 국내 참고가·일본 면세가와 비교한다. 담기는 일본 면세 한도용이라 숨긴다 (spec §3-0).
+import { useId, useState } from "react";
 import { checkKrwPrice, checkShelfPrice, fmtKrwShort, fmtPct } from "@/web/pricing";
 import { useCart } from "./cart";
 import { PriceCompare } from "./PriceCompare";
-
-type Currency = "JPY" | "KRW";
-const CURRENCY_KEY = "sadodae:currency:v1";
-const listeners = new Set<() => void>();
-let current: Currency | null = null; // 저장이 막힌 브라우저에서도 이번 화면에서는 유지
-
-/** 고른 통화는 모든 카드에 함께 적용하고 이 기기에 기억한다 (한국 매장에서 카드마다 바꾸지 않게). */
-function readCurrency(): Currency {
-  if (current) return current;
-  try {
-    current = window.localStorage.getItem(CURRENCY_KEY) === "KRW" ? "KRW" : "JPY";
-  } catch {
-    current = "JPY";
-  }
-  return current;
-}
-function setCurrency(c: Currency) {
-  current = c;
-  try {
-    window.localStorage.setItem(CURRENCY_KEY, c);
-  } catch {}
-  listeners.forEach((l) => l());
-}
-function subscribeCurrency(cb: () => void) {
-  listeners.add(cb);
-  return () => void listeners.delete(cb);
-}
 
 interface Props {
   productId: string;
@@ -41,13 +14,12 @@ interface Props {
   domesticKrw: number | null;
   japanKrw?: number | null; // 고른 도시의 일본 면세가(원화)
   fxJpy: number;
+  korea?: boolean;
 }
 
-export function PriceCheck({ productId, nameKo, volumeMl, domesticKrw, japanKrw = null, fxJpy }: Props) {
+export function PriceCheck({ productId, nameKo, volumeMl, domesticKrw, japanKrw = null, fxJpy, korea: won = false }: Props) {
   const id = useId();
   const { add } = useCart();
-  const currency = useSyncExternalStore(subscribeCurrency, readCurrency, () => "JPY" as const);
-  const won = currency === "KRW";
   const [raw, setRaw] = useState("");
   const [taxIncluded, setTaxIncluded] = useState(true);
   const [added, setAdded] = useState(false);
@@ -66,30 +38,9 @@ export function PriceCheck({ productId, nameKo, volumeMl, domesticKrw, japanKrw 
 
   return (
     <div className="mt-3 rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900">
-      <div className="flex items-center justify-between">
-        <label htmlFor={id} className="text-xs text-neutral-600 dark:text-neutral-400">
-          {won ? "한국 매장 가격 입력" : "매대 가격 입력"}
-        </label>
-        <div className="flex overflow-hidden rounded-md border border-neutral-300 text-xs dark:border-neutral-700">
-          {(["JPY", "KRW"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={currency === v}
-              aria-label={v === "JPY" ? "엔화로 입력" : "원화로 입력"}
-              onClick={() => {
-                if (v === currency) return;
-                setCurrency(v);
-                setRaw("");
-                setAdded(false);
-              }}
-              className={`px-3 py-1.5 ${currency === v ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" : ""}`}
-            >
-              {v === "JPY" ? "¥ 일본" : "₩ 한국"}
-            </button>
-          ))}
-        </div>
-      </div>
+      <label htmlFor={id} className="text-xs text-neutral-600 dark:text-neutral-400">
+        {won ? "한국 매장 가격 입력 (원)" : "일본 매대 가격 입력 (엔)"}
+      </label>
       <div className="mt-1 flex items-center gap-2">
         <div className="flex flex-1 items-center rounded-md border border-neutral-300 bg-white px-2 dark:border-neutral-700 dark:bg-neutral-950">
           <span className="text-neutral-500">{won ? "₩" : "¥"}</span>

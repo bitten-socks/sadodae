@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import type { ShelfMode } from "@/shelf/recognize";
-import type { City } from "@/shelf/reward";
+import { resolvePlace } from "@/web/place";
+import { Notice } from "../_components/ui";
 import { ShelfApp } from "./ShelfApp";
 
 // 4단계: 매대 사진으로 바로 판정 (spec §4). 사진 원본은 저장하지 않는다.
@@ -25,7 +26,11 @@ export default function ShelfPage({ searchParams }: { searchParams: Promise<Quer
 
 async function Body({ searchParams }: { searchParams: Promise<Query> }) {
   const q = await searchParams;
-  const city: City = q.city === "osaka" || q.city === "tokyo" ? q.city : "fukuoka";
+  const { place } = await resolvePlace(q.city);
+  // 한국 가격표(원) 인식은 4.6단계. 지금 찍으면 원을 엔으로 읽을 수 있어 막는다
+  if (place === "korea") {
+    return <Notice title="한국 가격표 사진은 준비 중이에요" body="목록에서 술을 찾아 매장 가격을 원으로 적으면 바로 비교해 드려요. 일본에 계시면 목록 오른쪽 위에서 도시를 골라 주세요." />;
+  }
   const mode: ShelfMode = q.mode === "shelf" ? "shelf" : "single";
-  return <ShelfApp initialCity={city} initialMode={mode} />;
+  return <ShelfApp initialCity={place} initialMode={mode} />;
 }

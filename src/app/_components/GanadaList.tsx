@@ -2,11 +2,11 @@
 
 // 가나다 목록 + 오른쪽 조절바. 글자마다 브랜드 줄이 있어 누르면 그 브랜드로 간다.
 import type { LetterSection } from "@/web/ganada";
-import type { CardItem, City } from "@/web/pricing";
+import type { CardItem, Place } from "@/web/pricing";
 import { GanadaBar, jumpTo, letterAnchor } from "./GanadaBar";
 import { ProductCard } from "./ProductCard";
 
-export function GanadaList({ sections, fxJpy, today, city }: { sections: LetterSection<CardItem>[]; fxJpy: number | null; today: string; city: City }) {
+export function GanadaList({ sections, fxJpy, today, place }: { sections: LetterSection<CardItem>[]; fxJpy: number | null; today: string; place: Place }) {
   return (
     <>
       <GanadaBar letters={sections.map((s) => s.letter)} />
@@ -33,7 +33,7 @@ export function GanadaList({ sections, fxJpy, today, city }: { sections: LetterS
             <ul className="flex flex-col gap-2">
               {s.brands.flatMap((b, i) =>
                 b.items.map((item, n) => (
-                  <ProductCard key={item.id} item={item} fxJpy={fxJpy} today={today} city={city} anchor={n === 0 ? `${letterAnchor(s.letter)}-${i}` : undefined} />
+                  <ProductCard key={item.id} item={item} fxJpy={fxJpy} today={today} place={place} anchor={n === 0 ? `${letterAnchor(s.letter)}-${i}` : undefined} />
                 )),
               )}
             </ul>

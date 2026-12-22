@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { CartBar } from "./_components/CartBar";
-import { CitySelect } from "./_components/CitySelect";
 import { GanadaList } from "./_components/GanadaList";
+import { PlaceQuestion, PlaceSelect } from "./_components/PlaceSelect";
 import { ProductCard } from "./_components/ProductCard";
 import { ScrollTopOnChange } from "./_components/ScrollTopOnChange";
 import { Chip, loadFailNotice, Notice } from "./_components/ui";
 import { brandLabeler, groupByLetter } from "@/web/ganada";
+import { resolvePlace } from "@/web/place";
 import { getListData } from "@/web/queries";
-import { BANDS, CATEGORIES, filterItems, parseFilter, sortItems, SORTS, toCard, type City, type ListFilter } from "@/web/pricing";
+import { BANDS, CATEGORIES, filterItems, parseFilter, sortItems, SORTS, toCard, type ListFilter, type Place } from "@/web/pricing";
 
 // 메인: 눈앞의 술을 오른쪽 가나다 조절바로 찾는 국내 가격표 (spec §3-0, 2026-12-22 사용자 결정)
 type Query = { c?: string; band?: string; sort?: string; city?: string };
@@ -24,12 +25,12 @@ export default function Home({ searchParams }: { searchParams: Promise<Query> })
   );
 }
 
-function hrefWith(f: ListFilter & { city: City }, patch: Partial<Record<"c" | "band" | "sort" | "city", string | null>>): string {
+function hrefWith(f: ListFilter & { place: Place }, patch: Partial<Record<"c" | "band" | "sort" | "city", string | null>>): string {
   const q: Record<string, string | null> = {
     c: f.category,
     band: f.band ? String(f.band) : null,
     sort: f.sort === "name" ? null : f.sort,
-    city: f.city === "fukuoka" ? null : f.city,
+    city: f.place, // 기억해 둔 장소보다 주소가 우선이라 늘 적는다
     ...patch,
   };
   const s = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1])).toString();
@@ -37,8 +38,11 @@ function hrefWith(f: ListFilter & { city: City }, patch: Partial<Record<"c" | "b
 }
 
 async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
-  const f = parseFilter(await searchParams);
-  const res = await getListData(f.city);
+  const q = await searchParams;
+  const { place, chosen } = await resolvePlace(q.city);
+  const f = { ...parseFilter(q), place };
+  const korea = place === "korea";
+  const res = await getListData(place);
   if (!res.ok) return loadFailNotice(res.reason);
   const { items, fxJpy, fxUsd, computedOn } = res.data;
   const { shown, hiddenWines } = filterItems(items, f);
@@ -47,6 +51,7 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
   return (
     <>
       <ScrollTopOnChange watch={`${f.category}|${f.band}|${f.sort}`} />
+      {!chosen && <PlaceQuestion japan={hrefWith(f, { city: "fukuoka" })} korea={hrefWith(f, { city: "korea" })} />}
       <nav aria-label="목록 고르기" className="sticky top-0 z-20 -mx-4 space-y-1.5 bg-background/95 px-4 py-2 backdrop-blur">
         <div className="flex items-center gap-1.5">
           <Chip replace href={hrefWith(f, { c: null })} active={!f.category}>
@@ -57,9 +62,14 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
               {c.label}
             </Chip>
           ))}
-          <CitySelect
-            city={f.city}
-            hrefs={{ fukuoka: hrefWith(f, { city: null }), osaka: hrefWith(f, { city: "osaka" }), tokyo: hrefWith(f, { city: "tokyo" }) }}
+          <PlaceSelect
+            place={place}
+            hrefs={{
+              fukuoka: hrefWith(f, { city: "fukuoka" }),
+              osaka: hrefWith(f, { city: "osaka" }),
+              tokyo: hrefWith(f, { city: "tokyo" }),
+              korea: hrefWith(f, { city: "korea" }),
+            }}
           />
         </div>
         <div className="-mr-4 flex gap-1.5 overflow-x-auto pr-4 [scrollbar-width:none]">
@@ -88,12 +98,12 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
           }))}
           fxJpy={fxJpy}
           today={today}
-          city={f.city}
+          place={place}
         />
       ) : (
         <ul className="mt-2 flex flex-col gap-2">
           {sortItems(shown, f.sort).map((i) => (
-            <ProductCard key={i.id} item={toCard(i)} fxJpy={fxJpy} today={today} city={f.city} />
+            <ProductCard key={i.id} item={toCard(i)} fxJpy={fxJpy} today={today} place={place} />
           ))}
         </ul>
       )}
@@ -112,11 +122,15 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
         )}
         <p>국내 가격: 신라면세점 온라인몰(비회원가)·직접 조사 / 일본 가격: 직접 조사·매대 사진 / 환율: 유럽중앙은행(Frankfurter)</p>
         <p>
-          국내 참고가는 저희가 확인한 국내 가격이고, 더 싼 곳이 있을 수 있어요. 제안가는 국내 참고가보다 20% 싼 가격이에요(일본 면세가 기준, 매대 표시는 세금 포함으로 환산). 가격은 바뀔 수 있으니 매장에서 다시 확인하세요.
+          국내 참고가는 저희가 확인한 국내 가격이고, 더 싼 곳이 있을 수 있어요.{" "}
+          {korea
+            ? "일본 면세가는 후쿠오카·오사카·도쿄에서 확인된 가격 중 가장 싼 것을 원화로 바꾼 값이에요. "
+            : "제안가는 국내 참고가보다 20% 싼 가격이에요(일본 면세가 기준, 매대 표시는 세금 포함으로 환산). "}
+          가격은 바뀔 수 있으니 매장에서 다시 확인하세요.
         </p>
       </footer>
 
-      {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />}
+      {!korea && fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />}
     </>
   );
 }

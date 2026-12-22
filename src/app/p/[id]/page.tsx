@@ -6,17 +6,18 @@ import { BackLink } from "../../_components/BackLink";
 import { CartBar } from "../../_components/CartBar";
 import { PriceCheck } from "../../_components/PriceCheck";
 import { Chip, LineChart, loadFailNotice, parseImageSource, Thumb } from "../../_components/ui";
+import { resolvePlace } from "@/web/place";
 import { getProductDetail, type AreaSummary, type HistoryPoint, type StorePrice } from "@/web/queries";
 import {
   CATEGORIES,
   CITIES,
+  cityLabel,
   daysAgo,
   fmtKrw,
   fmtKrwShort,
   fmtPct,
   fmtSourcePrice,
   fmtYen,
-  parseFilter,
   suggestedYen,
   SUBCATEGORY_LABEL,
   trendSentence,
@@ -53,29 +54,28 @@ export default function DetailPage(props: Props) {
   );
 }
 
-const cityLabel = (a: string) => CITIES.find((c) => c.id === a)?.label ?? (a === "online" ? "일본 온라인" : a);
-
 async function DetailBody({ params, searchParams }: Props) {
   const [{ id }, q] = await Promise.all([params, searchParams]);
-  const { city } = parseFilter({ city: q.city });
-  const res = await getProductDetail(id, city);
+  const { place } = await resolvePlace(q.city);
+  const korea = place === "korea";
+  const res = await getProductDetail(id, place);
   if (!res.ok) return loadFailNotice(res.reason);
   if (!res.data) notFound();
   const { item, areas, stores, history, fxJpy, fxUsd, computedOn } = res.data;
   const today = computedOn ?? "";
   const d = item.domestic;
-  const suggest = d && fxJpy ? suggestedYen(d.krw, fxJpy) : null;
+  const suggest = !korea && d && fxJpy ? suggestedYen(d.krw, fxJpy) : null;
   const img = parseImageSource(item.imageSource);
-  const cityArea = areas.find((a) => a.area === city);
-  const cityStores = stores.filter((s) => s.area === city);
-  const otherCities = areas.filter((a) => a.area !== city && a.area !== "all" && a.area !== "online" && a.best);
+  const cityArea = areas.find((a) => a.area === place);
+  const cityStores = stores.filter((s) => s.area === place);
+  const otherCities = korea ? [] : areas.filter((a) => a.area !== place && a.area !== "all" && a.area !== "online" && a.best);
   const online = areas.find((a) => a.area === "online");
   const onlineStores = stores.filter((s) => s.area === "online");
 
   return (
     <>
       <header className="pt-6">
-        <BackLink href={city === "fukuoka" ? "/" : `/?city=${city}`} />
+        <BackLink href={`/?city=${place}`} />
         <div className="mt-3 flex gap-3">
           <div>
             <Thumb src={item.imageUrl} alt={item.nameKo} size={96} />
@@ -131,27 +131,29 @@ async function DetailBody({ params, searchParams }: Props) {
         ) : (
           <p className="mt-1 text-sm text-neutral-500">국내 가격을 아직 모으지 못했어요.</p>
         )}
-        {fxJpy && <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} domesticKrw={d?.krw ?? null} japanKrw={item.japan?.krw ?? null} fxJpy={fxJpy} />}
+        {fxJpy && <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} domesticKrw={d?.krw ?? null} japanKrw={item.japan?.krw ?? null} fxJpy={fxJpy} korea={korea} />}
       </section>
 
       {/* 관점 ②: 일본 매장별 가격 */}
       <section className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">일본 매장 가격</h2>
-          <div className="flex gap-1">
+          {!korea && <div className="flex gap-1">
             {CITIES.map((c) => (
-              <Chip key={c.id} href={`/p/${item.id}${c.id === "fukuoka" ? "" : `?city=${c.id}`}`} active={c.id === city}>
+              <Chip key={c.id} replace href={`/p/${item.id}?city=${c.id}`} active={c.id === place}>
                 {c.label}
               </Chip>
             ))}
-          </div>
+          </div>}
         </div>
-        {cityStores.length > 0 ? (
+        {korea ? (
+          <KoreaJapanStores stores={stores} today={today} />
+        ) : cityStores.length > 0 ? (
           <StoreList stores={cityStores} today={today} />
         ) : (
-          <p className="mt-2 text-sm text-neutral-500">{cityLabel(city)} 매장 가격은 아직 등록되지 않았어요.</p>
+          <p className="mt-2 text-sm text-neutral-500">{cityLabel(place)} 매장 가격은 아직 등록되지 않았어요.</p>
         )}
-        {cityArea && <Trend area={cityArea} history={history.filter((h) => h.area === city)} />}
+        {cityArea && <Trend area={cityArea} history={history.filter((h) => h.area === place)} />}
         {otherCities.length > 0 && (
           <p className="mt-3 text-xs text-neutral-600 dark:text-neutral-400">
             다른 도시 확인된 가격:{" "}
@@ -179,9 +181,21 @@ async function DetailBody({ params, searchParams }: Props) {
           </p>
         )}
       </footer>
-      {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />}
+      {!korea && fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />}
     </>
   );
+}
+
+/** 한국에서 볼 때: 도시를 고르지 않고 가격이 확인된 도시를 모두 보여 준다 */
+function KoreaJapanStores({ stores, today }: { stores: StorePrice[]; today: string }) {
+  const groups = CITIES.map((c) => ({ ...c, stores: stores.filter((s) => s.area === c.id) })).filter((g) => g.stores.length > 0);
+  if (groups.length === 0) return <p className="mt-2 text-sm text-neutral-500">일본 매장 가격은 아직 등록되지 않았어요.</p>;
+  return groups.map((g) => (
+    <div key={g.id} className="mt-3">
+      <h3 className="text-sm font-medium">{g.label}</h3>
+      <StoreList stores={g.stores} today={today} />
+    </div>
+  ));
 }
 
 function StoreList({ stores, today }: { stores: StorePrice[]; today: string }) {

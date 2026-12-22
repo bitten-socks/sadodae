@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { cacheLife } from "next/cache";
 import { getDb } from "@/db/client";
 import { fairPrices, fairStorePrices, products } from "@/db/schema";
-import type { City, Domestic, JapanBest, ListItem } from "./pricing";
+import type { City, Place, Domestic, JapanBest, ListItem } from "./pricing";
 
 const CITY_IDS: City[] = ["fukuoka", "osaka", "tokyo"];
 
@@ -17,8 +17,8 @@ async function uncachedError<T>(p: Promise<LoadResult<T>>): Promise<LoadResult<T
   }
 }
 
-export const getListData = (city: City) => uncachedError(cachedListData(city));
-export const getProductDetail = (id: string, city: City) => uncachedError(cachedProductDetail(id, city));
+export const getListData = (place: Place) => uncachedError(cachedListData(place));
+export const getProductDetail = (id: string, place: Place) => uncachedError(cachedProductDetail(id, place));
 export const getLatestFx = () => uncachedError(cachedLatestFx());
 
 export type LoadResult<T> = { ok: true; data: T } | { ok: false; reason: "no_db" | "error" };
@@ -48,6 +48,7 @@ function toDomestic(r: FairRow | undefined): Domestic | null {
 function toJapan(r: FairRow | undefined): JapanBest | null {
   if (!r || r.bestKrw == null) return null;
   return {
+    area: r.area,
     status: r.status as JapanBest["status"],
     savingsRate: r.savingsRate,
     storeName: r.bestStoreName ?? "",
@@ -58,7 +59,15 @@ function toJapan(r: FairRow | undefined): JapanBest | null {
   };
 }
 
-function toItem(p: ProductRow, rows: FairRow[], city: City): ListItem {
+/** 고른 도시의 가격. 한국에서 살 때는 세 도시에서 확인된 면세가 중 가장 싼 것 */
+function japanRow(rows: FairRow[], place: Place): FairRow | undefined {
+  if (place !== "korea") return rows.find((r) => r.area === place);
+  return rows
+    .filter((r) => CITY_IDS.includes(r.area as City) && r.bestKrw != null)
+    .sort((a, b) => a.bestKrw! - b.bestKrw!)[0];
+}
+
+function toItem(p: ProductRow, rows: FairRow[], place: Place): ListItem {
   const all = rows.find((r) => r.area === "all");
   return {
     id: p.id,
@@ -79,7 +88,7 @@ function toItem(p: ProductRow, rows: FairRow[], city: City): ListItem {
       all?.domesticMin90d != null && all.domesticMax90d != null
         ? { minKrw: all.domesticMin90d, maxKrw: all.domesticMax90d, days: all.domesticDays90d ?? 0 }
         : null,
-    japan: toJapan(rows.find((r) => r.area === city)),
+    japan: toJapan(japanRow(rows, place)),
     japanCities: CITY_IDS.filter((c) => rows.some((r) => r.area === c && r.bestKrw != null)),
   };
 }
@@ -89,7 +98,7 @@ async function latestComputedOn(db: NonNullable<ReturnType<typeof getDb>>): Prom
   return row?.d ?? null;
 }
 
-async function cachedListData(city: City): Promise<LoadResult<ListData>> {
+async function cachedListData(place: Place): Promise<LoadResult<ListData>> {
   "use cache";
   cacheLife("hours");
   const db = getDb();
@@ -109,7 +118,7 @@ async function cachedListData(city: City): Promise<LoadResult<ListData>> {
         computedOn,
         fxJpy: rows[0]?.fxJpy ?? null,
         fxUsd: rows[0]?.fxUsd ?? null,
-        items: productRows.map((p) => toItem(p, byProduct.get(p.id) ?? [], city)),
+        items: productRows.map((p) => toItem(p, byProduct.get(p.id) ?? [], place)),
       },
     };
   } catch (err) {
@@ -161,7 +170,7 @@ export interface DetailData {
   history: HistoryPoint[]; // 최근 90일, area = all·도시·online
 }
 
-async function cachedProductDetail(id: string, city: City): Promise<LoadResult<DetailData | null>> {
+async function cachedProductDetail(id: string, place: Place): Promise<LoadResult<DetailData | null>> {
   "use cache";
   cacheLife("hours");
   const db = getDb();
@@ -171,7 +180,7 @@ async function cachedProductDetail(id: string, city: City): Promise<LoadResult<D
     if (!product) return { ok: true, data: null };
     const computedOn = await latestComputedOn(db);
     if (!computedOn) {
-      return { ok: true, data: { computedOn, fxJpy: null, fxUsd: null, item: toItem(product, [], city), areas: [], stores: [], history: [] } };
+      return { ok: true, data: { computedOn, fxJpy: null, fxUsd: null, item: toItem(product, [], place), areas: [], stores: [], history: [] } };
     }
     const from = new Date(`${computedOn}T00:00:00Z`);
     from.setUTCDate(from.getUTCDate() - 90);
@@ -210,7 +219,7 @@ async function cachedProductDetail(id: string, city: City): Promise<LoadResult<D
         computedOn,
         fxJpy: fx?.fxJpy ?? null,
         fxUsd: fx?.fxUsd ?? null,
-        item: toItem(product, rows, city),
+        item: toItem(product, rows, place),
         areas: rows.map((r) => ({
           area: r.area,
           status: r.status,

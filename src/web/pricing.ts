@@ -16,6 +16,12 @@ export const CITIES: { id: City; label: string }[] = [
   { id: "osaka", label: "오사카" },
   { id: "tokyo", label: "도쿄" },
 ];
+/** 지금 사는 곳. 일본이면 도시, 한국이면 korea */
+export type Place = City | "korea";
+export const PLACE_COOKIE = "sadodae_place";
+export const isPlace = (v: string | null | undefined): v is Place => v === "korea" || CITIES.some((c) => c.id === v);
+export const cityLabel = (area: string) => CITIES.find((c) => c.id === area)?.label ?? (area === "online" ? "일본 온라인" : area);
+
 export const CATEGORIES: { id: Category; label: string }[] = [
   { id: "whisky", label: "위스키" },
   { id: "sake", label: "사케" },
@@ -50,6 +56,7 @@ export interface Domestic {
 }
 
 export interface JapanBest {
+  area?: string; // 어느 도시 가격인지
   status: "fair" | "not_fair" | "hold";
   savingsRate: number | null;
   storeName: string;
@@ -195,12 +202,11 @@ export function toCard(i: ListItem): CardItem {
   return { id, nameKo, nameJa, volumeMl, isLimited, imageUrl, multiBottle, domestic: domestic && { ...domestic, url: null }, japan, japanCities };
 }
 
-export function parseFilter(q: { c?: string; band?: string; sort?: string; city?: string }): ListFilter & { city: City } {
+export function parseFilter(q: { c?: string; band?: string; sort?: string }): ListFilter {
   const category = CATEGORIES.some((c) => c.id === q.c) ? (q.c as Category) : null;
   const band = BANDS.find((b) => String(b.id) === q.band)?.id ?? null;
   const sort = SORTS.some((s) => s.id === q.sort) ? (q.sort as SortKey) : "name";
-  const city = CITIES.some((c) => c.id === q.city) ? (q.city as City) : "fukuoka";
-  return { category, band, sort, city };
+  return { category, band, sort };
 }
 
 // ── 표기 ──────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import {
   daysAgo,
   filterItems,
   fmtKrwShort,
+  isPlace,
   parseFilter,
   priceBand,
   sortItems,
@@ -146,18 +147,19 @@ describe("목록·추천", () => {
     assert.deepEqual(checkKrwPrice(80_000, null, null), { vsDomestic: null, vsJapan: null });
   });
   it("잘못된 쿼리는 기본값", () => {
-    assert.deepEqual(parseFilter({ c: "beer", band: "9", sort: "x", city: "nagoya" }), {
+    assert.deepEqual(parseFilter({ c: "beer", band: "9", sort: "x" }), {
       category: null,
       band: null,
       sort: "name",
-      city: "fukuoka",
     });
-    assert.deepEqual(parseFilter({ c: "sake", band: "2", sort: "price", city: "tokyo" }), {
+    assert.deepEqual(parseFilter({ c: "sake", band: "2", sort: "price" }), {
       category: "sake",
       band: 2,
       sort: "price",
-      city: "tokyo",
     });
+  });
+  it("장소: 일본 세 도시와 한국만", () => {
+    assert.deepEqual(["fukuoka", "tokyo", "korea", "nagoya", "", undefined, null].map(isPlace), [true, true, true, false, false, false, false]);
   });
 });
 
