@@ -35,7 +35,8 @@
 - 2026-12-18: 1단계 main 병합 (`feat/1-collectors`). 매일 03:00 KST GitHub Actions로 신라면세점 가격·환율 수집. 일본 가격은 직접 조사(`data/manual-prices/`). 라쿠텐 API는 키 발급 화면 503으로 꺼 둠
 - 2026-12-19: 2단계 main 병합 (`feat/2-fair-price`). 적정가 계산(`npm run compute`)이 매일 수집 뒤 이어서 돌아 `fair_prices`에 저장. 판정 기준은 기준 문서 §8-②
 - 2026-12-21: 3단계 main 병합 (`feat/3-web-mvp`). 메인은 국내 가격 리스트(제안가·매대 가격 입력), 담기(주류 면세 2L·$400, 이 기기 localStorage), 상세(`/p/[id]`). 화면 데이터는 `src/web/queries.ts`(1시간 캐시). 일본 가격이 들어오면 상세·카드에 자동으로 보임
-- 2026-12-22: 4단계 main 병합 (`feat/4-shelf-photo`). `/shelf`에서 사진 판정(단품·매대 두 모드, Claude Haiku 5.5, 원본 저장 안 함). 바로 찍은 사진의 가격만 `prices`(kind=shelf)에 저장, 리워드는 자격만 기록. 다음은 4.5단계 사용 흐름 개편(§9-2)
+- 2026-12-22: 4단계 main 병합 (`feat/4-shelf-photo`). `/shelf`에서 사진 판정(단품·매대 두 모드, Claude Haiku 5.5, 원본 저장 안 함). 바로 찍은 사진의 가격만 `prices`(kind=shelf)에 저장, 리워드는 자격만 기록
+- 2026-12-22: 4.5단계 A main 병합 (`feat/4.5-catalog`). 100종 제한 해제. 신라 상품은 수집 때 자동 등록(`src/catalog/register.ts`), 헷갈리는 상품은 `data/registrations.json`, 이름은 `npm run enrich:names`. 자동 등록한 술은 B의 목록 화면이 나올 때까지 메인에서 숨김. 다음은 B(`feat/4.5-flow`, §9-2)
 - Next.js 16은 학습 데이터와 API가 다르다. 코드를 쓰기 전에 `AGENTS.md`의 안내대로 `node_modules/next/dist/docs/`를 읽는다
 
 ## 개발 워크플로우
