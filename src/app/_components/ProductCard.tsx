@@ -31,7 +31,7 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, today, city,
     // 화면 밖 카드는 그리기를 미룬다 (content-visibility). 높이는 한 번 그린 뒤 기억한다
     <li
       id={anchor}
-      className="scroll-mt-28 rounded-xl border border-neutral-200 [contain-intrinsic-size:auto_106px] [content-visibility:auto] dark:border-neutral-800"
+      className="scroll-mt-28 rounded-xl border border-neutral-200 [contain-intrinsic-size:auto_136px] [content-visibility:auto] dark:border-neutral-800"
     >
       <details className="group" onToggle={(e) => e.currentTarget.open && setOpened(true)}>
         <summary className="flex cursor-pointer list-none gap-3 p-3 [&::-webkit-details-marker]:hidden">

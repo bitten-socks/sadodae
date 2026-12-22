@@ -6,15 +6,37 @@ import type { Letter } from "@/web/ganada";
 
 export const letterAnchor = (l: Letter) => `letter-${l === "#" ? "etc" : l}`;
 
-/** 화면 밖 카드의 높이는 어림값이라, 이동한 뒤 실제 높이가 정해지면 자리를 다시 맞춘다. */
+let jumpNo = 0;
+
+/**
+ * 화면 밖 카드의 높이는 어림값이라(content-visibility) 한 번에 정확히 가지 못한다.
+ * 카드가 실제로 그려지며 자리가 밀리면 멈출 때까지 다시 맞춘다. 사용자가 직접 스크롤하면 바로 그만둔다.
+ */
 export function jumpTo(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
-  el.scrollIntoView({ block: "start" });
-  requestAnimationFrame(() => {
-    el.scrollIntoView({ block: "start" });
-    requestAnimationFrame(() => el.scrollIntoView({ block: "start" }));
-  });
+  const no = ++jumpNo;
+  const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+  const stop = () => {
+    if (no === jumpNo) jumpNo++;
+  };
+  window.addEventListener("wheel", stop, { passive: true, once: true });
+  window.addEventListener("touchstart", stop, { passive: true, once: true });
+  let frames = 0;
+  let steady = 0;
+  const step = () => {
+    const off = Math.abs(el.getBoundingClientRect().top - margin);
+    const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+    steady = off < 2 || (frames > 0 && atEnd) ? steady + 1 : 0;
+    if (no !== jumpNo || steady > 5 || ++frames > 60) {
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchstart", stop);
+      return;
+    }
+    if (off >= 2) el.scrollIntoView({ block: "start", behavior: "instant" });
+    requestAnimationFrame(step);
+  };
+  step();
 }
 
 export function GanadaBar({ letters }: { letters: Letter[] }) {
