@@ -34,3 +34,6 @@ coverage/
 # 현장 매대 사진 원본 (개인 사진·용량 큼, 저장소에 올리지 않음)
 /jp_data/
 /.shelf-eval/
+
+# 국내 가격 직접 조사 (공개 저장소에 올리지 않음)
+/data/manual-prices/private/

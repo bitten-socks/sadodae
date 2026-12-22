@@ -1,5 +1,5 @@
 // 수집기 공통 타입. 출처별 수집기(rakuten.ts, shilla.ts …)는 RawOffer 목록만 돌려주고,
-// 100종 매칭과 저장은 pipeline.ts·save.ts가 맡는다.
+// 제품 매칭과 저장은 pipeline.ts·save.ts가 맡는다.
 
 export type Currency = "USD" | "JPY" | "KRW";
 
@@ -9,7 +9,7 @@ export interface RawStore {
   url?: string | null;
 }
 
-/** 출처에서 받은 상품 하나. 아직 100종에 묶이지 않은 상태. */
+/** 출처에서 받은 상품 하나. 아직 제품에 묶이지 않은 상태. */
 export interface RawOffer {
   sku: string; // 출처의 상품 ID
   jan?: string | null;
@@ -22,6 +22,11 @@ export interface RawOffer {
   url?: string | null;
   imageUrl?: string | null;
   store?: RawStore | null; // 없으면 출처 몰 자체
+  /** 출처가 알려 준 품목·용량. 목록에 없는 술을 새로 등록할 때 쓴다 (없으면 등록하지 않음) */
+  category?: "whisky" | "sake" | "wine";
+  volumeMl?: number | null;
+  /** 출처의 브랜드관 이름. 판매사 묶음일 수 있어 매칭에는 쓰지 않는다 */
+  brandLabel?: string | null;
 }
 
 export interface CollectLogger {

@@ -3,7 +3,7 @@
 //
 // 열: date,product_id,store_code,store_name,city,price,currency,tax_included,url,note
 //   date          확인한 날짜 (YYYY-MM-DD)
-//   product_id    data/catalog.json의 id
+//   product_id    제품 id. 목록에 없는 술은 "new|품목|이름|용량" (예: new|위스키|아란 10년|700)
 //   store_code    매장 코드 (예: biccamera-tenjin). 같은 매장은 늘 같은 코드
 //   city          fukuoka / osaka / tokyo / 빈칸(온라인)
 //   tax_included  true / false / 빈칸
@@ -11,7 +11,8 @@
 
 export interface ManualRow {
   date: string;
-  productId: string;
+  productId: string; // 새 술이면 "" (newProduct를 보고 import-manual이 정한다)
+  newProduct?: { category: "whisky" | "sake" | "wine"; nameKo: string; volumeMl: number };
   storeCode: string;
   storeName: string;
   city: "fukuoka" | "osaka" | "tokyo" | null;
@@ -47,6 +48,28 @@ export function splitCsvLine(line: string): string[] {
   return out.map((s) => s.trim());
 }
 
+const CATEGORY_WORDS: Record<string, "whisky" | "sake" | "wine"> = {
+  위스키: "whisky",
+  whisky: "whisky",
+  사케: "sake",
+  sake: "sake",
+  와인: "wine",
+  wine: "wine",
+};
+
+/** "new|위스키|아란 10년|700" → 새 술. new로 시작하지 않으면 null, 형식이 틀리면 오류 문구. */
+export function parseNewProduct(value: string): ManualRow["newProduct"] | string | null {
+  const parts = value.split("|").map((s) => s.trim());
+  if (parts[0]?.toLowerCase() !== "new") return null;
+  const [, cat, nameKo, vol] = parts;
+  const category = CATEGORY_WORDS[cat ?? ""];
+  const volumeMl = Number((vol ?? "").replace(/\s*ml$/i, ""));
+  if (parts.length !== 4 || !category || !nameKo || !Number.isInteger(volumeMl) || volumeMl <= 0) {
+    return `새 술 형식 ${value} (예: new|위스키|아란 10년|700)`;
+  }
+  return { category, nameKo, volumeMl };
+}
+
 export function parseManualCsv(text: string, productIds: Set<string>): { rows: ManualRow[]; errors: string[] } {
   const lines = text.replace(/^﻿/, "").split(/\r?\n/);
   const rows: ManualRow[] = [];
@@ -62,7 +85,9 @@ export function parseManualCsv(text: string, productIds: Set<string>): { rows: M
     if (!price) return; // 아직 조사하지 않은 줄
     const err = (msg: string) => errors.push(`${n}행: ${msg}`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) return err(`날짜 형식 ${date}`);
-    if (!productIds.has(productId)) return err(`카탈로그에 없는 제품 ${productId}`);
+    const fresh = parseNewProduct(productId ?? "");
+    if (typeof fresh === "string") return err(fresh);
+    if (!fresh && !productIds.has(productId)) return err(`카탈로그에 없는 제품 ${productId}`);
     if (!storeCode || !storeName) return err("매장 코드·이름이 비었음");
     if (city && !["fukuoka", "osaka", "tokyo"].includes(city)) return err(`도시 ${city}`);
     const p = Number(price);
@@ -71,7 +96,8 @@ export function parseManualCsv(text: string, productIds: Set<string>): { rows: M
     if (tax && !["true", "false"].includes(tax)) return err(`tax_included ${tax}`);
     rows.push({
       date,
-      productId,
+      productId: fresh ? "" : productId,
+      ...(fresh ? { newProduct: fresh } : {}),
       storeCode,
       storeName,
       city: (city || null) as ManualRow["city"],

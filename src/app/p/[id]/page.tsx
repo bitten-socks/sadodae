@@ -8,6 +8,7 @@ import { PriceCheck } from "../../_components/PriceCheck";
 import { Chip, LineChart, loadFailNotice, parseImageSource, Thumb } from "../../_components/ui";
 import { getProductDetail, type AreaSummary, type HistoryPoint, type StorePrice } from "@/web/queries";
 import {
+  CATEGORIES,
   CITIES,
   daysAgo,
   fmtKrw,
@@ -24,13 +25,19 @@ import {
 // 상세: 국내 비교(관점 ①) + 일본 매장별 가격·시세(관점 ②)
 const TREND_MIN_DAYS = 14;
 
+// 첫 100종만 미리 만들고, 나머지는 처음 열 때 만든다
 export function generateStaticParams() {
   return (catalogJson as { id: string }[]).map((p) => ({ id: p.id }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const p = (catalogJson as { id: string; nameKo: string; volumeMl: number }[]).find((x) => x.id === id);
+  let p = (catalogJson as { id: string; nameKo: string; volumeMl: number }[]).find((x) => x.id === id);
+  if (!p) {
+    // 자동 등록한 술은 DB에만 있다
+    const res = await getProductDetail(id, "fukuoka");
+    p = res.ok ? res.data?.item : undefined;
+  }
   return { title: p ? `${p.nameKo} ${p.volumeMl}ml · 사도돼` : "사도돼" };
 }
 
@@ -81,7 +88,7 @@ async function DetailBody({ params, searchParams }: Props) {
             )}
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-neutral-500">{SUBCATEGORY_LABEL[item.subcategory]}</p>
+            <p className="text-xs text-neutral-500">{item.subcategory ? SUBCATEGORY_LABEL[item.subcategory] : CATEGORIES.find((c) => c.id === item.category)?.label}</p>
             <h1 className="text-lg font-bold leading-snug">
               {item.nameKo} <span className="text-sm font-normal text-neutral-500">{item.volumeMl}ml</span>
             </h1>

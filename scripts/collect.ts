@@ -8,7 +8,9 @@ import { config } from "dotenv";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import sourcesJson from "../data/sources.json";
+import registrationsJson from "../data/registrations.json";
 import type { CatalogSource } from "../src/catalog/aliases";
+import { mergeRegistrations, planRegistrations, type Decisions } from "../src/catalog/register";
 import { fetchFxRates } from "../src/collectors/fx";
 import { createPoliteFetch } from "../src/collectors/http";
 import { judgeRun, kstDate, matchOffers, type MatchResult } from "../src/collectors/pipeline";
@@ -29,6 +31,9 @@ config({ path: ".env.local" });
 
 const COLLECTORS: Collector[] = [shillaCollector, rakutenCollector];
 const sources = sourcesJson as CatalogSource[];
+const registrations = registrationsJson as Record<string, Decisions>;
+/** 처음 본 술을 자동 등록하는 출처 (품목·용량을 알려 주는 곳만) */
+const REGISTER_SOURCES = new Set(["shilla_dfs"]);
 
 function parseArgs(argv: string[]) {
   const selected: string[] = [];
@@ -79,8 +84,9 @@ async function main() {
     }
 
     const catalog = await loadCatalog(db);
-    summary.push("", "| 출처 | 상태 | 받은 상품 | 100종 매칭 | 가격 생긴 제품 | 새 가격 행 |", "|---|---|---|---|---|---|");
+    summary.push("", "| 출처 | 상태 | 받은 상품 | 묶인 상품 | 가격 생긴 제품 | 새로 등록한 술 | 새 가격 행 |", "|---|---|---|---|---|---|---|");
     const aliasLines: string[] = [];
+    const reviewLines: string[] = [];
 
     for (const collector of collectors) {
       const sourceName = sources.find((s) => s.id === collector.sourceId)?.name ?? collector.sourceId;
@@ -102,6 +108,18 @@ async function main() {
           catalog.knownFor(collector.sourceId),
           catalog.withoutImage,
         );
+        if (REGISTER_SOURCES.has(collector.sourceId)) {
+          const plan = planRegistrations(collector.sourceId, result.unmatched, catalog.existing, registrations[collector.sourceId]);
+          // 이름으로 묶인 상품의 새 별칭만 아래에 적는다 (자동 등록한 술의 SKU는 너무 많다)
+          for (const a of result.newAliases) {
+            const name = result.matched.find((m) => m.offer.sku === a.value || m.offer.jan === a.value)?.offer.name ?? "";
+            aliasLines.push(`- ${sourceName} ${a.kind} \`${a.value}\` → ${a.productId} (${name})`);
+          }
+          for (const r of plan.review) {
+            reviewLines.push(`- ${r.sku} ${r.name.trim()}${r.similarTo ? ` ≈ ${r.similarTo.name.trim()} (${r.similarTo.id})` : " (용량을 정하지 못함)"}`);
+          }
+          result = mergeRegistrations(collector.sourceId, result, plan);
+        }
         if (!dryRun) {
           ({ inserted } = await saveResult(db, { sourceId: collector.sourceId, runId, collectedOn, sourceName, result }));
         }
@@ -116,8 +134,8 @@ async function main() {
       if (verdict.status !== "ok") failed = true;
 
       const mark = verdict.status === "ok" ? "✅" : verdict.status === "partial" ? "⚠️ " + verdict.reason : "❌ " + verdict.reason;
-      summary.push(`| ${sourceName} | ${mark} | ${stats.fetched} | ${stats.matched} | ${stats.productsCovered} | ${inserted} |`);
-      for (const a of result?.newAliases ?? []) {
+      summary.push(`| ${sourceName} | ${mark} | ${stats.fetched} | ${stats.matched} | ${stats.productsCovered} | ${result?.newProducts.length ?? 0} | ${inserted} |`);
+      for (const a of REGISTER_SOURCES.has(collector.sourceId) ? [] : (result?.newAliases ?? [])) {
         const name = result?.matched.find((m) => m.offer.sku === a.value || m.offer.jan === a.value)?.offer.name ?? "";
         aliasLines.push(`- ${sourceName} ${a.kind} \`${a.value}\` → ${a.productId} (${name})`);
       }
@@ -129,9 +147,12 @@ async function main() {
     if (aliasLines.length > 0) {
       summary.push("", `### 새 별칭 ${aliasLines.length}개 (이름으로 묶임 — 오매칭이면 product_aliases에서 지운다)`, "", ...aliasLines);
     }
+    if (reviewLines.length > 0) {
+      summary.push("", `### 등록하지 않고 남긴 상품 ${reviewLines.length}개 (data/registrations.json에 정한다)`, "", ...reviewLines);
+    }
     if (!dryRun) {
       const missing = await productsWithoutPrice(db, collectedOn, [...autoIds]);
-      summary.push("", `### 오늘 자동 수집 가격이 없는 제품 ${missing.length}종`, "", missing.join(", "));
+      summary.push("", `### 첫 100종 중 오늘 자동 수집 가격이 없는 제품 ${missing.length}종`, "", missing.join(", "));
     }
   } finally {
     await client.end();

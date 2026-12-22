@@ -25,6 +25,15 @@ describe("직접 조사 CSV", () => {
     });
   });
 
+  it("목록에 없는 술은 new|품목|이름|용량으로 받는다", () => {
+    const { rows, errors } = parseManualCsv(
+      [MANUAL_HEADER, "2026-12-22,new|위스키|아란 10년|700,kr-market,국내 판매가,,89000,KRW,true,,", "2026-12-22,new|맥주|아사히|350,kr-market,국내 판매가,,3000,KRW,true,,"].join("\n"),
+      ids,
+    );
+    assert.deepEqual(rows.map((r) => [r.productId, r.newProduct]), [["", { category: "whisky", nameKo: "아란 10년", volumeMl: 700 }]]);
+    assert.equal(errors.length, 1);
+  });
+
   it("잘못된 줄은 행 번호와 함께 알리고 건너뛴다", () => {
     const { rows, errors } = parseManualCsv(
       [

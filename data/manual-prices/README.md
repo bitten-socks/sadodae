@@ -5,7 +5,7 @@
 
 - 파일 이름: `YYYY-MM-DD-<도시 또는 메모>.csv` (예: `2026-12-20-fukuoka.csv`)
 - 첫 줄(머리글)은 아래와 똑같이 쓴다. `template.csv`를 복사해서 쓰면 된다
-- `product_id`는 `data/catalog.json`의 `id`
+- `product_id`는 제품 id(첫 100종은 `data/catalog.json`의 `id`). **목록에 없는 술은 `new|품목|이름|용량`** 으로 적으면 새로 등록된다 (예: `new|위스키|아란 10년|700`, 품목은 위스키·사케·와인). 이름은 브랜드를 맨 앞에 쓴다. 이미 있는 술과 이름·용량이 같으면 그 술에 붙는다
 - `store_code`는 같은 매장이면 늘 같은 값 (예: `biccamera-tenjin`, `yamaya-hakata`)
 - `city`: `fukuoka` / `osaka` / `tokyo` / 빈칸(온라인)
 - `tax_included`: `true` / `false` / 빈칸
@@ -42,5 +42,7 @@ npm run import:manual -- data/manual-prices/2026-12-20-fukuoka.csv
 넣은 뒤 `npm run compute`로 적정가를 다시 계산한다(매일 03:00 KST 수집 뒤에도 자동으로 계산된다).
 
 **국내 가격도 적을 수 있다.** 신라면세점에 없는 제품은 국내 매장·온라인몰 가격을 `currency`를 `KRW`로 적으면 국내 기준가로 쓴다(`city`는 빈칸, 예: `store_code` = `emart-seongsu`). `JPY`는 일본, `KRW`·`USD`는 국내로 본다.
+
+**국내 조사 파일은 `data/manual-prices/private/`에 둔다.** 저장소가 공개라 이 폴더는 git에 올라가지 않는다. `store_name`은 화면에 그대로 나오므로 "국내 판매가"로 적는다.
 
 같은 날짜·매장·제품은 한 번만 들어가므로 다시 실행해도 된다. 넣은 가격은 고치거나 지우지 않는다(원본 보존). 잘못 적었으면 새 날짜로 다시 적는다.

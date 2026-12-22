@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { products, type Product } from "@/db/schema";
 
 // 0단계 확인용 화면: DB에 들어간 카탈로그 100종을 품목별로 보여준다.
 export const metadata: Metadata = {
-  title: "카탈로그 100종 · 사도돼",
+  title: "첫 카탈로그 100종 · 사도돼",
   robots: { index: false, follow: false },
 };
 
@@ -18,7 +18,7 @@ const CATEGORIES = [
 ] as const;
 type CategoryId = (typeof CATEGORIES)[number]["id"];
 
-const SUBCATEGORY_LABEL: Record<Product["subcategory"], string> = {
+const SUBCATEGORY_LABEL: Record<NonNullable<Product["subcategory"]>, string> = {
   japanese_whisky: "일본 위스키",
   scotch: "스카치",
   bourbon: "버번",
@@ -26,7 +26,7 @@ const SUBCATEGORY_LABEL: Record<Product["subcategory"], string> = {
   champagne: "샴페인",
 };
 
-const PRICE_BAND_LABEL: Record<Product["priceBandEst"], string> = {
+const PRICE_BAND_LABEL: Record<NonNullable<Product["priceBandEst"]>, string> = {
   A: "5~10만 원",
   B: "10~20만 원",
   C: "20~40만 원",
@@ -39,7 +39,7 @@ export default function CatalogPage({ searchParams }: { searchParams: Promise<{ 
         <Link href="/" className="text-sm text-neutral-500">
           ← 사도돼
         </Link>
-        <h1 className="mt-2 text-xl font-bold">인기 100종 카탈로그</h1>
+        <h1 className="mt-2 text-xl font-bold">첫 카탈로그 100종</h1>
         <p className="mt-1 text-sm text-neutral-500">가격대는 국내 가격 기준 추정치예요. 가격 수집 후 다시 분류해요.</p>
       </header>
       <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
@@ -62,10 +62,11 @@ async function CatalogList({ searchParams }: { searchParams: Promise<{ c?: strin
   let counts: Record<string, number>;
   try {
     const [list, grouped] = await Promise.all([
-      db.select().from(products).where(eq(products.category, category)).orderBy(asc(products.catalogNo)),
+      db.select().from(products).where(and(eq(products.category, category), eq(products.origin, "catalog"))).orderBy(asc(products.catalogNo)),
       db
         .select({ category: products.category, n: sql<number>`count(*)::int` })
         .from(products)
+        .where(eq(products.origin, "catalog"))
         .groupBy(products.category),
     ]);
     rows = list;
@@ -106,7 +107,7 @@ async function CatalogList({ searchParams }: { searchParams: Promise<{ c?: strin
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs text-neutral-500">
-                    {p.catalogNo}. {SUBCATEGORY_LABEL[p.subcategory]}
+                    {p.catalogNo}. {p.subcategory && SUBCATEGORY_LABEL[p.subcategory]}
                   </p>
                   <p className="mt-0.5 font-semibold leading-snug">{p.nameKo}</p>
                   <p className="mt-0.5 text-sm text-neutral-500" lang="ja">
@@ -117,7 +118,7 @@ async function CatalogList({ searchParams }: { searchParams: Promise<{ c?: strin
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
                 <span className="rounded bg-neutral-100 px-2 py-1 dark:bg-neutral-800">
-                  {PRICE_BAND_LABEL[p.priceBandEst]}
+                  {p.priceBandEst && PRICE_BAND_LABEL[p.priceBandEst]}
                 </span>
                 {p.isLimited && (
                   <span className="rounded bg-orange-50 px-2 py-1 text-orange-700 dark:bg-orange-950 dark:text-orange-300">

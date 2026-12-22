@@ -71,6 +71,13 @@
       "when": 1797862484101,
       "tag": "0009_shelf_items",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797938866072,
+      "tag": "0010_open_catalog",
+      "breakpoints": true
     }
   ]
 }

@@ -1,11 +1,14 @@
 // 직접 조사 가격 CSV를 prices에 넣는다 (kind = manual, source = manual_survey).
 //   npm run import:manual -- data/manual-prices/2026-12-20-fukuoka.csv [--dry-run]
 // 형식은 src/collectors/manual.ts 참고. 같은 날짜·매장·제품은 한 번만 들어간다(다시 실행해도 안전).
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { config } from "dotenv";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { extractAgeYears } from "../src/catalog/normalize";
+import { productKey } from "../src/catalog/register";
 import { parseManualCsv } from "../src/collectors/manual";
 import { prices, products, stores } from "../src/db/schema";
 
@@ -24,7 +27,11 @@ async function main() {
   const client = postgres(url, { prepare: false, max: 1 });
   const db = drizzle(client);
   try {
-    const ids = new Set((await db.select({ id: products.id }).from(products)).map((r) => r.id));
+    const known = await db
+      .select({ id: products.id, nameKo: products.nameKo, matchNames: products.matchNames, volumeMl: products.volumeMl })
+      .from(products);
+    const ids = new Set(known.map((r) => r.id));
+    const byKey = new Map(known.flatMap((p) => [p.nameKo, ...p.matchNames].map((n) => [productKey(n, p.volumeMl), p.id] as const)));
     let total = 0;
     for (const file of files) {
       const { rows, errors } = parseManualCsv(readFileSync(file, "utf8"), ids);
@@ -33,11 +40,33 @@ async function main() {
         process.exitCode = 1;
         continue;
       }
+      // 목록에 없는 술: 이름·용량이 이미 있는 술과 같으면 그 술로, 아니면 새로 등록한다 (같은 이름은 늘 같은 id)
+      const created = new Map<string, typeof products.$inferInsert>();
+      for (const r of rows) {
+        if (!r.newProduct) continue;
+        const { category, nameKo, volumeMl } = r.newProduct;
+        const key = productKey(nameKo, volumeMl);
+        r.productId = byKey.get(key) ?? `survey-${createHash("sha1").update(key).digest("hex").slice(0, 10)}`;
+        if (byKey.has(key)) continue;
+        byKey.set(key, r.productId);
+        created.set(r.productId, {
+          id: r.productId,
+          origin: "reviewed",
+          category,
+          brand: nameKo.split(" ")[0],
+          nameKo,
+          volumeMl,
+          ageYears: extractAgeYears(nameKo),
+          matchNames: [nameKo],
+        });
+      }
+      for (const p of created.values()) console.log(`새 술: ${p.nameKo} ${p.volumeMl}ml (${p.id})`);
       if (dryRun) {
         console.log(`${file}: ${rows.length}행 (dry run)`);
         continue;
       }
       const inserted = await db.transaction(async (tx) => {
+        if (created.size > 0) await tx.insert(products).values([...created.values()]).onConflictDoNothing({ target: products.id });
         const storeRows = await tx
           .insert(stores)
           .values(

@@ -9,10 +9,10 @@ const PAGE_SIZE = 160;
 const MAX_PAGES = 20; // 구조가 바뀌어 끝없이 넘기는 일을 막는다
 
 export const SHILLA_CATEGORIES = [
-  { code: "1230", name: "위스키" },
-  { code: "1240", name: "와인" },
-  { code: "1272", name: "사케" },
-];
+  { code: "1230", name: "위스키", category: "whisky" },
+  { code: "1240", name: "와인", category: "wine" },
+  { code: "1272", name: "사케", category: "sake" },
+] as const;
 
 interface ShillaProduct {
   code?: string;
@@ -21,6 +21,7 @@ interface ShillaProduct {
   productNameForDisp?: string;
   brandName?: string;
   setProductYn?: boolean;
+  productCapacity?: number | null; // ml
   userPrice?: {
     salePrice?: number | null;
     guestPrice?: number | null;
@@ -63,7 +64,7 @@ function requestBody(categoryCode: string, page: number): string {
 }
 
 /** 목록 API 응답 한 쪽 → RawOffer. 가격·ID가 없는 상품은 건너뛴다. */
-export function parseShillaPage(page: ShillaPage): RawOffer[] {
+export function parseShillaPage(page: ShillaPage, category?: RawOffer["category"]): RawOffer[] {
   if (!page || !Array.isArray(page.results)) throw new Error("신라 응답 구조가 바뀜: results 없음");
   const offers: RawOffer[] = [];
   for (const p of page.results) {
@@ -86,6 +87,9 @@ export function parseShillaPage(page: ShillaPage): RawOffer[] {
       taxIncluded: null, // 면세가
       url: `${BASE}/p/${p.code ?? sku}`,
       imageUrl: image,
+      category,
+      brandLabel: p.brandName ?? null,
+      volumeMl: p.productCapacity && p.productCapacity > 0 ? Number(p.productCapacity) : null,
     });
   }
   return offers;
@@ -105,7 +109,7 @@ export const shillaCollector: Collector = {
           body: requestBody(cat.code, page),
         });
         const data = (await res.json()) as ShillaPage;
-        const offers = parseShillaPage(data);
+        const offers = parseShillaPage(data, cat.category);
         all.push(...offers);
         pages = data.pagination?.numberOfPages ?? 1;
         ctx.log.info(`신라 ${cat.name} ${page + 1}/${pages}쪽: ${offers.length}개`);

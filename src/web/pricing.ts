@@ -60,15 +60,15 @@ export interface JapanBest {
 
 export interface ListItem {
   id: string;
-  no: number;
+  no: number | null; // 첫 100종의 번호
   category: Category;
-  subcategory: Subcategory;
+  subcategory: Subcategory | null;
   brand: string;
   nameKo: string;
-  nameJa: string;
+  nameJa: string | null;
   volumeMl: number;
   isLimited: boolean;
-  priceBandEst: PriceBandEst;
+  priceBandEst: PriceBandEst | null;
   imageUrl: string | null;
   imageSource: string | null;
   multiBottle: boolean;
@@ -126,22 +126,26 @@ export function checkShelfPrice(
 
 // ── 리스트: 가격대·정렬·섹션 ─────────────────────────────────
 
-/** 국내 기준가(원화)로, 없으면 카탈로그 추정 가격대(A=10만 미만, B=10~20만, C=20~40만)로. */
-export function priceBand(item: Pick<ListItem, "domestic" | "priceBandEst">): Band {
+/** 국내 기준가(원화)로, 없으면 카탈로그 추정 가격대(A=10만 미만, B=10~20만, C=20~40만)로. 둘 다 없으면 null. */
+export function priceBand(item: Pick<ListItem, "domestic" | "priceBandEst">): Band | null {
   const krw = item.domestic?.krw;
   if (krw != null) return krw < 100_000 ? 1 : krw < 200_000 ? 2 : 3;
+  if (!item.priceBandEst) return null;
   return item.priceBandEst === "A" ? 1 : item.priceBandEst === "B" ? 2 : 3;
 }
 
 const CATEGORY_ORDER: Category[] = ["whisky", "sake", "wine"];
 const SUBCATEGORY_ORDER: Subcategory[] = ["japanese_whisky", "scotch", "bourbon", "sake", "champagne"];
 
+const subOrder = (i: ListItem) => (i.subcategory ? SUBCATEGORY_ORDER.indexOf(i.subcategory) : SUBCATEGORY_ORDER.length);
+
 function byBrand(a: ListItem, b: ListItem): number {
   return (
     CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) ||
-    SUBCATEGORY_ORDER.indexOf(a.subcategory) - SUBCATEGORY_ORDER.indexOf(b.subcategory) ||
+    subOrder(a) - subOrder(b) ||
     a.brand.localeCompare(b.brand, "en") ||
-    a.no - b.no
+    (a.no ?? Infinity) - (b.no ?? Infinity) ||
+    a.nameKo.localeCompare(b.nameKo, "ko", { numeric: true })
   );
 }
 

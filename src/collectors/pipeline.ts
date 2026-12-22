@@ -1,5 +1,6 @@
-// 수집 결과를 100종에 묶는다. DB를 쓰지 않는 순수 함수만 둔다 (테스트하기 쉽게).
+// 수집 결과를 제품에 묶는다. DB를 쓰지 않는 순수 함수만 둔다 (테스트하기 쉽게).
 import type { MatchInput } from "../catalog/match";
+import type { NewProduct } from "../catalog/register";
 import type { RawOffer, RawStore } from "./types";
 
 export type Matcher = (input: MatchInput) => string | null;
@@ -24,6 +25,10 @@ export interface ImageCandidate {
 
 export interface MatchResult {
   matched: MatchedOffer[];
+  /** 어느 제품에도 안 묶인 상품 (새 술 등록 후보, src/catalog/register.ts) */
+  unmatched: RawOffer[];
+  /** 이번에 새로 등록할 술 (mergeRegistrations가 채움) */
+  newProducts: NewProduct[];
   stores: RawStore[];
   newAliases: NewAlias[];
   images: ImageCandidate[];
@@ -47,7 +52,7 @@ function offerKey(o: RawOffer): string {
 }
 
 /**
- * 받은 상품을 매칭기에 넣어 100종에 묶이는 것만 남긴다. 나머지는 버린다.
+ * 받은 상품을 매칭기에 넣어 이미 있는 제품에 묶는다. 안 묶인 것은 unmatched로 돌려준다.
  * - 같은 (매장, SKU)가 여러 번 오면 처음 것만 쓴다 (라쿠텐은 검색어가 달라도 같은 상품이 겹친다)
  * - 가격이 0 이하이거나 숫자가 아니면 버린다
  * - 이름으로 묶인 상품의 SKU·JAN은 출처 전용 별칭 후보가 된다 (다음 날부터 SKU로 바로 묶인다)
@@ -62,6 +67,7 @@ export function matchOffers(
 ): MatchResult {
   const seen = new Set<string>();
   const matched: MatchedOffer[] = [];
+  const unmatched: RawOffer[] = [];
   const stores = new Map<string, RawStore>();
   const aliasKeys = new Set<string>();
   const newAliases: NewAlias[] = [];
@@ -75,7 +81,10 @@ export function matchOffers(
 
     const jan = normalizeJan(offer.jan);
     const productId = matcher({ sourceId, sku: offer.sku, jan, name: offer.name });
-    if (!productId) continue;
+    if (!productId) {
+      unmatched.push(offer);
+      continue;
+    }
 
     matched.push({ productId, offer });
     if (offer.store) stores.set(offer.store.code, offer.store);
@@ -97,6 +106,8 @@ export function matchOffers(
 
   return {
     matched,
+    unmatched,
+    newProducts: [],
     stores: [...stores.values()],
     newAliases,
     images: [...images.values()],
@@ -127,7 +138,7 @@ export function judgeRun(
 ): RunVerdict {
   if (error) return { status: "failed", reason: error };
   if (stats.fetched === 0) return { status: "failed", reason: "받은 상품이 0개" };
-  if (stats.productsCovered === 0) return { status: "failed", reason: "100종에 묶인 상품이 0개" };
+  if (stats.productsCovered === 0) return { status: "failed", reason: "제품에 묶인 상품이 0개" };
   if (previousCovered !== null && stats.productsCovered < previousCovered / 2) {
     return {
       status: "partial",

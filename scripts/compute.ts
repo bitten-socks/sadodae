@@ -87,7 +87,8 @@ async function main() {
       }
     }
 
-    const areaRows = out.areas.map((a) => ({
+    // 가격이 하나도 없는 술은 저장하지 않는다. 술이 1,000종 가까이라 매일 빈 행이 쌓이지 않게 (화면은 행이 없으면 가격 없음으로 본다)
+    const areaRows = out.areas.filter((a) => a.holdReason !== "no_data").map((a) => ({
       computedOn: date,
       productId: a.productId,
       area: a.area,

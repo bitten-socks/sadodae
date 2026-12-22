@@ -18,7 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
-// 기준 문서 spec-v1 §2, §8-③ — 인기 100종 (위스키 60 / 사케 30 / 와인 10)
+// 기준 문서 spec-v1 §2, §8-③ — 가격이 확인된 위스키·사케·와인 (2026-12-22 100종 제한 해제)
 
 export const categoryEnum = pgEnum("category", ["whisky", "sake", "wine"]);
 
@@ -34,6 +34,9 @@ export const subcategoryEnum = pgEnum("subcategory", [
 // 2단계에서 수집 가격으로 다시 계산한다.
 export const priceBandEnum = pgEnum("price_band", ["A", "B", "C"]);
 
+// catalog = 사람이 고른 첫 100종(data/catalog.json), auto = 수집에서 자동 등록, reviewed = 사람이 확인해 등록
+export const originEnum = pgEnum("product_origin", ["catalog", "auto", "reviewed"]);
+
 export const countryEnum = pgEnum("country", ["KR", "JP"]);
 
 export const aliasKindEnum = pgEnum("alias_kind", [
@@ -46,28 +49,32 @@ export const products = pgTable(
   "products",
   {
     id: text("id").primaryKey(), // 예: hibiki-japanese-harmony-700
-    catalogNo: integer("catalog_no").notNull().unique(), // docs/catalog-draft.md 번호 1~100
+    catalogNo: integer("catalog_no").unique(), // docs/catalog-draft.md 번호. 첫 100종만 있음
+    origin: originEnum("origin").notNull().default("catalog"),
     category: categoryEnum("category").notNull(),
-    subcategory: subcategoryEnum("subcategory").notNull(),
+    subcategory: subcategoryEnum("subcategory"),
     brand: text("brand").notNull(),
     nameKo: text("name_ko").notNull(),
-    nameJa: text("name_ja").notNull(),
-    nameEn: text("name_en").notNull(),
+    nameJa: text("name_ja"),
+    nameEn: text("name_en"),
+    /** false = AI가 채운 브랜드·외국어 이름이라 아직 사람이 확인하지 않음 */
+    namesVerified: boolean("names_verified").notNull().default(true),
     volumeMl: integer("volume_ml").notNull(),
     ageYears: integer("age_years"), // 숙성 연수. 없으면 NV
-    priceBandEst: priceBandEnum("price_band_est").notNull(),
+    priceBandEst: priceBandEnum("price_band_est"),
     isLimited: boolean("is_limited").notNull().default(false), // 🔥 한정·인기
     isBorderline: boolean("is_borderline").notNull().default(false), // ⚠ 가격대 경계
     note: text("note"),
     // 출처 표기에 이 단어가 있으면 이 제품이 아니다 (src/catalog/match.ts)
     matchExcludes: text("match_excludes").array().notNull().default(sql`'{}'::text[]`),
+    // 출처의 원래 표기. 자동 등록한 술을 다음 수집 때 다시 확인할 때 쓴다 (첫 100종은 catalog.json의 이름·별칭)
+    matchNames: text("match_names").array().notNull().default(sql`'{}'::text[]`),
     imageUrl: text("image_url"), // 1단계에서 출처 표시와 함께 채운다
     imageSource: text("image_source"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check("catalog_no_range", sql`${t.catalogNo} between 1 and 100`),
     check("volume_positive", sql`${t.volumeMl} > 0`),
     index("products_category_idx").on(t.category),
   ],
@@ -329,4 +336,24 @@ export const shelfSubmissions = pgTable(
     index("shelf_submissions_ip_idx").on(t.ipHash, t.createdOn),
     index("shelf_submissions_day_idx").on(t.createdOn),
   ],
+);
+
+// ── 4.5단계: 매대 사진에서 나온, 목록에 없는 술. 사람이 확인한 뒤 products로 옮긴다 ──
+export const productCandidates = pgTable(
+  "product_candidates",
+  {
+    id: serial("id").primaryKey(),
+    submissionId: uuid("submission_id").references(() => shelfSubmissions.id, { onDelete: "set null" }),
+    labelText: text("label_text").notNull(),
+    volumeMl: integer("volume_ml"),
+    ageYears: integer("age_years"),
+    priceYen: integer("price_yen"), // 세금 포함가
+    city: cityEnum("city"),
+    storeId: integer("store_id").references(() => stores.id),
+    observedOn: date("observed_on", { mode: "string" }).notNull(),
+    status: text("status").notNull().default("pending"), // pending / approved / rejected
+    productId: text("product_id").references(() => products.id), // 승인한 뒤 이어진 술
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("product_candidates_status_idx").on(t.status)],
 );
