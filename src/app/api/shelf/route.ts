@@ -12,7 +12,7 @@ import { shelfLabel } from "@/shelf/tiles";
 import { buildVerdicts, type VerdictLine } from "@/shelf/verdict";
 import { getKnownProducts, getListData } from "@/web/queries";
 
-/** 병이 30개 넘는 매대는 50초쯤 걸린다 (2026-12-22 실측 최대 52초) */
+/** 병이 30개 넘는 매대는 1분쯤 걸린다 (2026-12-22 실측 52초, 미리보기 65초) */
 export const maxDuration = 120;
 /** 함수가 끊기기 전에 우리가 먼저 멈추고 안내한다 (요청 시작부터, 뒤처리 시간을 남김) */
 const RECOGNIZE_DEADLINE_MS = 100_000;
