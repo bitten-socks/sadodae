@@ -16,6 +16,16 @@ describe("한국 매장", () => {
     assert.notEqual(code("이마트 성수점"), code("이마트"));
     assert.notEqual(code("이마트 성수점"), code("이마트 왕십리점"));
   });
+  it("체인 이름에 괄호를 붙이거나 직접 적어도 체인으로 묶는다", () => {
+    assert.equal(code("이마트(성수점)"), code("이마트 성수점"));
+    assert.equal(code("이마트 성수점(서울)"), code("이마트 성수점"));
+    assert.deepEqual(parseStoreHeader("이마트 24"), { chain: "emart24", branch: null });
+    assert.deepEqual(checkStore({ chain: null, name: "이마트", region: "성수점" }), { chain: "emart", branch: "성수점" });
+    assert.deepEqual(checkStore({ chain: null, name: "GS25 역삼점", region: "서울 강남" }), { chain: "gs25", branch: "역삼점" });
+    // 조사 전용 이름은 공개 목록(kr-shop:)에 들어가지 않는다
+    assert.ok(!code("데일리샷(서울)").startsWith("kr-shop:"));
+    assert.ok(!storeRow(checkStore({ chain: null, name: "데일리샷", region: "서울" })!).code.startsWith("kr-shop:"));
+  });
   it("그 밖의 매장은 이름과 지역, 지역이 없으면 오류", () => {
     assert.deepEqual(parseStoreHeader("한강주류(서울 마포)"), { chain: null, name: "한강주류", region: "서울 마포" });
     assert.equal(code("한강주류(서울 마포)"), code("한강 주류 (서울마포)"));

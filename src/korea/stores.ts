@@ -48,6 +48,16 @@ export function storeRow(s: KoreaStore): { code: string; name: string; chain: st
   return { code: `kr-${s.chain}:${key}`, name: `${label} ${branch}`, chain: s.chain, region: null };
 }
 
+/** 이름이 체인이면 체인과 지점으로. "이마트", "이마트 24", "이마트 성수점". 아니면 null */
+function matchChain(name: string): { chain: string; branch: string | null } | null {
+  const h = clean(name);
+  const names = CHAINS.flatMap((c) => [c.label, ...(c.aliases ?? [])].map((n) => ({ id: c.id, n }))).sort((a, b) => b.n.length - a.n.length);
+  const whole = names.find(({ n }) => codePart(n) === codePart(h));
+  if (whole) return { chain: whole.id, branch: null };
+  const hit = names.find(({ n }) => h.toLowerCase().startsWith(`${n.toLowerCase()} `));
+  return hit ? { chain: hit.id, branch: h.slice(hit.n.length).trim() } : null;
+}
+
 /** 화면·API에서 온 매장을 확인한다. 형식이 틀리면 undefined */
 export function checkStore(v: unknown): KoreaStore | null | undefined {
   if (v === null) return null;
@@ -59,17 +69,19 @@ export function checkStore(v: unknown): KoreaStore | null | undefined {
   }
   const name = text(o.name, 40);
   const region = text(o.region, 30);
-  return o.chain === null && name.length >= 2 && region.length >= 2 ? { chain: null, name, region } : undefined;
+  if (o.chain !== null || name.length < 2 || region.length < 2) return undefined;
+  // 직접 적은 이름이 체인이면 체인으로 묶는다. 한 매장이 둘로 세어지거나 조사 전용 이름이 목록에 나오지 않게
+  const hit = matchChain(name);
+  return hit ? { chain: hit.chain, branch: hit.branch ?? region } : { chain: null, name, region };
 }
 
-/** 조사 양식의 칸 제목 → 매장. "이마트", "이마트 성수점", "OO주류(서울 마포)", "모름". 틀리면 오류 문구 */
+/** 조사 양식의 칸 제목 → 매장. "이마트", "이마트 성수점", "이마트(성수점)", "OO주류(서울 마포)", "모름". 틀리면 오류 문구 */
 export function parseStoreHeader(header: string): KoreaStore | null | string {
   const h = clean(header);
   if (h === "모름") return null;
-  const names = CHAINS.flatMap((c) => [c.label, ...(c.aliases ?? [])].map((n) => ({ id: c.id, n }))).sort((a, b) => b.n.length - a.n.length);
-  const hit = names.find(({ n }) => h.toLowerCase() === n.toLowerCase() || h.toLowerCase().startsWith(`${n.toLowerCase()} `));
-  if (hit) return { chain: hit.id, branch: h.slice(hit.n.length).trim() || null };
   const m = /^(.+?)\s*\((.+)\)$/.exec(h);
+  const hit = matchChain(m ? m[1] : h);
+  if (hit) return { chain: hit.chain, branch: hit.branch ?? (m?.[2].trim() || null) };
   if (m && m[1].length >= 2 && m[2].trim().length >= 2) return { chain: null, name: m[1], region: m[2].trim() };
   return `매장 이름 "${h}" — 체인이 아니면 지역을 괄호로 적으세요 (예: 한강주류(서울 마포))`;
 }

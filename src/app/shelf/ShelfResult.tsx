@@ -186,7 +186,7 @@ function Line({ line, fxJpy, state, onState }: { line: VerdictLine; fxJpy: numbe
         <button
           type="button"
           onClick={() => {
-            add({ productId: l.productId, nameKo: l.nameKo, volumeMl: l.volumeMl, yen, taxIncluded: true, taxRefund: true, domesticKrw: l.domesticKrw, domesticLabel: l.domesticLabel });
+            add({ productId: l.productId, nameKo: l.nameKo, volumeMl: l.volumeMl, yen, taxIncluded: true, taxRefund: true, domesticKrw: l.domesticKrw, domesticLabel: l.domesticLabel, dutyFreeKrw: l.dutyFreeKrw });
             setAdded(true);
           }}
           className="mt-2 rounded-md bg-neutral-100 px-3 py-1.5 text-sm dark:bg-neutral-800"

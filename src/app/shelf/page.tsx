@@ -33,5 +33,6 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
     return <Notice title="한국 가격표 사진은 준비 중이에요" body="목록에서 술을 찾아 가격을 적으면 바로 비교해 드려요. 일본에 계시면 목록 오른쪽 위에서 도시를 골라 주세요." />;
   }
   const mode: ShelfMode = q.mode === "shelf" ? "shelf" : "single";
-  return <ShelfApp initialCity={place} initialMode={mode} />;
+  // Next.js는 탭을 옮겨도 화면 상태를 보존한다. 도시를 바꾸고 돌아오면 이전 도시·매장이 남지 않게 새로 시작한다
+  return <ShelfApp key={place} initialCity={place} initialMode={mode} />;
 }

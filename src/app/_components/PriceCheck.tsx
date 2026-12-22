@@ -142,12 +142,18 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
 
       <button
         type="button"
-        disabled={!valid}
+        // 면세점 모드는 담은 뒤에도 가격이 남는다. 두 번 눌러 두 병이 담기지 않게 끈다
+        disabled={!valid || (usd && added)}
         onClick={onAdd}
         className="mt-2 w-full rounded-md bg-neutral-900 py-2 text-sm font-medium text-white disabled:opacity-40 dark:bg-white dark:text-neutral-900"
       >
         {added ? "담았어요 ✓" : "이 가격으로 담기"}
       </button>
+      {usd && added && (
+        <button type="button" onClick={() => setAdded(false)} className="mt-1 w-full py-2 text-sm text-neutral-600 underline dark:text-neutral-400">
+          한 병 더 담기
+        </button>
+      )}
       {won && amount >= 1000 && valid && <ReportPrice productId={productId} priceKrw={amount} />}
     </div>
   );

@@ -26,6 +26,7 @@ export interface VerdictLine {
   krwTaxFree: number | null;
   domesticKrw: number | null;
   domesticLabel: string; // 면세점가 / 국내 판매가
+  dutyFreeKrw: number | null; // 면세점가 (담기에서 "한국 면세점이 더 싸요"를 알려 줄 때)
   japan: JapanBest | null; // 이 도시 최저 매장가(있으면)
 }
 
@@ -78,6 +79,7 @@ export function buildVerdicts(items: ShelfItem[], byId: Map<string, ListItem>, f
       ...judge(yen, domesticKrw, fxJpy),
       domesticKrw,
       domesticLabel: domesticKrw != null ? domesticLabel(p.domestic) : "국내 가격",
+      dutyFreeKrw: p.dutyFree?.krw ?? null,
       japan: p.japan,
     });
   }
