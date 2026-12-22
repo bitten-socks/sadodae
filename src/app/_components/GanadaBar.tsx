@@ -1,6 +1,7 @@
 "use client";
 
-// 오른쪽 가나다 조절바: 누르거나 끌면 그 글자로 바로 이동하고 큰 글자 풍선이 뜬다 (spec §3-0).
+// 오른쪽 가나다 조절바: 누르거나 끌면 큰 글자 풍선이 뜨고, 손을 떼면 그 글자로 이동한다 (spec §3-0).
+// 끄는 동안에는 목록을 움직이지 않는다. 손가락을 댄 채 화면이 스크롤되면 휴대폰이 알려 주는 손가락 위치가 어긋난다.
 import { useEffect, useRef, useState } from "react";
 import type { Letter } from "@/web/ganada";
 
@@ -54,15 +55,11 @@ function cancelJump() {
 /** 브랜드로 옮긴 뒤처럼, 지금 글자를 다시 세게 한다. */
 export const refreshLetter = () => window.dispatchEvent(new Event("scroll"));
 
-/** 끄는 동안 손가락이 이만큼 머문 글자로만 목록을 옮긴다. 지나치는 글자마다 목록을 다시 그리면 끊긴다. */
-const DWELL_MS = 70;
-
 export function GanadaBar({ letters }: { letters: Letter[] }) {
+  const barRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Letter | null>(null);
   const rectRef = useRef({ top: 0, height: 1 }); // 누를 때 한 번만 잰다 (끄는 중에 재면 큰 목록의 배치를 매번 다시 계산한다)
-  const timerRef = useRef(0);
-  const lastRef = useRef({ client: 0, screen: 0, y: 0 });
   const [dragging, setDragging] = useState<Letter | null>(null);
   const [current, setCurrent] = useState<Letter | null>(letters[0] ?? null);
   const key = letters.join("");
@@ -92,25 +89,18 @@ export function GanadaBar({ letters }: { letters: Letter[] }) {
     };
   }, [key]);
 
-  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+  // 끄는 동안 화면이 함께 스크롤되지 않게 막는다 (touch-action을 무시하는 브라우저 대비. React의 touchmove는 막을 수 없는 방식이라 직접 단다)
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const block = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+    };
+    bar.addEventListener("touchmove", block, { passive: false });
+    return () => bar.removeEventListener("touchmove", block);
+  }, [key]);
 
-  /**
-   * 손가락 높이. 손가락을 댄 채 목록을 옮기면 휴대폰이 clientY를 스크롤한 만큼 어긋나게 알려 줄 때가 있다
-   * (아래로 가면 맨 위 글자, 위로 가면 맨 끝 글자가 잠깐 켜진다). 화면 기준 screenY와 견줘 덜 움직인 쪽을 믿고,
-   * 화면 밖으로 튄 값은 버린다.
-   */
-  const fingerY = (e: { clientY: number; screenY: number }): number | null => {
-    const last = lastRef.current;
-    const dc = e.clientY - last.client;
-    const ds = e.screenY - last.screen;
-    const y = last.y + (Math.abs(ds) < Math.abs(dc) ? ds : dc);
-    lastRef.current = { client: e.clientY, screen: e.screenY, y: last.y };
-    if (y < 0 || y > window.innerHeight) return null;
-    lastRef.current.y = y;
-    return y;
-  };
-
-  /** 손가락 표시(풍선·글자)는 바로, 목록은 잠깐 머물 때 옮긴다. */
+  /** 손가락 표시(풍선·글자)만 옮긴다. */
   const track = (y: number) => {
     const { top, height } = rectRef.current;
     const inBar = Math.max(0, Math.min(height, y - top));
@@ -121,14 +111,10 @@ export function GanadaBar({ letters }: { letters: Letter[] }) {
     setDragging(l);
     setCurrent(l);
     navigator.vibrate?.(5);
-    cancelJump();
-    window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => jumpTo(letterAnchor(l)), DWELL_MS);
   };
   const end = () => {
     const l = dragRef.current;
     if (!l) return;
-    window.clearTimeout(timerRef.current);
     dragRef.current = null;
     setDragging(null);
     jumpTo(letterAnchor(l));
@@ -138,6 +124,7 @@ export function GanadaBar({ letters }: { letters: Letter[] }) {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-28 z-10 h-[calc(100svh-14rem)] mx-auto flex w-full max-w-md items-center justify-end">
       <div
+        ref={barRef}
         role="group"
         aria-label="가나다로 이동"
         className="pointer-events-auto relative flex max-h-full w-10 cursor-pointer touch-none select-none flex-col [-webkit-touch-callout:none]"
@@ -146,13 +133,11 @@ export function GanadaBar({ letters }: { letters: Letter[] }) {
           e.currentTarget.setPointerCapture(e.pointerId);
           const r = e.currentTarget.getBoundingClientRect();
           rectRef.current = { top: r.top, height: r.height };
-          lastRef.current = { client: e.clientY, screen: e.screenY, y: e.clientY };
+          cancelJump(); // 앞선 이동이 아직 자리를 맞추는 중이면 멈춘다
           track(e.clientY);
         }}
         onPointerMove={(e) => {
-          if (!dragRef.current) return;
-          const y = fingerY(e);
-          if (y != null) track(y);
+          if (dragRef.current) track(e.clientY);
         }}
         onPointerUp={end}
         onPointerCancel={end}
