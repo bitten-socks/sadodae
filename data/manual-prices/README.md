@@ -41,8 +41,34 @@ npm run import:manual -- data/manual-prices/2026-12-20-fukuoka.csv
 
 넣은 뒤 `npm run compute`로 적정가를 다시 계산한다(매일 03:00 KST 수집 뒤에도 자동으로 계산된다).
 
-**국내 가격도 적을 수 있다.** 신라면세점에 없는 제품은 국내 매장·온라인몰 가격을 `currency`를 `KRW`로 적으면 국내 기준가로 쓴다(`city`는 빈칸, 예: `store_code` = `emart-seongsu`). `JPY`는 일본, `KRW`·`USD`는 국내로 본다.
+## 국내 판매가 조사 양식 (2026-12-22)
 
-**국내 조사 파일은 `data/manual-prices/private/`에 둔다.** 저장소가 공개라 이 폴더는 git에 올라가지 않는다. `store_name`은 화면에 그대로 나오므로 "국내 판매가"로 적는다.
+```
+npm run survey:korea -- data/manual-prices/private/2026-12-26-korea.csv
+npm run import:manual -- data/manual-prices/private/2026-12-26-korea.csv --dry-run
+npm run import:manual -- data/manual-prices/private/2026-12-26-korea.csv
+npm run compute
+```
+
+- 첫 줄 `조사 날짜` 옆에 날짜를 적는다. 날짜가 다르면 파일을 새로 만든다
+- 술이 줄, 매장이 칸이다. **본 가격만 숫자로 적고 나머지는 비워 둔다.** 행사가는 `79800 행사`
+- 매장 칸은 제목을 고치거나 오른쪽에 더한다: 체인 `이마트`, 지점까지 `이마트 성수점`, 그 밖은 지역을 괄호로 `한강주류(서울 마포)`, 모르면 `모름`
+- 술을 더하려면 맨 아래 줄의 `product_id`에 제품 id나 `new|위스키|이름|700`을 적는다. 기본 목록은 `data/korea-survey.json`
+- 용량이 다르면 다른 술이다. 면세점의 1000ml와 섞지 않는다
+- 매장 이름은 화면에 나오지 않는다. 화면에는 매장별 최근 가격의 가운데 값과 매장 수만 보인다
+
+## 사용자가 알려준 국내 가격 확인
+
+```
+npm run review:reports
+npm run review:reports -- --approve 3,5 --reject 4
+npm run compute
+```
+
+## 그 밖의 국내 가격
+
+**위 양식(csv 10열)에도 국내 가격을 적을 수 있다.** 신라면세점에 없는 제품은 국내 매장·온라인몰 가격을 `currency`를 `KRW`로 적으면 국내 기준가로 쓴다(`city`는 빈칸, 예: `store_code` = `emart-seongsu`). `JPY`는 일본, `KRW`·`USD`는 국내로 본다.
+
+**국내 조사 파일은 `data/manual-prices/private/`에 둔다.** 저장소가 공개라 이 폴더는 git에 올라가지 않는다. 국내 매장 이름은 화면에 나오지 않는다. 되도록 위의 국내 조사 양식을 쓴다(매장 코드가 자동으로 맞춰져 같은 매장이 두 번 세어지지 않는다).
 
 같은 날짜·매장·제품은 한 번만 들어가므로 다시 실행해도 된다. 넣은 가격은 고치거나 지우지 않는다(원본 보존). 잘못 적었으면 새 날짜로 다시 적는다.

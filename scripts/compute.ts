@@ -58,6 +58,7 @@ async function main() {
         taxIncluded: prices.taxIncluded,
         url: prices.url,
         kind: prices.kind,
+        promo: prices.promo,
       })
       .from(prices)
       .innerJoin(sources, eq(sources.id, prices.sourceId))
@@ -116,6 +117,11 @@ async function main() {
       retailSourceName: a.retail?.sourceName ?? null,
       retailOn: a.retail?.observedOn ?? null,
       retailUrl: a.retail?.url ?? null,
+      retailStoreCount: a.retail?.storeCount ?? null,
+      retailMinKrw: a.retail?.minKrw ?? null,
+      retailMaxKrw: a.retail?.maxKrw ?? null,
+      retailPromoKrw: a.retailPromo?.krw ?? null,
+      retailPromoOn: a.retailPromo?.observedOn ?? null,
       bestStoreKey: a.best?.storeKey ?? null,
       bestStoreName: a.best?.storeName ?? null,
       bestSourceId: a.best?.sourceId ?? null,

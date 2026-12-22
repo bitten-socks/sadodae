@@ -11,6 +11,7 @@ import {
   fmtPct,
   fmtSourcePrice,
   fmtYen,
+  retailNote,
   suggestedYen,
   type CardItem,
   type Place,
@@ -58,6 +59,7 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, today, place
                 {prices.map((x) => (
                   <p key={x.currency}>
                     {domesticLabel(x)} <b className="text-base">{fmtKrwShort(x.krw)}</b>{" "}
+                    {x.stores && <span className="text-xs text-neutral-500">{retailNote(x.stores)}</span>}
                     {x.currency !== "KRW" && (
                       <span className="text-xs text-neutral-500">
                         {x.sourceName} {fmtSourcePrice(x.price, x.currency)}

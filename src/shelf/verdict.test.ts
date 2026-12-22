@@ -9,7 +9,7 @@ function item(id: string, domesticKrw: number | null): ListItem {
     id, no: 1, category: "whisky", subcategory: "japanese_whisky", brand: "B", nameKo: id, nameJa: id, volumeMl: 700,
     isLimited: false, priceBandEst: "B", imageUrl: null, imageSource: null, multiBottle: false,
     domestic: domesticKrw == null ? null : { krw: domesticKrw, sourceName: "신라면세점", price: 0, currency: "USD", observedOn: "2026-12-21", url: null },
-    dutyFree: null, retail: null, domestic90d: null, japan: null, japanCities: [],
+    dutyFree: null, retail: null, retailPromo: null, domestic90d: null, japan: null, japanCities: [],
   };
 }
 const read = (product_id: string, inc: number | null, confidence: ShelfItem["confidence"] = "high"): ShelfItem => ({

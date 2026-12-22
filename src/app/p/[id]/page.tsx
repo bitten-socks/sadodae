@@ -19,6 +19,7 @@ import {
   fmtPct,
   fmtSourcePrice,
   fmtYen,
+  retailNote,
   suggestedYen,
   SUBCATEGORY_LABEL,
   trendSentence,
@@ -110,7 +111,9 @@ async function DetailBody({ params, searchParams }: Props) {
                   <p key={x.currency}>
                     {domesticLabel(x)} <b className="text-lg">{fmtKrw(x.krw)}</b>{" "}
                     <span className="text-neutral-500">
-                      {x.url ? (
+                      {x.stores ? (
+                        retailNote(x.stores)
+                      ) : x.url ? (
                         <a href={x.url} target="_blank" rel="noopener noreferrer" className="underline">
                           {x.sourceName}
                         </a>
@@ -121,6 +124,11 @@ async function DetailBody({ params, searchParams }: Props) {
                     </span>
                   </p>
                 ),
+            )}
+            {item.retailPromo && (
+              <p className="text-xs text-neutral-500">
+                행사가 {fmtKrw(item.retailPromo.krw)}도 있었어요 · {daysAgo(item.retailPromo.observedOn, today)} 확인
+              </p>
             )}
             {!item.retail && <p className="text-xs text-neutral-500">마트·주류점 판매가는 모으는 중이에요. 면세점가는 출국할 때만 살 수 있는 가격이에요.</p>}
             {item.domestic90d && item.domestic90d.days > 1 && (

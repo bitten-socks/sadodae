@@ -62,7 +62,15 @@ function toDutyFree(r: FairRow | undefined): Domestic | null {
 function toRetail(r: FairRow | undefined): Domestic | null {
   if (!r) return null;
   if (r.retailKrw == null) return r.dutyFreeKrw == null && r.domesticCurrency === "KRW" ? toDomestic(r) : null;
-  return { krw: r.retailKrw, sourceName: r.retailSourceName ?? "", price: r.retailKrw, currency: "KRW", observedOn: r.retailOn ?? "", url: r.retailUrl };
+  return {
+    krw: r.retailKrw,
+    sourceName: r.retailSourceName ?? "",
+    price: r.retailKrw,
+    currency: "KRW",
+    observedOn: r.retailOn ?? "",
+    url: r.retailUrl,
+    ...(r.retailStoreCount ? { stores: { count: r.retailStoreCount, min: r.retailMinKrw ?? r.retailKrw, max: r.retailMaxKrw ?? r.retailKrw } } : {}),
+  };
 }
 
 function toJapan(r: FairRow | undefined): JapanBest | null {
@@ -106,6 +114,7 @@ function toItem(p: ProductRow, rows: FairRow[], place: Place): ListItem {
     domestic: toDomestic(all),
     dutyFree: toDutyFree(all),
     retail: toRetail(all),
+    retailPromo: all?.retailPromoKrw != null ? { krw: all.retailPromoKrw, observedOn: all.retailPromoOn ?? "" } : null,
     domestic90d:
       all?.domesticMin90d != null && all.domesticMax90d != null
         ? { minKrw: all.domesticMin90d, maxKrw: all.domesticMax90d, days: all.domesticDays90d ?? 0 }

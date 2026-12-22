@@ -1,0 +1,103 @@
+// 국내 판매가 조사 양식 (spec §8-⑪). 술이 줄, 매장이 칸인 표. `npm run survey:korea`로 만들고 import:manual이 읽는다.
+//
+//   조사 날짜,2026-12-26
+//   product_id,술 이름,용량,면세점가(참고),이마트,트레이더스,이마트 성수점,한강주류(서울 마포)
+//   balvenie-12-doublewood-700,발베니 12년 더블우드,700,,119000,99800 행사,,
+//
+// 빈 칸은 건너뛴다. 행사가는 숫자 뒤에 "행사"를 붙인다. 매장 칸은 제목을 고치거나 오른쪽에 더하면 된다.
+import { storeRow, parseStoreHeader } from "../korea/stores";
+import { parseNewProduct, splitCsvLine, type ManualRow } from "./manual";
+
+export const KOREA_DATE_LABEL = "조사 날짜";
+export const KOREA_FIXED = ["product_id", "술 이름", "용량", "면세점가(참고)"];
+
+/** 엑셀에서 "CSV(쉼표로 분리)"로 저장하면 UTF-8이 아니라 한글 윈도 인코딩이 된다. 둘 다 읽는다 */
+export function decodeCsv(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("euc-kr").decode(bytes);
+  }
+}
+
+export const isKoreaSheet = (text: string) => text.replace(/^\uFEFF/, "").trimStart().startsWith(KOREA_DATE_LABEL);
+
+/** "79,800", "79800원", "79800 행사" → 가격. 숫자로 읽을 수 없으면 null */
+export function parseWonCell(cell: string): { won: number; promo: boolean } | null {
+  const m = /^₩?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*원?\s*(행사)?$/.exec(cell.normalize("NFKC").trim());
+  if (!m) return null;
+  const won = Number(m[1].replaceAll(",", ""));
+  // 천 원 미만이나 1억 원 이상은 자릿수를 잘못 적은 것으로 본다
+  return won >= 1000 && won < 100_000_000 ? { won, promo: Boolean(m[2]) } : null;
+}
+
+export function parseKoreaSheet(text: string, productIds: Set<string>, today: string): { rows: ManualRow[]; errors: string[] } {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const rows: ManualRow[] = [];
+  const errors: string[] = [];
+  const first = lines.findIndex((l) => l.trim());
+  const dm = /^(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})\.?$/.exec(splitCsvLine(lines[first] ?? "")[1] ?? "");
+  const date = dm ? `${dm[1]}-${dm[2].padStart(2, "0")}-${dm[3].padStart(2, "0")}` : "";
+  const real = date && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date);
+  if (!real) return { rows, errors: [`첫 줄에 조사 날짜를 적으세요 (예: ${KOREA_DATE_LABEL},2026-12-26)`] };
+  if (date > today) return { rows, errors: [`조사 날짜 ${date}가 오늘(${today})보다 뒤입니다`] };
+
+  const headAt = lines.findIndex((l) => splitCsvLine(l)[0] === "product_id");
+  const head = splitCsvLine(lines[headAt] ?? "");
+  if (KOREA_FIXED.some((h, i) => head[i] !== h)) return { rows, errors: [`앞 네 칸의 제목은 "${KOREA_FIXED.join(",")}" 그대로 두세요`] };
+  const columns = head.map((h, i) => ({ h, i })).filter(({ h, i }) => i >= KOREA_FIXED.length && h);
+  const storeAt = new Map<number, ReturnType<typeof storeRow> | null>();
+  const seen = new Map<string, string>();
+  for (const { h, i } of columns) {
+    const s = parseStoreHeader(h);
+    if (typeof s === "string") {
+      errors.push(s);
+      continue;
+    }
+    const row = s && storeRow(s);
+    const key = row?.code ?? "모름";
+    if (seen.has(key)) errors.push(`같은 매장이 두 칸입니다: ${seen.get(key)}, ${h}`);
+    seen.set(key, h);
+    storeAt.set(i, row);
+  }
+
+  const usedProducts = new Set<string>();
+  lines.slice(headAt + 1).forEach((line, idx) => {
+    const cells = splitCsvLine(line);
+    if (cells.every((c) => !c) || line.startsWith("#")) return;
+    const n = headAt + idx + 2;
+    const filled = cells.map((c, i) => ({ c, i })).filter(({ c, i }) => i >= KOREA_FIXED.length && c);
+    if (filled.length === 0) return; // 조사하지 않은 술
+    const productId = cells[0];
+    const fresh = parseNewProduct(productId);
+    if (typeof fresh === "string") return void errors.push(`${n}행: ${fresh}`);
+    if (!fresh && !productIds.has(productId)) return void errors.push(`${n}행: 목록에 없는 술 ${productId || "(빈칸)"}`);
+    if (usedProducts.has(productId)) return void errors.push(`${n}행: 같은 술이 두 줄입니다 ${productId}`);
+    usedProducts.add(productId);
+    for (const { c, i } of filled) {
+      const p = parseWonCell(c);
+      if (!p) errors.push(`${n}행 ${head[i] || `${i + 1}번째 칸`}: 가격 "${c}" (예: 79800 또는 79800 행사)`);
+      else if (!head[i]) errors.push(`${n}행 ${i + 1}번째 칸: 매장 이름이 없는 칸에 가격이 있습니다`);
+      else if (storeAt.has(i)) {
+        const s = storeAt.get(i)!;
+        rows.push({
+          date,
+          productId: fresh ? "" : productId,
+          ...(fresh ? { newProduct: { ...fresh } } : {}),
+          storeCode: s?.code ?? "",
+          storeName: s?.name ?? "",
+          chain: s?.chain ?? null,
+          region: s?.region ?? null,
+          city: null,
+          price: p.won,
+          promo: p.promo,
+          currency: "KRW",
+          taxIncluded: null,
+          url: null,
+          note: null,
+        });
+      }
+    }
+  });
+  return { rows, errors };
+}

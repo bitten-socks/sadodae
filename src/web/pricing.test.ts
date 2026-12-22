@@ -7,6 +7,7 @@ import {
   checkShelfPrice,
   daysAgo,
   domesticLabel,
+  retailNote,
   filterItems,
   fmtKrwShort,
   isPlace,
@@ -39,6 +40,7 @@ function item(p: Partial<ListItem>): ListItem {
     domestic: null,
     dutyFree: null,
     retail: null,
+    retailPromo: null,
     domestic90d: null,
     japan: null,
     japanCities: [],
@@ -170,6 +172,10 @@ describe("목록·추천", () => {
     assert.equal(basisOf({ dutyFree: null, retail }), retail);
     assert.equal(basisOf({ dutyFree: null, retail: null }), null);
     assert.deepEqual([domesticLabel(free), domesticLabel(retail)], ["면세점가", "국내 판매가"]);
+  });
+  it("국내 판매가 설명: 매장 수와 범위, 한두 곳이면 기준", () => {
+    assert.equal(retailNote({ count: 1, min: 89_000, max: 89_000 }), "매장 1곳 기준");
+    assert.equal(retailNote({ count: 5, min: 79_000, max: 98_000 }), "매장 5곳 (7.9만 원~9.8만 원)");
   });
   it("장소: 일본 세 도시와 한국만", () => {
     assert.deepEqual(["fukuoka", "tokyo", "korea", "nagoya", "", undefined, null].map(isPlace), [true, true, true, false, false, false, false]);

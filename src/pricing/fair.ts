@@ -9,6 +9,9 @@
 //   ⓔ 병이 여러 개인 제품은 국내·일본 각각 최저가끼리 비교, "여러 병 묶음" 표시
 //   ⓕ 국내 가격이 없으면 판정 보류
 //
+// §8-⑪ 결정 (2026-12-22): 국내 판매가(원)는 90일 안 매장별 최근 가격의 가운데 값. 행사가는 뺀다.
+//   국내 기준가는 면세점가(달러, 최저)와 국내 판매가(가운데 값) 중 싼 쪽
+//
 // 원화 환산은 오늘(asOf) 환율을 쓴다 — 여행자가 지금 사면 내는 돈.
 // 시세 분리는 같은 매장·같은 상품의 90일 안 첫 가격과 지금 가격을 비교한다.
 
@@ -36,6 +39,7 @@ export interface Offer {
   taxIncluded: boolean | null;
   url: string | null;
   daily: boolean; // 매일 자동 수집하는 가격 (prices.kind = online)
+  promo?: boolean; // 행사가 (국내 판매가 대표가에서 뺀다)
 }
 
 /** 날짜 → 1단위당 원화. 그 날짜에 값이 없으면 직전 날짜 값을 쓴다. */
@@ -75,6 +79,12 @@ export interface DomesticPrice {
   url: string | null;
 }
 
+export interface RetailPrice extends DomesticPrice {
+  storeCount: number;
+  minKrw: number;
+  maxKrw: number;
+}
+
 export interface AreaResult {
   productId: string;
   area: Area;
@@ -82,7 +92,8 @@ export interface AreaResult {
   holdReason: HoldReason | null;
   domestic: DomesticPrice | null; // 판정 기준: 아래 둘 중 싼 것 (§8-②)
   dutyFree: DomesticPrice | null; // 면세점가 (달러)
-  retail: DomesticPrice | null; // 국내 판매가 (원)
+  retail: RetailPrice | null; // 국내 판매가 (원, 매장별 최근 가격의 가운데 값)
+  retailPromo: { krw: number; observedOn: string } | null; // 30일 안 가장 싼 행사가
   best: StoreResult | null; // 그 지역 최저가 매장
   savingsRate: number | null;
   multiBottle: boolean;
@@ -155,6 +166,41 @@ function latestDailyDates(offers: Offer[], asOf: string): Map<string, string> {
   return latest;
 }
 
+/** 가운데 값. 짝수면 가운데 둘의 평균 */
+export function median(values: number[]): number {
+  const v = [...values].sort((a, b) => a - b);
+  const mid = v.length >> 1;
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+}
+
+/** 국내 판매가 대표가 (§8-⑪). 매장마다 90일 안 가장 최근 가격 하나씩, 매장을 모르는 가격은 모두 한 곳으로 센다. */
+function retailOf(history: Offer[]): RetailPrice | null {
+  const perStore = new Map<string, Offer>();
+  for (const o of history) {
+    if (o.currency !== "KRW" || o.promo) continue;
+    const key = o.storeId != null ? `store:${o.storeId}` : "unknown";
+    const prev = perStore.get(key);
+    // 같은 날 두 가격이면 싼 것
+    if (!prev || o.date > prev.date || (o.date === prev.date && o.price < prev.price)) perStore.set(key, o);
+  }
+  const used = [...perStore.values()];
+  if (used.length === 0) return null;
+  const won = used.map((o) => o.price);
+  const krw = round2(median(won));
+  return {
+    krw,
+    sourceId: used[0].sourceId,
+    sourceName: "국내 판매가", // 조사처 이름은 화면에 내지 않는다 (§8-⑧)
+    price: krw,
+    currency: "KRW",
+    observedOn: used.reduce((d, o) => (o.date > d ? o.date : d), used[0].date),
+    url: null,
+    storeCount: used.length,
+    minKrw: Math.min(...won),
+    maxKrw: Math.max(...won),
+  };
+}
+
 /**
  * 같은 매장·상품은 가장 최근 것만. 30일보다 오래되었거나 asOf 이후면 버린다.
  * 매일 자동 수집하는 가격은 그 출처의 가장 최근 수집일에 있는 것만 남긴다.
@@ -209,9 +255,9 @@ export function computeFairPrices(input: FairInput): FairOutput {
     const fresh = latestFresh(history, asOf, dailyLatest);
     const domesticFresh = fresh.filter((o) => !isJapan(o));
     const japanFresh = fresh.filter(isJapan);
-    const multiBottle = hasMultiBottle(fresh);
+    const multiBottle = hasMultiBottle(fresh.filter((o) => !o.promo)); // 같은 병의 행사가는 다른 병이 아니다
 
-    // 국내 기준가: 30일 안 최저가 (오늘 환율)
+    // 면세점가: 30일 안 최저가 (오늘 환율)
     const cheapest = (list: Offer[]): DomesticPrice | null => {
       let min: DomesticPrice | null = null;
       for (const o of list) {
@@ -229,15 +275,17 @@ export function computeFairPrices(input: FairInput): FairOutput {
       }
       return min;
     };
-    const domestic = cheapest(domesticFresh);
     // 국내 면세점은 달러로 판다. 원으로 적힌 국내 가격은 일반 판매가
     const dutyFree = cheapest(domesticFresh.filter((o) => o.currency === "USD"));
-    const retail = cheapest(domesticFresh.filter((o) => o.currency === "KRW"));
+    const retail = retailOf(history);
+    const domestic: DomesticPrice | null = !retail || (dutyFree && dutyFree.krw <= retail.krw) ? dutyFree : retail;
+    const promo = domesticFresh.filter((o) => o.currency === "KRW" && o.promo).reduce<Offer | null>((m, o) => (!m || o.price < m.price ? o : m), null);
+    const retailPromo = promo && { krw: promo.price, observedOn: promo.date };
 
     // 국내 가격 범위(최근 90일): 날짜별 국내 최저가를 그날 환율로
     const dailyMin = new Map<string, number>();
     for (const o of history) {
-      if (isJapan(o)) continue;
+      if (isJapan(o) || o.promo) continue;
       const rate = fxAt(o.currency, o.date);
       if (rate == null) continue;
       const krw = o.price * rate;
@@ -312,6 +360,7 @@ export function computeFairPrices(input: FairInput): FairOutput {
         domestic,
         dutyFree,
         retail,
+        retailPromo,
         best,
         savingsRate,
         multiBottle,

@@ -22,6 +22,10 @@ export interface ManualRow {
   taxIncluded: boolean | null;
   url: string | null;
   note: string | null;
+  // 국내 조사 양식(koreaSheet.ts)에서만 채운다. storeCode가 ""이면 매장 모름
+  chain?: string | null;
+  region?: string | null;
+  promo?: boolean;
 }
 
 export const MANUAL_HEADER = "date,product_id,store_code,store_name,city,price,currency,tax_included,url,note";

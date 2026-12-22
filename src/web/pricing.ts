@@ -53,6 +53,13 @@ export interface Domestic {
   currency: string;
   observedOn: string;
   url: string | null;
+  stores?: { count: number; min: number; max: number }; // 국내 판매가: 가운데 값을 낸 매장 수와 범위 (§8-⑪)
+}
+
+/** "매장 5곳 (7.9만 원~9.8만 원)". 한두 곳뿐이면 대표하기 어렵다는 뜻으로 "기준"을 붙인다 */
+export function retailNote(s: NonNullable<Domestic["stores"]>): string {
+  const range = s.min < s.max ? ` (${fmtKrwShort(s.min)}~${fmtKrwShort(s.max)})` : "";
+  return `매장 ${s.count}곳${s.count <= 2 ? " 기준" : ""}${range}`;
 }
 
 /** 국내 가격의 이름. 면세점은 달러로, 일반 판매가는 원으로 적혀 있다 */
@@ -92,6 +99,7 @@ export interface ListItem {
   domestic: Domestic | null; // 판정 기준 (아래 둘 중 싼 것)
   dutyFree: Domestic | null; // 면세점가
   retail: Domestic | null; // 국내 판매가
+  retailPromo: { krw: number; observedOn: string } | null; // 최근 30일 행사가 (대표가에는 넣지 않음)
   domestic90d: { minKrw: number; maxKrw: number; days: number } | null;
   japan: JapanBest | null; // 고른 도시의 최저가 매장
   japanCities: City[]; // 일본 매장 가격이 있는 도시

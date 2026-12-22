@@ -105,14 +105,43 @@ describe("적정가 판정", () => {
     assert.equal(area(out, "fukuoka").best?.priceYen, 11000);
   });
 
-  it("국내 기준가는 30일 안 국내 가격 중 최저 (직접 조사 원화 포함)", () => {
+  it("국내 기준가는 면세점가와 국내 판매가 중 싼 쪽", () => {
     const krwStore = offer({ storeId: 9, storeName: "국내 마트", city: null, currency: "KRW", price: 140000, sku: "K1" });
     const r = area(run([offer({}), shilla(), krwStore]), "fukuoka");
     assert.equal(r.domestic?.krw, 140000);
-    assert.equal(r.domestic?.sourceName, "국내 마트");
+    assert.equal(r.domestic?.sourceName, "국내 판매가"); // 조사한 매장 이름은 내지 않는다
     // 둘로 나눈 값도 함께: 면세점가(달러)와 국내 판매가(원)
     assert.equal(r.retail?.krw, 140000);
     assert.equal(r.dutyFree?.sourceName, "신라면세점");
+  });
+});
+
+describe("국내 판매가 대표가 (§8-⑪)", () => {
+  const krw = (storeId: number | null, price: number, p: Partial<Offer> = {}) =>
+    offer({ storeId, storeName: storeId ? `매장${storeId}` : null, city: null, currency: "KRW", price, taxIncluded: null, ...p });
+  const retail = (offers: Offer[]) => area(run(offers), "all");
+
+  it("매장마다 최근 가격 하나씩의 가운데 값, 매장 수와 범위", () => {
+    const r = retail([krw(1, 50_000, { date: "2026-12-01" }), krw(1, 89_000), krw(2, 79_000), krw(3, 98_000)]);
+    assert.equal(r.retail?.krw, 89_000);
+    assert.deepEqual([r.retail?.storeCount, r.retail?.minKrw, r.retail?.maxKrw], [3, 79_000, 98_000]);
+  });
+  it("짝수면 가운데 둘의 평균, 매장을 모르는 가격은 합쳐서 한 곳", () => {
+    const r = retail([krw(1, 80_000), krw(null, 60_000, { date: "2026-12-10", sku: "a" }), krw(null, 90_000, { sku: "b" })]);
+    assert.equal(r.retail?.storeCount, 2);
+    assert.equal(r.retail?.krw, 85_000);
+  });
+  it("행사가는 대표가에서 빼고 따로 낸다", () => {
+    const r = retail([krw(1, 89_000, { date: "2026-12-01" }), krw(1, 59_000, { promo: true, sku: "p1:promo" })]);
+    assert.equal(r.multiBottle, false);
+    assert.equal(r.retail?.krw, 89_000);
+    assert.deepEqual(r.retailPromo, { krw: 59_000, observedOn: ASOF });
+    assert.equal(r.domestic90d?.minKrw, 89_000);
+    assert.equal(retail([krw(1, 59_000, { promo: true })]).retail, null);
+  });
+  it("90일까지 쓴다", () => {
+    assert.equal(retail([krw(1, 89_000, { date: "2026-09-20" })]).retail?.krw, 89_000);
+    assert.equal(retail([krw(1, 89_000, { date: "2026-09-19" })]).retail, null);
   });
 });
 

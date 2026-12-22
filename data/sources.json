@@ -9,5 +9,6 @@
   {"id":"yamaya","name":"야마야","country":"JP","currency":"JPY","url":"https://www.yamaya.jp","collect":"manual","termsCheckedAt":"2026-12-17","termsNote":"한국·미국 IP에서 접속 불가(해외 IP 차단 추정), 약관 확인 불가. 수동 조사만"},
   {"id":"rakuten_ichiba","name":"라쿠텐 이치바","country":"JP","currency":"JPY","url":"https://www.rakuten.co.jp","collect":"off","termsCheckedAt":"2026-12-18","termsNote":"공식 API(Rakuten Web Service). 2026-12-18 앱 등록 화면이 503이라 키를 못 받아 끔. 수집기(src/collectors/rakuten.ts)는 남겨 두고, 키가 생기면 collect를 auto로 바꾼다"},
   {"id":"manual_survey","name":"직접 조사","country":"JP","currency":"JPY","url":"https://github.com/bitten-socks/sadodae/tree/main/data/manual-prices","collect":"manual","termsCheckedAt":null,"termsNote":"운영자가 매장·온라인몰에서 직접 확인한 가격 (data/manual-prices/*.csv)"},
-  {"id":"shelf_photo","name":"매대 사진","country":"JP","currency":"JPY","url":"https://github.com/bitten-socks/sadodae/tree/main/src/shelf","collect":"manual","termsCheckedAt":null,"termsNote":"여행자가 매장에서 찍은 매대 사진을 AI로 읽고 사용자가 확인한 가격 (4단계). 사진 원본은 저장하지 않는다"}
+  {"id":"shelf_photo","name":"매대 사진","country":"JP","currency":"JPY","url":"https://github.com/bitten-socks/sadodae/tree/main/src/shelf","collect":"manual","termsCheckedAt":null,"termsNote":"여행자가 매장에서 찍은 매대 사진을 AI로 읽고 사용자가 확인한 가격 (4단계). 사진 원본은 저장하지 않는다"},
+  {"id":"price_report","name":"사용자 제보","country":"KR","currency":"KRW","url":"https://github.com/bitten-socks/sadodae/tree/main/src/korea","collect":"manual","termsCheckedAt":null,"termsNote":"사용자가 한국 매장에서 보고 알려준 가격. 운영자가 확인한 것만 넣는다 (4.6단계)"}
 ]

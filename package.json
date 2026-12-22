@@ -17,6 +17,8 @@
     "report:sake": "tsx scripts/sake-brand-report.ts",
     "void:mismatch": "tsx scripts/void-mismatch.ts",
     "survey:sheet": "tsx scripts/survey-sheet.ts",
+    "survey:korea": "tsx scripts/survey-korea.ts",
+    "review:reports": "tsx scripts/review-reports.ts",
     "enrich:names": "tsx scripts/enrich-names.ts",
     "compute": "tsx scripts/compute.ts",
     "shelf:eval": "tsx scripts/shelf-eval.ts"

@@ -7,6 +7,7 @@ import { useId, useState } from "react";
 import { basisOf, checkKrwPrice, checkShelfPrice, domesticLabel, fmtKrwShort, fmtPct, type Domestic } from "@/web/pricing";
 import { useCart } from "./cart";
 import { PriceCompare } from "./PriceCompare";
+import { ReportPrice } from "./ReportPrice";
 
 interface Props {
   productId: string;
@@ -133,6 +134,7 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
       >
         {added ? "담았어요 ✓" : "이 가격으로 담기"}
       </button>
+      {won && amount >= 1000 && valid && <ReportPrice productId={productId} priceKrw={amount} />}
     </div>
   );
 }

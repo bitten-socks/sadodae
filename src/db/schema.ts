@@ -131,6 +131,9 @@ export const stores = pgTable(
     name: text("name").notNull(),
     city: cityEnum("city"),
     url: text("url"),
+    // 한국 매장 (spec §8-⑪, src/korea/stores.ts). 체인이면 chain, 아니면 이름과 지역만
+    chain: text("chain"),
+    region: text("region"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique("stores_source_code").on(t.sourceId, t.code)],
@@ -185,6 +188,7 @@ export const prices = pgTable(
     memberPrice: numeric("member_price", { precision: 12, scale: 2, mode: "number" }),
     kind: priceKindEnum("kind").notNull(),
     taxIncluded: boolean("tax_included"),
+    promo: boolean("promo").notNull().default(false), // 국내 행사가. 대표가에서 뺀다 (spec §8-⑪)
     sourceSku: text("source_sku").notNull(),
     sourceName: text("source_name").notNull(), // 출처의 원래 표기
     url: text("url"),
@@ -258,6 +262,12 @@ export const fairPrices = pgTable(
     retailSourceName: text("retail_source_name"),
     retailOn: date("retail_on", { mode: "string" }),
     retailUrl: text("retail_url"),
+    // 국내 판매가 = 매장별 최근 가격의 가운데 값 (90일). 몇 곳의 어떤 범위인지 함께 (spec §8-⑪)
+    retailStoreCount: integer("retail_store_count"),
+    retailMinKrw: numeric("retail_min_krw", { precision: 12, scale: 2, mode: "number" }),
+    retailMaxKrw: numeric("retail_max_krw", { precision: 12, scale: 2, mode: "number" }),
+    retailPromoKrw: numeric("retail_promo_krw", { precision: 12, scale: 2, mode: "number" }), // 30일 안 가장 싼 행사가
+    retailPromoOn: date("retail_promo_on", { mode: "string" }),
     // 그 지역 최저가 매장 (면세가 기준)
     bestStoreKey: text("best_store_key"),
     bestStoreName: text("best_store_name"),
@@ -369,4 +379,32 @@ export const productCandidates = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("product_candidates_status_idx").on(t.status)],
+);
+
+// ── 4.6단계: 사용자가 알려준 국내 가격. 운영자가 확인한 뒤 prices로 옮긴다 (npm run review:reports) ──
+export const priceReports = pgTable(
+  "price_reports",
+  {
+    id: serial("id").primaryKey(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdOn: date("created_on", { mode: "string" }).notNull(), // KST 날짜 = 가격을 본 날
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    priceKrw: integer("price_krw").notNull(),
+    promo: boolean("promo").notNull().default(false),
+    // 매장: 셋 다 비어 있으면 "모름"
+    chain: text("chain"),
+    storeName: text("store_name"), // 체인이면 지점(선택), 아니면 매장 이름
+    region: text("region"),
+    deviceId: text("device_id").notNull(),
+    ipHash: text("ip_hash").notNull(),
+    status: text("status").notNull().default("pending"), // pending / approved / rejected
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("price_report_positive", sql`${t.priceKrw} > 0`),
+    index("price_reports_status_idx").on(t.status),
+    index("price_reports_day_idx").on(t.createdOn),
+  ],
 );

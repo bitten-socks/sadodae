@@ -1,6 +1,6 @@
 // 직접 조사 가격 CSV를 prices에 넣는다 (kind = manual, source = manual_survey).
 //   npm run import:manual -- data/manual-prices/2026-12-20-fukuoka.csv [--dry-run]
-// 형식은 src/collectors/manual.ts 참고. 같은 날짜·매장·제품은 한 번만 들어간다(다시 실행해도 안전).
+// 형식은 src/collectors/manual.ts, 국내 판매가 조사 양식은 src/collectors/koreaSheet.ts 참고(첫 줄로 구분). 같은 날짜·매장·제품은 한 번만 들어간다(다시 실행해도 안전).
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { config } from "dotenv";
@@ -9,7 +9,9 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { extractAgeYears } from "../src/catalog/normalize";
 import { findSimilar, isOtherDrink, isPack, productKey } from "../src/catalog/register";
+import { decodeCsv, isKoreaSheet, parseKoreaSheet } from "../src/collectors/koreaSheet";
 import { parseManualCsv } from "../src/collectors/manual";
+import { kstDate } from "../src/collectors/pipeline";
 import { loadCatalog } from "../src/collectors/save";
 import { prices, products, stores } from "../src/db/schema";
 
@@ -35,7 +37,7 @@ async function main() {
       const ids = new Set(existing.map((r) => r.id));
       const pool = [...existing];
       const byKey = new Map(existing.flatMap((p) => p.names.map((n) => [productKey(n, p.volumeMl), p.id] as const)));
-      const { rows, errors } = parseManualCsv(readFileSync(file, "utf8"), ids);
+      const { rows, errors } = ((text) => (isKoreaSheet(text) ? parseKoreaSheet(text, ids, kstDate(new Date())) : parseManualCsv(text, ids)))(decodeCsv(readFileSync(file)));
       if (errors.length > 0) {
         console.error(`${file}\n${errors.join("\n")}`);
         process.exitCode = 1;
@@ -83,17 +85,24 @@ async function main() {
         console.log(`${file}: ${rows.length}행 (dry run)`);
         continue;
       }
+      if (rows.length === 0) {
+        console.log(`${file}: 채운 가격이 없습니다`);
+        continue;
+      }
       const inserted = await db.transaction(async (tx) => {
         if (created.size > 0) await tx.insert(products).values([...created.values()]).onConflictDoNothing({ target: products.id });
-        const storeRows = await tx
+        const known = rows.filter((r) => r.storeCode);
+        const storeRows = known.length === 0 ? [] : await tx
           .insert(stores)
           .values(
-            [...new Map(rows.map((r) => [r.storeCode, r])).values()].map((r) => ({
+            [...new Map(known.map((r) => [r.storeCode, r])).values()].map((r) => ({
               sourceId: SOURCE_ID,
               code: r.storeCode,
               name: r.storeName,
               // 같은 파일 안에서 도시가 적힌 줄이 하나라도 있으면 그 도시
               city: rows.find((x) => x.storeCode === r.storeCode && x.city)?.city ?? null,
+              chain: r.chain ?? null,
+              region: r.region ?? null,
             })),
           )
           .onConflictDoUpdate({
@@ -115,6 +124,7 @@ async function main() {
               price: r.price,
               kind: "manual" as const,
               taxIncluded: r.taxIncluded,
+              promo: r.promo ?? false,
               sourceSku: r.productId,
               sourceName: r.note ? `직접 조사: ${r.note}` : "직접 조사",
               url: r.url,
