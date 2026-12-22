@@ -1,10 +1,11 @@
 "use client";
 
 // 매대 가격을 입력하면 국내 대비 몇 % 싼지 바로 보여 주고 담을 수 있게 한다 (관점 ①).
-// ₩로 바꾸면 한국 매장 가격을 국내 최저가·일본 면세가와 비교한다. 담기는 일본 면세 한도용이라 ₩에서는 숨긴다 (spec §3-0).
+// ₩로 바꾸면 한국 매장 가격을 국내 참고가·일본 면세가와 비교한다. 담기는 일본 면세 한도용이라 ₩에서는 숨긴다 (spec §3-0).
 import { useId, useState, useSyncExternalStore } from "react";
-import { checkKrwPrice, checkShelfPrice, fmtKrwShort, fmtPct, fmtYen } from "@/web/pricing";
+import { checkKrwPrice, checkShelfPrice, fmtKrwShort, fmtPct } from "@/web/pricing";
 import { useCart } from "./cart";
+import { PriceCompare } from "./PriceCompare";
 
 type Currency = "JPY" | "KRW";
 const CURRENCY_KEY = "sadodae:currency:v1";
@@ -128,7 +129,7 @@ export function PriceCheck({ productId, nameKo, volumeMl, domesticKrw, japanKrw 
         <div className="mt-2 space-y-0.5 text-sm" aria-live="polite">
           {k.vsDomestic != null ? (
             <p className={k.vsDomestic >= 0 ? "font-bold text-emerald-700 dark:text-emerald-400" : "font-semibold"}>
-              국내 최저보다 {resultWord(k.vsDomestic)} <span className="text-xs font-normal text-neutral-500">({fmtKrwShort(domesticKrw!)})</span>
+              국내 참고가보다 {resultWord(k.vsDomestic)} <span className="text-xs font-normal text-neutral-500">({fmtKrwShort(domesticKrw!)})</span>
             </p>
           ) : (
             <p className="text-neutral-500">국내 가격이 아직 없어 비교는 못 해요</p>
@@ -153,16 +154,11 @@ export function PriceCheck({ productId, nameKo, volumeMl, domesticKrw, japanKrw 
                 </span>
                 <span className="text-neutral-500"> · 면세 없이 {resultWord(c.savingsWithTax)}</span>
               </p>
-              <p className="mt-0.5 text-xs text-neutral-500">
-                국내 {fmtKrwShort(domesticKrw!)} → 면세 {fmtKrwShort(c.krwTaxFree)} ({fmtYen(c.taxFreeYen)}) · 세금 포함{" "}
-                {fmtKrwShort(c.krwWithTax)}
-              </p>
             </>
           ) : (
-            <p className="text-neutral-600 dark:text-neutral-400">
-              면세 {fmtKrwShort(c.krwTaxFree)} · 세금 포함 {fmtKrwShort(c.krwWithTax)} (국내 가격이 아직 없어 비교는 못 해요)
-            </p>
+            <p className="text-neutral-600 dark:text-neutral-400">국내 가격이 아직 없어 비교는 못 해요</p>
           )}
+          <PriceCompare yen={yen} taxIncluded={taxIncluded} domesticKrw={domesticKrw} fxJpy={fxJpy} />
         </div>
       )}
 

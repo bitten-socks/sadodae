@@ -39,9 +39,17 @@ export function jumpTo(id: string) {
   step();
 }
 
+/** 진행 중인 자리 맞추기를 그만둔다. */
+const cancelJump = () => void jumpNo++;
+
+/** 끄는 동안 손가락이 이만큼 머문 글자로만 목록을 옮긴다. 지나치는 글자마다 목록을 다시 그리면 끊긴다. */
+const DWELL_MS = 70;
+
 export function GanadaBar({ letters }: { letters: Letter[] }) {
-  const barRef = useRef<HTMLDivElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Letter | null>(null);
+  const rectRef = useRef({ top: 0, height: 1 }); // 누를 때 한 번만 잰다 (끄는 중에 재면 큰 목록의 배치를 매번 다시 계산한다)
+  const timerRef = useRef(0);
   const [dragging, setDragging] = useState<Letter | null>(null);
   const [current, setCurrent] = useState<Letter | null>(letters[0] ?? null);
   const key = letters.join("");
@@ -71,48 +79,61 @@ export function GanadaBar({ letters }: { letters: Letter[] }) {
     };
   }, [key]);
 
-  const go = (l: Letter) => {
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+
+  /** 손가락 표시(풍선·글자)는 바로, 목록은 잠깐 머물 때 옮긴다. */
+  const track = (y: number) => {
+    const { top, height } = rectRef.current;
+    const inBar = Math.max(0, Math.min(height, y - top));
+    if (bubbleRef.current) bubbleRef.current.style.transform = `translateY(${inBar - 40}px)`;
+    const l = letters[Math.min(letters.length - 1, Math.floor((inBar / height) * letters.length))];
     if (dragRef.current === l) return;
     dragRef.current = l;
     setDragging(l);
     setCurrent(l);
-    jumpTo(letterAnchor(l));
-  };
-  const at = (y: number) => {
-    const r = barRef.current!.getBoundingClientRect();
-    const i = Math.floor(((y - r.top) / r.height) * letters.length);
-    return letters[Math.max(0, Math.min(letters.length - 1, i))];
+    navigator.vibrate?.(5);
+    cancelJump();
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => jumpTo(letterAnchor(l)), DWELL_MS);
   };
   const end = () => {
+    const l = dragRef.current;
+    if (!l) return;
+    window.clearTimeout(timerRef.current);
     dragRef.current = null;
     setDragging(null);
+    jumpTo(letterAnchor(l));
   };
 
   if (letters.length < 2) return null;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-28 top-28 z-10 mx-auto flex w-full max-w-md items-center justify-end">
-      {dragging && (
-        <div className="absolute right-14 top-1/2 flex size-20 -translate-y-1/2 items-center justify-center rounded-full bg-neutral-900 text-4xl font-bold text-white shadow-lg dark:bg-white dark:text-neutral-900" aria-hidden>
-          {dragging}
-        </div>
-      )}
       <div
-        ref={barRef}
         role="group"
         aria-label="가나다로 이동"
-        className="pointer-events-auto flex max-h-full w-8 cursor-pointer touch-none select-none flex-col [-webkit-touch-callout:none]"
+        className="pointer-events-auto relative flex max-h-full w-10 cursor-pointer touch-none select-none flex-col [-webkit-touch-callout:none]"
         style={{ height: letters.length * 28 }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
-          go(at(e.clientY));
+          const r = e.currentTarget.getBoundingClientRect();
+          rectRef.current = { top: r.top, height: r.height };
+          track(e.clientY);
         }}
         onPointerMove={(e) => {
-          if (dragRef.current) go(at(e.clientY));
+          if (dragRef.current) track(e.clientY);
         }}
         onPointerUp={end}
         onPointerCancel={end}
         onLostPointerCapture={end}
       >
+        {/* 손가락 높이를 따라다니는 큰 글자. 늘 만들어 두고 투명도만 바꿔 누르는 순간 바로 뜬다 */}
+        <div
+          ref={bubbleRef}
+          aria-hidden
+          className={`pointer-events-none absolute right-14 top-0 flex size-20 items-center justify-center rounded-full bg-neutral-900 text-4xl font-bold text-white shadow-lg will-change-transform dark:bg-white dark:text-neutral-900 ${dragging ? "opacity-100" : "opacity-0"}`}
+        >
+          {dragging}
+        </div>
         {letters.map((l) => (
           <button
             key={l}
@@ -125,10 +146,12 @@ export function GanadaBar({ letters }: { letters: Letter[] }) {
               setCurrent(l);
               jumpTo(letterAnchor(l));
             }}
-            className="flex min-h-0 flex-1 items-center justify-center text-xs"
+            className="flex min-h-0 flex-1 items-center justify-end pr-1.5 text-xs"
           >
             <span
               className={`flex size-5 items-center justify-center rounded-full ${
+                dragging === l ? "scale-125 " : ""
+              }${
                 current === l ? "bg-neutral-900 font-bold text-white dark:bg-white dark:text-neutral-900" : "text-neutral-500"
               }`}
             >

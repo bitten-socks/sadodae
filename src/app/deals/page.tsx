@@ -16,7 +16,7 @@ export default function DealsPage({ searchParams }: { searchParams: Promise<Quer
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-32">
       <header className="pt-6">
         <h1 className="text-xl font-bold">요즘 저렴한 술 Top 10</h1>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">일본 면세가가 국내 최저가보다 많이 싼 순서예요.</p>
+        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">일본 면세가가 국내 참고가보다 많이 싼 순서예요.</p>
       </header>
       <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
         <Body searchParams={searchParams} />

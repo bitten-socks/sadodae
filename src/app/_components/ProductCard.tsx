@@ -53,7 +53,7 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, today, city,
 
             {d ? (
               <p className="mt-1.5 text-sm">
-                국내 최저 <b className="text-base">{fmtKrwShort(d.krw)}</b>{" "}
+                국내 참고가 <b className="text-base">{fmtKrwShort(d.krw)}</b>{" "}
                 <span className="text-xs text-neutral-500">
                   {d.sourceName} {fmtSourcePrice(d.price, d.currency)}
                 </span>
@@ -86,7 +86,7 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, today, city,
               <div className="mt-1.5 flex flex-wrap gap-1 text-[11px]">
                 {item.isLimited && <span className="rounded bg-orange-50 px-1.5 py-0.5 text-orange-700 dark:bg-orange-950 dark:text-orange-300">🔥 한정·인기</span>}
                 {item.multiBottle && (
-                  <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">여러 병 묶음 · 최저가 기준</span>
+                  <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">여러 병 묶음 · 확인된 싼 병 기준</span>
                 )}
               </div>
             )}

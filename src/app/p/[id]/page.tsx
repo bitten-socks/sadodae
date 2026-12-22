@@ -154,7 +154,7 @@ async function DetailBody({ params, searchParams }: Props) {
         {cityArea && <Trend area={cityArea} history={history.filter((h) => h.area === city)} />}
         {otherCities.length > 0 && (
           <p className="mt-3 text-xs text-neutral-600 dark:text-neutral-400">
-            다른 도시 최저:{" "}
+            다른 도시 확인된 가격:{" "}
             {otherCities.map((a) => `${cityLabel(a.area)} ${fmtYen(a.best!.priceYen)}(${a.best!.storeName})`).join(" · ")}
           </p>
         )}
@@ -165,7 +165,7 @@ async function DetailBody({ params, searchParams }: Props) {
           </div>
         )}
         <p className="mt-3 text-xs text-neutral-500">
-          적정가 ✓ = 일본 면세가가 국내보다 20% 이상 싸고, 같은 도시 최저가의 +10% 안인 가격이에요.
+          적정가 ✓ = 일본 면세가가 국내보다 20% 이상 싸고, 같은 도시에서 확인된 가장 싼 가격의 +10% 안인 가격이에요.
         </p>
       </section>
 
@@ -209,7 +209,7 @@ function StoreList({ stores, today }: { stores: StorePrice[]; today: string }) {
               {s.fair ? (
                 <span className="font-semibold text-emerald-700 dark:text-emerald-400">적정가 ✓</span>
               ) : !s.withinCity ? (
-                <span className="text-neutral-500">최저가보다 10%↑</span>
+                <span className="text-neutral-500">확인된 싼 가격보다 10%↑</span>
               ) : s.savingsRate != null ? (
                 <span className="text-neutral-500">국내 대비 {s.savingsRate >= 0 ? `${fmtPct(s.savingsRate)}↓` : `${fmtPct(-s.savingsRate)}↑`}</span>
               ) : null}
@@ -228,7 +228,7 @@ function Trend({ area, history }: { area: AreaSummary; history: HistoryPoint[] }
   }
   return (
     <div className="mt-4">
-      <h3 className="text-sm font-medium">시세 (최저가 매장)</h3>
+      <h3 className="text-sm font-medium">시세 (확인된 매장 중 싼 곳)</h3>
       <LineChart
         series={[
           { label: "엔화(면세)", points: pts.map((h) => ({ date: h.date, value: h.bestTaxFreeYen! })), className: "stroke-neutral-400", format: fmtYen },
@@ -249,7 +249,7 @@ function DomesticHistory({ history }: { history: HistoryPoint[] }) {
         <p className="mt-1 text-xs text-neutral-500">추이는 2주 이상 쌓이면 보여요 (지금 {history.length}일).</p>
       ) : (
         <LineChart
-          series={[{ label: "국내 최저", points: history.map((h) => ({ date: h.date, value: h.domesticKrw! })), className: "stroke-sky-600", format: fmtKrwShort }]}
+          series={[{ label: "국내 참고가", points: history.map((h) => ({ date: h.date, value: h.domesticKrw! })), className: "stroke-sky-600", format: fmtKrwShort }]}
         />
       )}
     </section>

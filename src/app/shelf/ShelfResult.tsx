@@ -8,6 +8,7 @@ import { inYenRange, judge, parseYen, summarize, type VerdictStatus } from "@/sh
 import type { VerdictLine } from "@/shelf/verdict";
 import { fmtKrwShort, fmtPct, fmtYen } from "@/web/pricing";
 import { useCart } from "../_components/cart";
+import { PriceCompare } from "../_components/PriceCompare";
 
 type LineState = { kind: "ok" } | { kind: "edit"; raw: string } | { kind: "no" } | { kind: "ask" };
 
@@ -136,14 +137,10 @@ function Line({ line, fxJpy, state, onState }: { line: VerdictLine; fxJpy: numbe
           </span>
         )}
       </p>
-      {l.domesticKrw != null && l.krwTaxFree != null && (
-        <p className="text-xs text-neutral-500">
-          국내 {fmtKrwShort(l.domesticKrw)} → 면세 {fmtKrwShort(l.krwTaxFree)}
-        </p>
-      )}
+      {yen != null && <PriceCompare yen={yen} domesticKrw={l.domesticKrw} fxJpy={fxJpy} />}
       {l.japan && (
-        <p className="text-xs text-neutral-500">
-          이 도시 최저 {fmtYen(l.japan.priceYen)} ({l.japan.storeName}, {l.japan.observedOn})
+        <p className="mt-1 text-xs text-neutral-500">
+          이 도시에서 확인된 가격 {fmtYen(l.japan.priceYen)} · 면세 {fmtKrwShort(l.japan.krw)} ({l.japan.storeName}, {l.japan.observedOn})
         </p>
       )}
 
