@@ -1,24 +1,85 @@
 "use client";
 
 import Link from "next/link";
-import { LIQUOR_ALLOWANCE, paidYen, summarizeCart } from "@/web/dutyFree";
+import { isKorean, LIQUOR_ALLOWANCE, paidYen, summarizeCart, summarizeKorea, type CartLine } from "@/web/dutyFree";
 import { fmtKrw, fmtKrwShort, fmtPct, fmtUsd, fmtYen } from "@/web/pricing";
 import { useCart } from "../_components/cart";
 
 export function CartView({ fxJpy, fxUsd, computedOn }: { fxJpy: number; fxUsd: number; computedOn: string }) {
-  const { lines, ready, update, remove, clear } = useCart();
+  const { lines, ready, clear } = useCart();
   if (!ready) return <p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>;
   if (lines.length === 0) {
     return (
       <div className="mt-6 rounded-xl bg-neutral-100 p-5 text-sm dark:bg-neutral-900">
         <p className="font-semibold">아직 담은 술이 없어요</p>
-        <p className="mt-1 text-neutral-600 dark:text-neutral-400">리스트에서 카드를 누르고 매대 가격을 넣어 담아 보세요.</p>
+        <p className="mt-1 text-neutral-600 dark:text-neutral-400">리스트에서 카드를 누르고 매장 가격을 넣어 담아 보세요.</p>
         <Link href="/" className="mt-3 inline-block underline">
           리스트로
         </Link>
       </div>
     );
   }
+  const japan = lines.filter((l) => !isKorean(l));
+  const korea = lines.filter(isKorean);
+  const both = japan.length > 0 && korea.length > 0;
+  return (
+    <>
+      {both && <h2 className="mt-5 font-bold">일본에서 담은 술</h2>}
+      {japan.length > 0 && <JapanCart lines={japan} fxJpy={fxJpy} fxUsd={fxUsd} />}
+      {both && <h2 className="mt-8 font-bold">한국에서 담은 술</h2>}
+      {korea.length > 0 && <KoreaCart lines={korea} />}
+
+      <div className="mt-4 flex items-center justify-between text-xs text-neutral-500">
+        <span>
+          {computedOn} 환율 · 이 기기에만 저장돼요
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm("담은 술을 모두 뺄까요?")) clear();
+          }}
+          className="underline"
+        >
+          모두 빼기
+        </button>
+      </div>
+    </>
+  );
+}
+
+function Meter({ label, value, rest, pct, over }: { label: string; value: string; rest: string; pct: number; over: boolean }) {
+  return (
+    <div className="mt-3">
+      <div className="flex justify-between text-sm">
+        <span>
+          {label} <b className="tabular-nums">{value}</b>
+        </span>
+        <span className={over ? "font-semibold text-red-600" : "text-neutral-500"}>{rest}</span>
+      </div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
+        <div className={`h-full ${over ? "bg-red-600" : "bg-emerald-600"}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function Toggle({ on, onChange, labels }: { on: boolean; onChange: (v: boolean) => void; labels: [string, string] }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!on)}
+      aria-pressed={on}
+      className={`rounded-md border px-2 py-1.5 text-xs ${
+        on ? "border-neutral-900 dark:border-white" : "border-neutral-300 text-neutral-500 dark:border-neutral-700"
+      }`}
+    >
+      {on ? labels[0] : labels[1]}
+    </button>
+  );
+}
+
+function JapanCart({ lines, fxJpy, fxUsd }: { lines: CartLine[]; fxJpy: number; fxUsd: number }) {
+  const { update, remove } = useCart();
   const s = summarizeCart(lines, fxJpy, fxUsd);
   const volPct = Math.min(100, (s.volumeMl / LIQUOR_ALLOWANCE.volumeMl) * 100);
   const usdPct = Math.min(100, (s.paidUsd / LIQUOR_ALLOWANCE.usd) * 100);
@@ -52,7 +113,7 @@ export function CartView({ fxJpy, fxUsd, computedOn }: { fxJpy: number; fxUsd: n
       </section>
 
       <section className="mt-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
-        <h2 className="font-semibold">국내보다 얼마나 싸게?</h2>
+        <h2 className="font-semibold">한국 가격(면세점가·판매가 중 싼 쪽)보다</h2>
         {s.savings.rate != null ? (
           <p className="mt-1">
             <b className={`text-xl ${s.savings.amount >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600"}`}>
@@ -102,58 +163,70 @@ export function CartView({ fxJpy, fxUsd, computedOn }: { fxJpy: number; fxUsd: n
               </div>
               <p className="mt-1.5 text-xs text-neutral-500">
                 낸 돈 {fmtYen(paid)} = {fmtKrwShort(paid * fxJpy)}
-                {l.domesticKrw != null && ` · 국내 ${fmtKrwShort(l.domesticKrw)}`}
+                {l.domesticKrw != null && ` · ${l.domesticLabel ?? "국내 가격"} ${fmtKrwShort(l.domesticKrw)}`}
               </p>
             </li>
           );
         })}
       </ul>
-
-      <div className="mt-4 flex items-center justify-between text-xs text-neutral-500">
-        <span>
-          {computedOn} 환율 · 이 기기에만 저장돼요
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm("담은 술을 모두 뺄까요?")) clear();
-          }}
-          className="underline"
-        >
-          모두 빼기
-        </button>
-      </div>
     </>
   );
 }
 
-function Meter({ label, value, rest, pct, over }: { label: string; value: string; rest: string; pct: number; over: boolean }) {
+function KoreaCart({ lines }: { lines: CartLine[] }) {
+  const { update, remove } = useCart();
+  const s = summarizeKorea(lines);
+  const diff = (c: { baseKrw: number; paidKrw: number }) => {
+    const r = 1 - c.paidKrw / c.baseKrw;
+    return `${r >= 0 ? `${fmtPct(r)} 저렴` : `${fmtPct(-r)} 비쌈`} (${fmtKrwShort(c.baseKrw)} → ${fmtKrwShort(c.paidKrw)})`;
+  };
   return (
-    <div className="mt-3">
-      <div className="flex justify-between text-sm">
-        <span>
-          {label} <b className="tabular-nums">{value}</b>
-        </span>
-        <span className={over ? "font-semibold text-red-600" : "text-neutral-500"}>{rest}</span>
-      </div>
-      <div className="mt-1 h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-        <div className={`h-full ${over ? "bg-red-600" : "bg-emerald-600"}`} style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  );
-}
-
-function Toggle({ on, onChange, labels }: { on: boolean; onChange: (v: boolean) => void; labels: [string, string] }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onChange(!on)}
-      aria-pressed={on}
-      className={`rounded-md border px-2 py-1.5 text-xs ${
-        on ? "border-neutral-900 dark:border-white" : "border-neutral-300 text-neutral-500 dark:border-neutral-700"
-      }`}
-    >
-      {on ? labels[0] : labels[1]}
-    </button>
+    <>
+      <section className="mt-4 rounded-xl bg-neutral-100 p-4 dark:bg-neutral-900" aria-live="polite">
+        <h2 className="font-semibold">
+          {s.count}병 합계 {fmtKrw(s.paidKrw)}
+        </h2>
+        <p className="mt-1 text-sm">{s.retail ? `국내 판매가보다 ${diff(s.retail)}` : "국내 판매가는 아직 모으는 중이에요"}</p>
+        {s.japan && <p className="text-sm">일본 면세가보다 {diff(s.japan)}</p>}
+        <p className="mt-1 text-xs text-neutral-500">한국에서 산 술은 여행자 면세 한도에 들어가지 않아요.</p>
+      </section>
+      <ul className="mt-3 flex flex-col gap-2">
+        {lines.map((l) => (
+          <li key={l.key} className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-medium leading-snug">
+                {l.nameKo} <span className="text-sm font-normal text-neutral-500">{l.volumeMl}ml</span>
+              </p>
+              <button type="button" onClick={() => remove(l.key)} className="shrink-0 text-xs text-neutral-500 underline">
+                빼기
+              </button>
+            </div>
+            <label className="mt-2 inline-flex items-center rounded-md border border-neutral-300 px-2 text-sm dark:border-neutral-700">
+              <span className="text-neutral-500">₩</span>
+              <input
+                inputMode="numeric"
+                aria-label={`${l.nameKo} 매장 가격`}
+                defaultValue={l.won}
+                onBlur={(e) => {
+                  const v = Number(e.target.value.replace(/[^\d]/g, ""));
+                  if (v > 0 && v !== l.won) update(l.key, { won: v });
+                  else e.target.value = String(l.won);
+                }}
+                className="w-24 bg-transparent px-1 py-1.5 outline-none"
+              />
+            </label>
+            <p className="mt-1.5 text-xs text-neutral-500">
+              {[
+                l.domesticKrw != null && `국내 판매가 ${fmtKrwShort(l.domesticKrw)}`,
+                l.japanKrw != null && `일본 면세가 ${fmtKrwShort(l.japanKrw)}`,
+                l.dutyFreeKrw != null && `면세점가 ${fmtKrwShort(l.dutyFreeKrw)}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

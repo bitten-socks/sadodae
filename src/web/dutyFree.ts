@@ -23,7 +23,37 @@ export interface CartLine {
   yen: number; // 매대에 적힌 가격
   taxIncluded: boolean; // 매대 가격이 세금 포함인가
   taxRefund: boolean; // 일본 면세(소비세 환급)를 받는가
-  domesticKrw: number | null; // 담을 때의 국내 기준가
+  domesticKrw: number | null; // 담을 때의 국내 기준가 (한국에서 담으면 국내 판매가)
+  domesticLabel?: string; // 기준가의 이름 (면세점가 / 국내 판매가)
+  // 한국에서 담은 술: 낸 돈(원). 있으면 yen은 0이고 면세 한도 계산에 넣지 않는다
+  won?: number;
+  dutyFreeKrw?: number | null;
+  japanKrw?: number | null;
+}
+
+/** 한국에서 담은 줄인가 */
+export const isKorean = (l: Pick<CartLine, "won">): l is { won: number } => (l.won ?? 0) > 0;
+
+export interface KoreaSummary {
+  count: number;
+  paidKrw: number;
+  retail: { baseKrw: number; paidKrw: number } | null; // 국내 판매가를 아는 병만
+  japan: { baseKrw: number; paidKrw: number } | null; // 일본 면세가를 아는 병만
+}
+
+export function summarizeKorea(all: CartLine[]): KoreaSummary {
+  const lines = all.filter(isKorean) as (CartLine & { won: number })[];
+  const against = (base: (l: CartLine) => number | null | undefined) => {
+    const known = lines.filter((l) => (base(l) ?? 0) > 0);
+    if (known.length === 0) return null;
+    return { baseKrw: known.reduce((s, l) => s + base(l)!, 0), paidKrw: known.reduce((s, l) => s + l.won, 0) };
+  };
+  return {
+    count: lines.length,
+    paidKrw: lines.reduce((s, l) => s + l.won, 0),
+    retail: against((l) => l.domesticKrw),
+    japan: against((l) => l.japanKrw),
+  };
 }
 
 /** 실제로 내는 엔화: 면세를 받으면 세금 뺀 값, 아니면 세금 포함 값. */
@@ -51,7 +81,9 @@ export interface CartSummary {
   };
 }
 
-export function summarizeCart(lines: CartLine[], fxJpy: number, fxUsd: number): CartSummary {
+/** 일본에서 담은 술만 센다. 한국에서 산 술은 면세 한도와 상관없다. */
+export function summarizeCart(all: CartLine[], fxJpy: number, fxUsd: number): CartSummary {
+  const lines = all.filter((l) => !isKorean(l));
   let volumeMl = 0;
   let paidKrw = 0;
   let domesticKrw = 0;

@@ -1,9 +1,10 @@
 "use client";
 
 // 매대 가격을 입력하면 국내 대비 몇 % 싼지 바로 보여 주고 담을 수 있게 한다 (관점 ①).
-// 한국에서 살 때(korea)는 원으로 적은 가격을 국내 참고가·일본 면세가와 비교한다. 담기는 일본 면세 한도용이라 숨긴다 (spec §3-0).
+// 한국에서 살 때(korea)는 원으로 적은 가격을 국내 판매가·일본 면세가와 비교한다 (spec §3-0).
+// 면세점가는 출국할 때만 살 수 있어 "비쌈"으로 판정하지 않고 참고로만 보여 준다.
 import { useId, useState } from "react";
-import { checkKrwPrice, checkShelfPrice, fmtKrwShort, fmtPct } from "@/web/pricing";
+import { basisOf, checkKrwPrice, checkShelfPrice, domesticLabel, fmtKrwShort, fmtPct, type Domestic } from "@/web/pricing";
 import { useCart } from "./cart";
 import { PriceCompare } from "./PriceCompare";
 
@@ -11,14 +12,17 @@ interface Props {
   productId: string;
   nameKo: string;
   volumeMl: number;
-  domesticKrw: number | null;
+  retail: Domestic | null; // 국내 판매가
+  dutyFree: Domestic | null; // 면세점가
   japanKrw?: number | null; // 고른 도시의 일본 면세가(원화)
   fxJpy: number;
   korea?: boolean;
 }
 
-export function PriceCheck({ productId, nameKo, volumeMl, domesticKrw, japanKrw = null, fxJpy, korea: won = false }: Props) {
+export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japanKrw = null, fxJpy, korea: won = false }: Props) {
   const id = useId();
+  const basis = basisOf({ retail, dutyFree });
+  const domesticKrw = basis?.krw ?? null;
   const { add } = useCart();
   const [raw, setRaw] = useState("");
   const [taxIncluded, setTaxIncluded] = useState(true);
@@ -26,12 +30,14 @@ export function PriceCheck({ productId, nameKo, volumeMl, domesticKrw, japanKrw 
   const amount = Number(raw.replace(/[^\d]/g, ""));
   const yen = won ? 0 : amount;
   const valid = amount > 0 && amount < (won ? 100_000_000 : 10_000_000);
-  const k = valid && won ? checkKrwPrice(amount, domesticKrw, japanKrw) : null;
+  const k = valid && won ? checkKrwPrice(amount, retail?.krw ?? null, japanKrw) : null;
   const c = valid && !won ? checkShelfPrice(yen, taxIncluded, domesticKrw, fxJpy) : null;
 
   const onAdd = () => {
-    if (!valid || won) return;
-    add({ productId, nameKo, volumeMl, yen, taxIncluded, taxRefund: true, domesticKrw });
+    if (!valid) return;
+    const common = { productId, nameKo, volumeMl, taxIncluded, taxRefund: true };
+    if (won) add({ ...common, yen: 0, won: amount, domesticKrw: retail?.krw ?? null, dutyFreeKrw: dutyFree?.krw ?? null, japanKrw });
+    else add({ ...common, yen, domesticKrw, domesticLabel: domesticLabel(basis) });
     setAdded(true);
     setRaw("");
   };
@@ -78,12 +84,12 @@ export function PriceCheck({ productId, nameKo, volumeMl, domesticKrw, japanKrw 
 
       {k && (
         <div className="mt-2 space-y-0.5 text-sm" aria-live="polite">
-          {k.vsDomestic != null ? (
-            <p className={k.vsDomestic >= 0 ? "font-bold text-emerald-700 dark:text-emerald-400" : "font-semibold"}>
-              국내 참고가보다 {resultWord(k.vsDomestic)} <span className="text-xs font-normal text-neutral-500">({fmtKrwShort(domesticKrw!)})</span>
+          {k.vsRetail != null ? (
+            <p className={k.vsRetail >= 0 ? "font-bold text-emerald-700 dark:text-emerald-400" : "font-semibold"}>
+              국내 판매가보다 {resultWord(k.vsRetail)} <span className="text-xs font-normal text-neutral-500">({fmtKrwShort(retail!.krw)})</span>
             </p>
           ) : (
-            <p className="text-neutral-500">국내 가격이 아직 없어 비교는 못 해요</p>
+            <p className="text-neutral-500">국내 판매가는 아직 모으는 중이라 비교는 못 해요</p>
           )}
           {k.vsJapan != null ? (
             <p>
@@ -91,6 +97,12 @@ export function PriceCheck({ productId, nameKo, volumeMl, domesticKrw, japanKrw 
             </p>
           ) : (
             <p className="text-xs text-neutral-500">일본 가격은 아직 모으는 중이에요</p>
+          )}
+          {dutyFree && (
+            <p className="text-xs text-neutral-500">
+              참고: 출국할 때 면세점에서는 {fmtKrwShort(dutyFree.krw)} ({fmtKrwShort(Math.abs(amount - dutyFree.krw))}{" "}
+              {amount >= dutyFree.krw ? "더 쌈" : "더 비쌈"})
+            </p>
           )}
         </div>
       )}
@@ -101,7 +113,7 @@ export function PriceCheck({ productId, nameKo, volumeMl, domesticKrw, japanKrw 
             <>
               <p>
                 <span className={c.fairTaxFree ? "font-bold text-emerald-700 dark:text-emerald-400" : "font-semibold"}>
-                  면세 시 {resultWord(c.savingsTaxFree)}
+                  {domesticLabel(basis)}보다 면세 시 {resultWord(c.savingsTaxFree)}
                 </span>
                 <span className="text-neutral-500"> · 면세 없이 {resultWord(c.savingsWithTax)}</span>
               </p>
@@ -109,18 +121,18 @@ export function PriceCheck({ productId, nameKo, volumeMl, domesticKrw, japanKrw 
           ) : (
             <p className="text-neutral-600 dark:text-neutral-400">국내 가격이 아직 없어 비교는 못 해요</p>
           )}
-          <PriceCompare yen={yen} taxIncluded={taxIncluded} domesticKrw={domesticKrw} fxJpy={fxJpy} />
+          <PriceCompare yen={yen} taxIncluded={taxIncluded} domesticKrw={domesticKrw} domesticLabel={domesticLabel(basis)} fxJpy={fxJpy} />
         </div>
       )}
 
-      {!won && <button
+      <button
         type="button"
         disabled={!valid}
         onClick={onAdd}
         className="mt-2 w-full rounded-md bg-neutral-900 py-2 text-sm font-medium text-white disabled:opacity-40 dark:bg-white dark:text-neutral-900"
       >
         {added ? "담았어요 ✓" : "이 가격으로 담기"}
-      </button>}
+      </button>
     </div>
   );
 }

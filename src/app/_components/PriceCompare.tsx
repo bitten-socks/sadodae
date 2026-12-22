@@ -1,7 +1,7 @@
 import { checkShelfPrice, fmtKrwShort, fmtYen } from "@/web/pricing";
 
-/** 엔 가격을 원화로 바꿔 국내 참고가와 나란히 보여 준다. 모든 줄이 원화라 바로 비교된다. */
-export function PriceCompare({ yen, taxIncluded = true, domesticKrw, fxJpy }: { yen: number; taxIncluded?: boolean; domesticKrw: number | null; fxJpy: number }) {
+/** 엔 가격을 원화로 바꿔 면세점가(또는 국내 판매가)와 나란히 보여 준다. 모든 줄이 원화라 바로 비교된다. */
+export function PriceCompare({ yen, taxIncluded = true, domesticKrw, domesticLabel, fxJpy }: { yen: number; taxIncluded?: boolean; domesticKrw: number | null; domesticLabel: string; fxJpy: number }) {
   const c = checkShelfPrice(yen, taxIncluded, domesticKrw, fxJpy);
   const rows = [
     { label: "면세 받으면", krw: c.krwTaxFree, sub: fmtYen(c.taxFreeYen), strong: true },
@@ -19,7 +19,7 @@ export function PriceCompare({ yen, taxIncluded = true, domesticKrw, fxJpy }: { 
           </div>
         ))}
         <div className="flex items-baseline gap-2 border-t border-neutral-200 pt-1 dark:border-neutral-800">
-          <dt className="flex-1 text-neutral-600 dark:text-neutral-400">국내 참고가</dt>
+          <dt className="flex-1 text-neutral-600 dark:text-neutral-400">{domesticLabel}</dt>
           <dd className={`tabular-nums ${domesticKrw != null ? "text-base font-bold" : "text-neutral-500"}`}>{domesticKrw != null ? fmtKrwShort(domesticKrw) : "확인 중"}</dd>
         </div>
       </dl>

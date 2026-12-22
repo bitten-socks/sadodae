@@ -3,7 +3,7 @@
 // 가나다 목록 + 오른쪽 조절바. 글자마다 브랜드 줄이 있어 누르면 그 브랜드로 간다.
 import type { LetterSection } from "@/web/ganada";
 import type { CardItem, Place } from "@/web/pricing";
-import { GanadaBar, jumpTo, letterAnchor } from "./GanadaBar";
+import { GanadaBar, jumpTo, letterAnchor, refreshLetter } from "./GanadaBar";
 import { ProductCard } from "./ProductCard";
 
 export function GanadaList({ sections, fxJpy, today, place }: { sections: LetterSection<CardItem>[]; fxJpy: number | null; today: string; place: Place }) {
@@ -21,7 +21,7 @@ export function GanadaList({ sections, fxJpy, today, place }: { sections: Letter
                     <button
                       key={b.label}
                       type="button"
-                      onClick={() => jumpTo(`${letterAnchor(s.letter)}-${i}`)}
+                      onClick={() => jumpTo(`${letterAnchor(s.letter)}-${i}`, refreshLetter)}
                       className="shrink-0 rounded-full border border-neutral-200 px-2.5 py-1 text-xs text-neutral-700 dark:border-neutral-800 dark:text-neutral-300"
                     >
                       {b.label} <span className="text-neutral-400">{b.items.length}</span>

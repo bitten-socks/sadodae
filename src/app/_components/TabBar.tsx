@@ -1,7 +1,7 @@
 "use client";
 
 // 화면 아래 탭: 목록 · 추천 · 사진 · 담기 (spec §3-0). 고른 장소는 탭을 옮겨도, 다시 열어도 유지한다.
-// 한국에서 살 때는 일본 전용인 추천·담기를 숨긴다.
+// 한국에서 살 때는 일본 전용인 추천을 숨긴다.
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useSyncExternalStore } from "react";
@@ -12,7 +12,7 @@ const TABS = [
   { href: "/", label: "목록", icon: "M4 6h16M4 12h16M4 18h16" },
   { href: "/deals", japanOnly: true, label: "추천", icon: "M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z" },
   { href: "/shelf", label: "사진", icon: "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" },
-  { href: "/cart", japanOnly: true, label: "담기", icon: "M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2" },
+  { href: "/cart", label: "담기", icon: "M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2" },
 ];
 
 function savedPlace(): Place | null {

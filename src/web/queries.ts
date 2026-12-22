@@ -45,6 +45,26 @@ function toDomestic(r: FairRow | undefined): Domestic | null {
   };
 }
 
+function toDutyFree(r: FairRow | undefined): Domestic | null {
+  if (!r) return null;
+  // 나눠 저장하기 전에 계산한 날의 행은 기준가의 통화로 구분한다
+  if (r.dutyFreeKrw == null) return r.retailKrw == null && r.domesticCurrency === "USD" ? toDomestic(r) : null;
+  return {
+    krw: r.dutyFreeKrw,
+    sourceName: r.dutyFreeSourceName ?? "",
+    price: r.dutyFreePrice ?? 0,
+    currency: r.dutyFreeCurrency ?? "USD",
+    observedOn: r.dutyFreeOn ?? "",
+    url: r.dutyFreeUrl,
+  };
+}
+
+function toRetail(r: FairRow | undefined): Domestic | null {
+  if (!r) return null;
+  if (r.retailKrw == null) return r.dutyFreeKrw == null && r.domesticCurrency === "KRW" ? toDomestic(r) : null;
+  return { krw: r.retailKrw, sourceName: r.retailSourceName ?? "", price: r.retailKrw, currency: "KRW", observedOn: r.retailOn ?? "", url: r.retailUrl };
+}
+
 function toJapan(r: FairRow | undefined): JapanBest | null {
   if (!r || r.bestKrw == null) return null;
   return {
@@ -84,6 +104,8 @@ function toItem(p: ProductRow, rows: FairRow[], place: Place): ListItem {
     imageSource: p.imageSource,
     multiBottle: all?.multiBottle ?? false,
     domestic: toDomestic(all),
+    dutyFree: toDutyFree(all),
+    retail: toRetail(all),
     domestic90d:
       all?.domesticMin90d != null && all.domesticMax90d != null
         ? { minKrw: all.domesticMin90d, maxKrw: all.domesticMax90d, days: all.domesticDays90d ?? 0 }

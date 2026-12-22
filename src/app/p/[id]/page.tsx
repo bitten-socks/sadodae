@@ -13,6 +13,7 @@ import {
   CITIES,
   cityLabel,
   daysAgo,
+  domesticLabel,
   fmtKrw,
   fmtKrwShort,
   fmtPct,
@@ -103,19 +104,25 @@ async function DetailBody({ params, searchParams }: Props) {
         <h2 className="font-semibold">국내에서 사면</h2>
         {d ? (
           <div className="mt-1 text-sm">
-            <p>
-              <b className="text-lg">{fmtKrw(d.krw)}</b>{" "}
-              <span className="text-neutral-500">
-                {d.url ? (
-                  <a href={d.url} target="_blank" rel="noopener noreferrer" className="underline">
-                    {d.sourceName}
-                  </a>
-                ) : (
-                  d.sourceName
-                )}{" "}
-                {fmtSourcePrice(d.price, d.currency)} · {daysAgo(d.observedOn, today)} 확인
-              </span>
-            </p>
+            {[item.retail, item.dutyFree].map(
+              (x) =>
+                x && (
+                  <p key={x.currency}>
+                    {domesticLabel(x)} <b className="text-lg">{fmtKrw(x.krw)}</b>{" "}
+                    <span className="text-neutral-500">
+                      {x.url ? (
+                        <a href={x.url} target="_blank" rel="noopener noreferrer" className="underline">
+                          {x.sourceName}
+                        </a>
+                      ) : (
+                        x.sourceName
+                      )}{" "}
+                      {x.currency !== "KRW" && `${fmtSourcePrice(x.price, x.currency)} `}· {daysAgo(x.observedOn, today)} 확인
+                    </span>
+                  </p>
+                ),
+            )}
+            {!item.retail && <p className="text-xs text-neutral-500">마트·주류점 판매가는 모으는 중이에요. 면세점가는 출국할 때만 살 수 있는 가격이에요.</p>}
             {item.domestic90d && item.domestic90d.days > 1 && (
               <p className="mt-0.5 text-xs text-neutral-500">
                 최근 90일 중 {item.domestic90d.days}일 확인 · {fmtKrwShort(item.domestic90d.minKrw)}~{fmtKrwShort(item.domestic90d.maxKrw)}
@@ -123,7 +130,7 @@ async function DetailBody({ params, searchParams }: Props) {
             )}
             {suggest && (
               <p className="mt-1 text-emerald-700 dark:text-emerald-400">
-                매대 <b>{fmtYen(suggest.taxIncluded)}</b>(세금 포함) 이하면 국내보다 20% 이상 싸요{" "}
+                매대 <b>{fmtYen(suggest.taxIncluded)}</b>(세금 포함) 이하면 {domesticLabel(d)}보다 20% 이상 싸요{" "}
                 <span className="text-xs text-neutral-500">· 면세 시 {fmtYen(suggest.taxFree)}</span>
               </p>
             )}
@@ -131,7 +138,7 @@ async function DetailBody({ params, searchParams }: Props) {
         ) : (
           <p className="mt-1 text-sm text-neutral-500">국내 가격을 아직 모으지 못했어요.</p>
         )}
-        {fxJpy && <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} domesticKrw={d?.krw ?? null} japanKrw={item.japan?.krw ?? null} fxJpy={fxJpy} korea={korea} />}
+        {fxJpy && <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} retail={item.retail} dutyFree={item.dutyFree} japanKrw={item.japan?.krw ?? null} fxJpy={fxJpy} korea={korea} />}
       </section>
 
       {/* 관점 ②: 일본 매장별 가격 */}
@@ -167,7 +174,7 @@ async function DetailBody({ params, searchParams }: Props) {
           </div>
         )}
         <p className="mt-3 text-xs text-neutral-500">
-          적정가 ✓ = 일본 면세가가 국내보다 20% 이상 싸고, 같은 도시에서 확인된 가장 싼 가격의 +10% 안인 가격이에요.
+          적정가 ✓ = 일본 면세가가 {domesticLabel(d)}보다 20% 이상 싸고, 같은 도시에서 확인된 가장 싼 가격의 +10% 안인 가격이에요.
         </p>
       </section>
 
@@ -181,7 +188,7 @@ async function DetailBody({ params, searchParams }: Props) {
           </p>
         )}
       </footer>
-      {!korea && fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />}
+      {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} korea={korea} />}
     </>
   );
 }
@@ -263,7 +270,7 @@ function DomesticHistory({ history }: { history: HistoryPoint[] }) {
         <p className="mt-1 text-xs text-neutral-500">추이는 2주 이상 쌓이면 보여요 (지금 {history.length}일).</p>
       ) : (
         <LineChart
-          series={[{ label: "국내 참고가", points: history.map((h) => ({ date: h.date, value: h.domesticKrw! })), className: "stroke-sky-600", format: fmtKrwShort }]}
+          series={[{ label: "국내 가격(면세점 포함)", points: history.map((h) => ({ date: h.date, value: h.domesticKrw! })), className: "stroke-sky-600", format: fmtKrwShort }]}
         />
       )}
     </section>

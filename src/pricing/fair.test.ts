@@ -110,6 +110,9 @@ describe("적정가 판정", () => {
     const r = area(run([offer({}), shilla(), krwStore]), "fukuoka");
     assert.equal(r.domestic?.krw, 140000);
     assert.equal(r.domestic?.sourceName, "국내 마트");
+    // 둘로 나눈 값도 함께: 면세점가(달러)와 국내 판매가(원)
+    assert.equal(r.retail?.krw, 140000);
+    assert.equal(r.dutyFree?.sourceName, "신라면세점");
   });
 });
 

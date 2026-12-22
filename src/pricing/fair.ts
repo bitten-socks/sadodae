@@ -65,20 +65,24 @@ export interface StoreResult {
   fair: boolean;
 }
 
+export interface DomesticPrice {
+  krw: number;
+  sourceId: string;
+  sourceName: string;
+  price: number;
+  currency: Currency;
+  observedOn: string;
+  url: string | null;
+}
+
 export interface AreaResult {
   productId: string;
   area: Area;
   status: "fair" | "not_fair" | "hold";
   holdReason: HoldReason | null;
-  domestic: {
-    krw: number;
-    sourceId: string;
-    sourceName: string;
-    price: number;
-    currency: Currency;
-    observedOn: string;
-    url: string | null;
-  } | null;
+  domestic: DomesticPrice | null; // 판정 기준: 아래 둘 중 싼 것 (§8-②)
+  dutyFree: DomesticPrice | null; // 면세점가 (달러)
+  retail: DomesticPrice | null; // 국내 판매가 (원)
   best: StoreResult | null; // 그 지역 최저가 매장
   savingsRate: number | null;
   multiBottle: boolean;
@@ -208,11 +212,12 @@ export function computeFairPrices(input: FairInput): FairOutput {
     const multiBottle = hasMultiBottle(fresh);
 
     // 국내 기준가: 30일 안 최저가 (오늘 환율)
-    let domestic: AreaResult["domestic"] = null;
-    for (const o of domesticFresh) {
-      const krw = toKrwToday(o.currency, o.price);
-      if (!domestic || krw < domestic.krw) {
-        domestic = {
+    const cheapest = (list: Offer[]): DomesticPrice | null => {
+      let min: DomesticPrice | null = null;
+      for (const o of list) {
+        const krw = toKrwToday(o.currency, o.price);
+        if (min && krw >= min.krw) continue;
+        min = {
           krw: round2(krw),
           sourceId: o.sourceId,
           sourceName: o.storeName ?? o.sourceName,
@@ -222,7 +227,12 @@ export function computeFairPrices(input: FairInput): FairOutput {
           url: o.url,
         };
       }
-    }
+      return min;
+    };
+    const domestic = cheapest(domesticFresh);
+    // 국내 면세점은 달러로 판다. 원으로 적힌 국내 가격은 일반 판매가
+    const dutyFree = cheapest(domesticFresh.filter((o) => o.currency === "USD"));
+    const retail = cheapest(domesticFresh.filter((o) => o.currency === "KRW"));
 
     // 국내 가격 범위(최근 90일): 날짜별 국내 최저가를 그날 환율로
     const dailyMin = new Map<string, number>();
@@ -300,6 +310,8 @@ export function computeFairPrices(input: FairInput): FairOutput {
         status: holdReason ? "hold" : savingsRate! >= FAIR_SAVINGS_RATE ? "fair" : "not_fair",
         holdReason,
         domestic,
+        dutyFree,
+        retail,
         best,
         savingsRate,
         multiBottle,

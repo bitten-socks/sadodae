@@ -1,14 +1,24 @@
 "use client";
 
-// 아래 탭 바로 위에 고정: 담은 병 수와 면세 한도(2L·$400) 요약. 누르면 담기 화면.
+// 아래 탭 바로 위에 고정: 일본은 담은 병 수와 면세 한도(2L·$400), 한국은 병 수와 합계. 누르면 담기 화면.
 import Link from "next/link";
-import { LIQUOR_ALLOWANCE, summarizeCart } from "@/web/dutyFree";
-import { fmtUsd } from "@/web/pricing";
+import { isKorean, LIQUOR_ALLOWANCE, summarizeCart, summarizeKorea } from "@/web/dutyFree";
+import { fmtKrwShort, fmtUsd } from "@/web/pricing";
 import { useCart } from "./cart";
 
-export function CartBar({ fxJpy, fxUsd }: { fxJpy: number; fxUsd: number }) {
+export function CartBar({ fxJpy, fxUsd, korea = false }: { fxJpy: number; fxUsd: number; korea?: boolean }) {
   const { lines, ready } = useCart();
-  if (!ready || lines.length === 0) return null;
+  if (!ready || !lines.some((l) => isKorean(l) === korea)) return null;
+  if (korea) {
+    const k = summarizeKorea(lines);
+    return (
+      <Link href="/cart?city=korea" className="fixed inset-x-0 bottom-14 z-20 mx-auto flex h-10 w-full max-w-md items-center justify-between gap-3 bg-neutral-900 px-4 text-sm text-white shadow-lg dark:bg-neutral-800">
+        <span className="font-semibold">담은 술 {k.count}병</span>
+        <span className="tabular-nums">합계 {fmtKrwShort(k.paidKrw)}</span>
+        <span aria-hidden>›</span>
+      </Link>
+    );
+  }
   const s = summarizeCart(lines, fxJpy, fxUsd);
   return (
     <Link

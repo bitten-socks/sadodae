@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  basisOf,
   chartPoints,
   checkKrwPrice,
   checkShelfPrice,
   daysAgo,
+  domesticLabel,
   filterItems,
   fmtKrwShort,
   isPlace,
@@ -35,6 +37,8 @@ function item(p: Partial<ListItem>): ListItem {
     imageSource: null,
     multiBottle: false,
     domestic: null,
+    dutyFree: null,
+    retail: null,
     domestic90d: null,
     japan: null,
     japanCities: [],
@@ -142,9 +146,9 @@ describe("목록·추천", () => {
     assert.deepEqual(topDeals(deals).map((i) => i.id), ["b", "a"]);
     assert.equal(topDeals(deals, 1).length, 1);
   });
-  it("원화 가격은 국내 최저가·일본 면세가와 각각 비교", () => {
-    assert.deepEqual(checkKrwPrice(80_000, 100_000, 64_000), { vsDomestic: 1 - 0.8, vsJapan: -0.25 });
-    assert.deepEqual(checkKrwPrice(80_000, null, null), { vsDomestic: null, vsJapan: null });
+  it("원화 가격은 국내 판매가·일본 면세가와 각각 비교", () => {
+    assert.deepEqual(checkKrwPrice(80_000, 100_000, 64_000), { vsRetail: 1 - 0.8, vsJapan: -0.25 });
+    assert.deepEqual(checkKrwPrice(80_000, null, null), { vsRetail: null, vsJapan: null });
   });
   it("잘못된 쿼리는 기본값", () => {
     assert.deepEqual(parseFilter({ c: "beer", band: "9", sort: "x" }), {
@@ -157,6 +161,15 @@ describe("목록·추천", () => {
       band: 2,
       sort: "price",
     });
+  });
+  it("판정 기준은 면세점가와 국내 판매가 중 싼 것, 이름은 통화로 구분", () => {
+    const free = dom(100_000);
+    const retail = { ...dom(130_000), currency: "KRW" };
+    assert.equal(basisOf({ dutyFree: free, retail }), free);
+    assert.equal(basisOf({ dutyFree: free, retail: { ...retail, krw: 90_000 } })?.krw, 90_000);
+    assert.equal(basisOf({ dutyFree: null, retail }), retail);
+    assert.equal(basisOf({ dutyFree: null, retail: null }), null);
+    assert.deepEqual([domesticLabel(free), domesticLabel(retail)], ["면세점가", "국내 판매가"]);
   });
   it("장소: 일본 세 도시와 한국만", () => {
     assert.deepEqual(["fukuoka", "tokyo", "korea", "nagoya", "", undefined, null].map(isPlace), [true, true, true, false, false, false, false]);

@@ -132,12 +132,12 @@ function Line({ line, fxJpy, state, onState }: { line: VerdictLine; fxJpy: numbe
         {l.savingsTaxFree != null && l.savingsWithTax != null && (
           <span>
             {" "}
-            · 면세 시 {word(l.savingsTaxFree)}
+            · {l.domesticLabel}보다 면세 시 {word(l.savingsTaxFree)}
             <span className="text-neutral-500"> (면세 없이 {word(l.savingsWithTax)})</span>
           </span>
         )}
       </p>
-      {yen != null && <PriceCompare yen={yen} domesticKrw={l.domesticKrw} fxJpy={fxJpy} />}
+      {yen != null && <PriceCompare yen={yen} domesticKrw={l.domesticKrw} domesticLabel={l.domesticLabel} fxJpy={fxJpy} />}
       {l.japan && (
         <p className="mt-1 text-xs text-neutral-500">
           이 도시에서 확인된 가격 {fmtYen(l.japan.priceYen)} · 면세 {fmtKrwShort(l.japan.krw)} ({l.japan.storeName}, {l.japan.observedOn})
@@ -186,7 +186,7 @@ function Line({ line, fxJpy, state, onState }: { line: VerdictLine; fxJpy: numbe
         <button
           type="button"
           onClick={() => {
-            add({ productId: l.productId, nameKo: l.nameKo, volumeMl: l.volumeMl, yen, taxIncluded: true, taxRefund: true, domesticKrw: l.domesticKrw });
+            add({ productId: l.productId, nameKo: l.nameKo, volumeMl: l.volumeMl, yen, taxIncluded: true, taxRefund: true, domesticKrw: l.domesticKrw, domesticLabel: l.domesticLabel });
             setAdded(true);
           }}
           className="mt-2 rounded-md bg-neutral-100 px-3 py-1.5 text-sm dark:bg-neutral-800"

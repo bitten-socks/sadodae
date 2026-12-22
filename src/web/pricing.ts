@@ -35,7 +35,7 @@ export const BANDS: { id: Band; label: string }[] = [
 ];
 export const SORTS: { id: SortKey; label: string }[] = [
   { id: "name", label: "가나다순" },
-  { id: "price", label: "국내 비싼 순" },
+  { id: "price", label: "비싼 순" },
   { id: "japan", label: "일본 싼 순" },
 ];
 export const SUBCATEGORY_LABEL: Record<Subcategory, string> = {
@@ -53,6 +53,15 @@ export interface Domestic {
   currency: string;
   observedOn: string;
   url: string | null;
+}
+
+/** 국내 가격의 이름. 면세점은 달러로, 일반 판매가는 원으로 적혀 있다 */
+export const domesticLabel = (d: Pick<Domestic, "currency"> | null) => (d?.currency === "KRW" ? "국내 판매가" : "면세점가");
+
+/** 판정 기준: 면세점가와 국내 판매가 중 싼 것 (§8-②) */
+export function basisOf(i: { dutyFree: Domestic | null; retail: Domestic | null }): Domestic | null {
+  if (!i.dutyFree || !i.retail) return i.dutyFree ?? i.retail;
+  return i.retail.krw < i.dutyFree.krw ? i.retail : i.dutyFree;
 }
 
 export interface JapanBest {
@@ -80,7 +89,9 @@ export interface ListItem {
   imageUrl: string | null;
   imageSource: string | null;
   multiBottle: boolean;
-  domestic: Domestic | null;
+  domestic: Domestic | null; // 판정 기준 (아래 둘 중 싼 것)
+  dutyFree: Domestic | null; // 면세점가
+  retail: Domestic | null; // 국내 판매가
   domestic90d: { minKrw: number; maxKrw: number; days: number } | null;
   japan: JapanBest | null; // 고른 도시의 최저가 매장
   japanCities: City[]; // 일본 매장 가격이 있는 도시
@@ -133,14 +144,14 @@ export function checkShelfPrice(
 }
 
 export interface KrwCheck {
-  vsDomestic: number | null; // 국내 최저가보다 얼마나 싼가 (비율, 비싸면 음수)
+  vsRetail: number | null; // 국내 판매가보다 얼마나 싼가 (비율, 비싸면 음수). 면세점가와는 비율로 비교하지 않는다
   vsJapan: number | null; // 일본 면세가보다 얼마나 싼가
 }
 
-/** 한국 매장 가격(원)을 국내 최저가·일본 면세가와 비교 (spec §3-0). */
-export function checkKrwPrice(krw: number, domesticKrw: number | null, japanKrw: number | null): KrwCheck {
+/** 한국 매장 가격(원)을 국내 판매가·일본 면세가와 비교 (spec §3-0). */
+export function checkKrwPrice(krw: number, retailKrw: number | null, japanKrw: number | null): KrwCheck {
   const vs = (base: number | null) => (base && base > 0 ? 1 - krw / base : null);
-  return { vsDomestic: vs(domesticKrw), vsJapan: vs(japanKrw) };
+  return { vsRetail: vs(retailKrw), vsJapan: vs(japanKrw) };
 }
 
 // ── 리스트: 가격대·정렬 ─────────────────────────────────
@@ -195,11 +206,12 @@ export function topDeals(items: ListItem[], n = 10): ListItem[] {
 /** 카드에 필요한 값만 (목록이 약 1,000종이라 브라우저로 보내는 양을 줄인다). */
 export type CardItem = Pick<
   ListItem,
-  "id" | "nameKo" | "nameJa" | "volumeMl" | "isLimited" | "imageUrl" | "multiBottle" | "domestic" | "japan" | "japanCities"
+  "id" | "nameKo" | "nameJa" | "volumeMl" | "isLimited" | "imageUrl" | "multiBottle" | "dutyFree" | "retail" | "japan" | "japanCities"
 >;
 export function toCard(i: ListItem): CardItem {
-  const { id, nameKo, nameJa, volumeMl, isLimited, imageUrl, multiBottle, domestic, japan, japanCities } = i;
-  return { id, nameKo, nameJa, volumeMl, isLimited, imageUrl, multiBottle, domestic: domestic && { ...domestic, url: null }, japan, japanCities };
+  const { id, nameKo, nameJa, volumeMl, isLimited, imageUrl, multiBottle, japan, japanCities } = i;
+  const slim = (d: Domestic | null) => d && { ...d, url: null };
+  return { id, nameKo, nameJa, volumeMl, isLimited, imageUrl, multiBottle, dutyFree: slim(i.dutyFree), retail: slim(i.retail), japan, japanCities };
 }
 
 export function parseFilter(q: { c?: string; band?: string; sort?: string }): ListFilter {

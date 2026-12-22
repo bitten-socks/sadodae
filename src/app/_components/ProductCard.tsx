@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { memo, useState } from "react";
 import {
+  basisOf,
   cityLabel,
   daysAgo,
+  domesticLabel,
   fmtKrwShort,
   fmtPct,
   fmtSourcePrice,
@@ -22,7 +24,8 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, today, place
   const [opened, setOpened] = useState(false);
   const korea = place === "korea";
   const href = `/p/${item.id}?city=${place}`;
-  const d = item.domestic;
+  const d = basisOf(item);
+  const prices = [item.retail, item.dutyFree].filter((x) => x != null);
   const suggest = !korea && d && fxJpy ? suggestedYen(d.krw, fxJpy) : null;
   const j = item.japan;
   const otherCities = korea ? [] : item.japanCities.filter((c) => c !== place);
@@ -50,20 +53,27 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, today, place
               </p>
             )}
 
-            {d ? (
-              <p className="mt-1.5 text-sm">
-                국내 참고가 <b className="text-base">{fmtKrwShort(d.krw)}</b>{" "}
-                <span className="text-xs text-neutral-500">
-                  {d.sourceName} {fmtSourcePrice(d.price, d.currency)}
-                </span>
-              </p>
+            {prices.length > 0 ? (
+              <div className="mt-1.5 text-sm">
+                {prices.map((x) => (
+                  <p key={x.currency}>
+                    {domesticLabel(x)} <b className="text-base">{fmtKrwShort(x.krw)}</b>{" "}
+                    {x.currency !== "KRW" && (
+                      <span className="text-xs text-neutral-500">
+                        {x.sourceName} {fmtSourcePrice(x.price, x.currency)}
+                      </span>
+                    )}
+                  </p>
+                ))}
+                {korea && !item.retail && <p className="text-xs text-neutral-500">국내 판매가는 모으는 중</p>}
+              </div>
             ) : (
               <p className="mt-1.5 text-sm text-neutral-500">국내 가격 확인 중</p>
             )}
 
             {suggest && (
               <p className="mt-0.5 text-sm text-emerald-700 dark:text-emerald-400">
-                매대 <b>{fmtYen(suggest.taxIncluded)}</b> 이하면 20%↓{" "}
+                매대 <b>{fmtYen(suggest.taxIncluded)}</b> 이하면 {domesticLabel(d)}보다 20%↓{" "}
                 <span className="text-xs text-neutral-500">(면세 시 {fmtYen(suggest.taxFree)})</span>
               </p>
             )}
@@ -81,7 +91,7 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, today, place
                 {cityLabel(place)} 최근 {fmtYen(j.priceYen)} · {j.storeName} · {daysAgo(j.observedOn, today)}
                 {j.status === "fair" && <span className="ml-1 font-semibold text-emerald-700 dark:text-emerald-400">적정가 ✓</span>}
                 {j.status === "not_fair" && j.savingsRate != null && (
-                  <span className="ml-1">국내 대비 {j.savingsRate >= 0 ? `${fmtPct(j.savingsRate)}↓` : `${fmtPct(-j.savingsRate)}↑`}</span>
+                  <span className="ml-1">{domesticLabel(d)}보다 {j.savingsRate >= 0 ? `${fmtPct(j.savingsRate)}↓` : `${fmtPct(-j.savingsRate)}↑`}</span>
                 )}
               </p>
             )}
@@ -101,7 +111,7 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, today, place
         </summary>
         {opened && <div className="px-3 pb-3">
           {fxJpy ? (
-            <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} domesticKrw={d?.krw ?? null} japanKrw={j?.krw ?? null} fxJpy={fxJpy} korea={korea} />
+            <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} retail={item.retail} dutyFree={item.dutyFree} japanKrw={j?.krw ?? null} fxJpy={fxJpy} korea={korea} />
           ) : (
             <p className="text-xs text-neutral-500">환율을 아직 불러오지 못했어요.</p>
           )}

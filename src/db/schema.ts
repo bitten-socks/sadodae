@@ -247,6 +247,17 @@ export const fairPrices = pgTable(
     domesticCurrency: text("domestic_currency"),
     domesticOn: date("domestic_on", { mode: "string" }),
     domesticUrl: text("domestic_url"),
+    // 국내 가격을 둘로 나눠 보여 준다: 면세점가(출국할 때만 살 수 있음)와 국내 판매가 (2026-12-22 사용자 요청)
+    dutyFreeKrw: numeric("duty_free_krw", { precision: 12, scale: 2, mode: "number" }),
+    dutyFreeSourceName: text("duty_free_source_name"),
+    dutyFreePrice: numeric("duty_free_price", { precision: 12, scale: 2, mode: "number" }),
+    dutyFreeCurrency: text("duty_free_currency"),
+    dutyFreeOn: date("duty_free_on", { mode: "string" }),
+    dutyFreeUrl: text("duty_free_url"),
+    retailKrw: numeric("retail_krw", { precision: 12, scale: 2, mode: "number" }),
+    retailSourceName: text("retail_source_name"),
+    retailOn: date("retail_on", { mode: "string" }),
+    retailUrl: text("retail_url"),
     // 그 지역 최저가 매장 (면세가 기준)
     bestStoreKey: text("best_store_key"),
     bestStoreName: text("best_store_name"),

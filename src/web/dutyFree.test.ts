@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { LIQUOR_ALLOWANCE, paidYen, summarizeCart, type CartLine } from "./dutyFree";
+import { LIQUOR_ALLOWANCE, paidYen, summarizeCart, summarizeKorea, type CartLine } from "./dutyFree";
 
 // 1엔 = 10원, 1달러 = 1,000원 → ¥100 = $1
 const FX_JPY = 10;
@@ -72,6 +72,23 @@ describe("면세 한도", () => {
     // 한도 계산에는 국내 가격 없는 병도 들어간다
     assert.equal(s.volumeMl, 2100);
     assert.equal(Math.round(s.paidKrw), 350_000);
+  });
+
+  it("한국에서 담은 술은 면세 한도에 넣지 않고 따로 합계를 낸다", () => {
+    const base = { productId: "p", nameKo: "술", volumeMl: 700, taxIncluded: true, taxRefund: true };
+    const lines = [
+      { ...base, key: "jp", yen: 11_000, domesticKrw: 200_000 },
+      { ...base, key: "k1", yen: 0, won: 80_000, domesticKrw: 100_000, japanKrw: null },
+      { ...base, key: "k2", yen: 0, won: 50_000, domesticKrw: null, japanKrw: 40_000 },
+    ];
+    const jp = summarizeCart(lines, FX_JPY, FX_USD);
+    assert.deepEqual([jp.count, jp.volumeMl], [1, 700]);
+    assert.deepEqual(summarizeKorea(lines), {
+      count: 2,
+      paidKrw: 130_000,
+      retail: { baseKrw: 100_000, paidKrw: 80_000 },
+      japan: { baseKrw: 40_000, paidKrw: 50_000 },
+    });
   });
 
   it("빈 담기", () => {

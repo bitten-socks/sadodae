@@ -1,6 +1,6 @@
 // 인식 결과 → 화면에 보일 판정 줄 (spec §4-2). 순수 함수.
 // 판정은 3단계와 같은 기준: 면세가(세금 포함 ÷ 1.1)가 국내 기준가보다 20% 이상 싸면 적정가 (§8-②).
-import type { JapanBest, ListItem } from "../web/pricing";
+import { domesticLabel, type JapanBest, type ListItem } from "../web/pricing";
 import { judge, type VerdictStatus } from "./judge";
 import { taxIncludedYen, type ShelfItem } from "./recognize";
 
@@ -25,6 +25,7 @@ export interface VerdictLine {
   savingsWithTax: number | null;
   krwTaxFree: number | null;
   domesticKrw: number | null;
+  domesticLabel: string; // 면세점가 / 국내 판매가
   japan: JapanBest | null; // 이 도시 최저 매장가(있으면)
 }
 
@@ -76,6 +77,7 @@ export function buildVerdicts(items: ShelfItem[], byId: Map<string, ListItem>, f
       confirmReason,
       ...judge(yen, domesticKrw, fxJpy),
       domesticKrw,
+      domesticLabel: domesticKrw != null ? domesticLabel(p.domestic) : "국내 가격",
       japan: p.japan,
     });
   }

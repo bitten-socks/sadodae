@@ -5,7 +5,7 @@ import { CartBar } from "../_components/CartBar";
 import { Chip, loadFailNotice, Thumb } from "../_components/ui";
 import { resolvePlace } from "@/web/place";
 import { getListData } from "@/web/queries";
-import { CITIES, daysAgo, fmtKrwShort, fmtPct, fmtYen, topDeals, type ListItem } from "@/web/pricing";
+import { CITIES, daysAgo, domesticLabel, fmtKrwShort, fmtPct, fmtYen, topDeals, type ListItem } from "@/web/pricing";
 
 // 추천: 도시별 요즘 저렴한 술 Top 10 (spec §3-0). 국내·일본 가격이 모두 있고 실제로 더 싼 술만.
 export const metadata: Metadata = { title: "요즘 저렴한 술 · 사도돼" };
@@ -17,7 +17,7 @@ export default function DealsPage({ searchParams }: { searchParams: Promise<Quer
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-32">
       <header className="pt-6">
         <h1 className="text-xl font-bold">요즘 저렴한 술 Top 10</h1>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">일본 면세가가 국내 참고가보다 많이 싼 순서예요.</p>
+        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">일본 면세가가 국내 가격(면세점가·판매가 중 싼 쪽)보다 많이 싼 순서예요.</p>
       </header>
       <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
         <Body searchParams={searchParams} />
@@ -82,7 +82,7 @@ function Deal({ item, rank, today, href }: { item: ListItem; rank: number; today
             {item.nameKo} <span className="text-sm font-normal text-neutral-500">{item.volumeMl}ml</span>
           </p>
           <p className="mt-1 text-sm">
-            면세 {fmtYen(j.taxFreeYen)} = <b>{fmtKrwShort(j.krw)}</b> <span className="text-neutral-500">· 국내 {fmtKrwShort(d.krw)}</span>
+            면세 {fmtYen(j.taxFreeYen)} = <b>{fmtKrwShort(j.krw)}</b> <span className="text-neutral-500">· {domesticLabel(d)} {fmtKrwShort(d.krw)}</span>
           </p>
           <p className="mt-0.5 text-xs text-neutral-500">
             {j.storeName} · {daysAgo(j.observedOn, today)} 확인
