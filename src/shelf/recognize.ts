@@ -20,6 +20,8 @@ export interface ShelfItem {
 
 export interface ShelfResult {
   items: ShelfItem[];
+  /** 사진에 보이는 가격표 수(카탈로그 밖 포함, 대략). 이름·가격은 받지 않는다 */
+  tag_count: number;
   photo_note: string;
 }
 
@@ -56,6 +58,8 @@ Confidence: "high" when you can read both the product name and the price clearly
 
 Write note and photo_note in Korean, briefly. photo_note describes anything that limits reading this photo (blur, glare, angle, tags out of frame). Report each product and price only once.
 
+tag_count is roughly how many different price tags are visible in the photo, including tags of products that are not in the catalog. Count a tag once even when it appears in two overlapping pieces. Give only the number; do not describe products outside the catalog.
+
 Catalog (id | Japanese name | English name | aliases | volume):
 ${catalogLines(catalog)}`;
 }
@@ -81,9 +85,10 @@ export function shelfSchema(productIds: string[]) {
           additionalProperties: false,
         },
       },
+      tag_count: { type: "integer" },
       photo_note: { type: "string" },
     },
-    required: ["items", "photo_note"],
+    required: ["items", "tag_count", "photo_note"],
     additionalProperties: false,
   } as const;
 }

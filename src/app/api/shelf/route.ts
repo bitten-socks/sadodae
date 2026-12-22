@@ -9,7 +9,7 @@ import { isHash } from "@/shelf/hash";
 import { costUsd, recognizeShelf, SHELF_EFFORT, SHELF_MODEL, type ShelfMode } from "@/shelf/recognize";
 import { LIMIT_TEXT, limitHit, REWARD_REASON_TEXT, rewardDecision, type Capture, type City } from "@/shelf/reward";
 import { createSubmission, earlierHashes, finishSubmission, hashIp, kstToday, resolveStore, usageToday } from "@/shelf/store";
-import { buildVerdicts, pricedCount, summarize, type VerdictLine } from "@/shelf/verdict";
+import { buildVerdicts, outsideText, pricedCount, summarize, type VerdictLine } from "@/shelf/verdict";
 import { getListData } from "@/web/queries";
 
 export const maxDuration = 60;
@@ -25,6 +25,7 @@ export interface ShelfResponse {
   summary: string;
   lines: VerdictLine[];
   photoNote: string;
+  outside: string | null; // 매대 모드: 100종 밖 술이 몇 개쯤인지
   canSave: boolean; // 매장을 알아 가격을 보낼 수 있음
   reward: { eligible: boolean; text: string } | null; // 매대 모드만
 }
@@ -124,6 +125,7 @@ export async function POST(req: NextRequest) {
     summary: summarize(lines),
     lines,
     photoNote: rec.result.photo_note,
+    outside: mode === "shelf" ? outsideText(rec.result.tag_count, lines) : null,
     canSave: storeId != null && lines.some((l) => l.yen != null),
     reward,
   };

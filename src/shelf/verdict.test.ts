@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ListItem } from "../web/pricing";
 import type { ShelfItem } from "./recognize";
-import { buildVerdicts, pricedCount, summarize } from "./verdict";
+import { buildVerdicts, confirmReasonOf, outsideText, pricedCount, summarize } from "./verdict";
 
 function item(id: string, domesticKrw: number | null): ListItem {
   return {
@@ -48,4 +48,22 @@ test("요약 문구와 가격 읽힌 제품 수", () => {
   assert.equal(summarize(lines), "이 매대에서 적정가 1병 · 비싼 편 1병 · 가격 못 읽음 1병");
   assert.equal(pricedCount(lines), 2);
   assert.equal(summarize([]), "인기 100종을 찾지 못했어요");
+});
+
+test("확인을 묻는 이유: 8% 세금, 계산 불일치, 가격 없음, 낮은 확신", () => {
+  const r = (inc: number | null, ex: number | null, confidence: ShelfItem["confidence"] = "high") =>
+    confirmReasonOf({ price_tax_included: inc, price_tax_excluded: ex, confidence });
+  assert.match(r(3218, 2980)!, /8%/); // 2019년 이전 가격표
+  assert.equal(r(26400, 24000), null);
+  assert.equal(r(6358, 5780), null);
+  assert.match(r(20000, 10000)!, /맞지 않아요/);
+  assert.match(r(null, null)!, /읽지 못/);
+  assert.match(r(26400, 24000, "low")!, /확실하지 않아요/);
+});
+
+test("100종 밖 안내: 가격표가 더 많을 때만, 개수만", () => {
+  const lines = buildVerdicts([read("cheap", 9000), read("cheap", 9500), read("mid", null)], byId, FX);
+  assert.equal(outsideText(23, lines), "가격표 약 23개 중 인기 100종은 2개예요. 나머지 술은 아직 판정하지 않아요");
+  assert.equal(outsideText(2, lines), null);
+  assert.match(outsideText(5, [])!, /인기 100종은 0개/);
 });

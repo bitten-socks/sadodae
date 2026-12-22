@@ -58,6 +58,7 @@ export function ShelfResult({ result, previewUrl, onAgain }: { result: ShelfResp
         )}
         <div className="min-w-0">
           <p className="font-semibold leading-snug">{empty ? (result.mode === "single" ? "인기 100종에서 찾지 못했어요" : result.summary) : result.mode === "single" ? "이 술은" : result.summary}</p>
+          {result.outside && <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{result.outside}</p>}
           {empty && result.photoNote && <p className="mt-1 text-xs text-neutral-500">{result.photoNote}</p>}
           {result.reward && (
             <p className={`mt-1 text-xs ${result.reward.eligible ? "text-emerald-700 dark:text-emerald-400" : "text-neutral-500"}`}>
@@ -140,7 +141,7 @@ function Line({ line: l, state, onState }: { line: VerdictLine; state: LineState
       {state.kind === "ask" && (
         <div className="mt-2 rounded-lg bg-amber-50 p-2 text-sm dark:bg-amber-950/40">
           <p>{l.yen == null ? "가격을 못 읽었어요. 가격표 가격을 알려 주세요" : "이 술·가격 맞나요?"}</p>
-          {l.note && <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{l.note}</p>}
+          {l.yen != null && l.confirmReason && <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">{l.confirmReason}</p>}
           <div className="mt-2 flex gap-1.5">
             {l.yen != null && (
               <button type="button" onClick={() => onState({ kind: "ok" })} className="rounded-md bg-neutral-900 px-3 py-1.5 text-white dark:bg-white dark:text-neutral-900">
