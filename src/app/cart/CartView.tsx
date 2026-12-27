@@ -145,7 +145,7 @@ function TripCart({ lines, fxJpy, fxUsd }: { lines: CartLine[]; fxJpy: number; f
             <b className={`text-xl font-extrabold ${s.savings.amount >= 0 ? "text-accent" : ""}`}>
               {s.savings.amount >= 0 ? `${fmtPct(s.savings.rate)} 저렴` : `${fmtPct(-s.savings.rate)} 비쌈`}
             </b>
-            <span className="ml-2 text-sm text-muted">
+            <span className="mt-0.5 block text-sm text-muted">
               국내 {fmtKrwShort(s.savings.domesticKrw)} → {fmtKrwShort(s.savings.paidKrw)} ({s.savings.amount >= 0 ? "" : "−"}
               {fmtKrwShort(Math.abs(s.savings.amount))} {s.savings.amount >= 0 ? "절약" : "손해"})
             </span>

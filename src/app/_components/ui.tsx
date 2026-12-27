@@ -49,10 +49,10 @@ export function Tab({ href, active, children }: { href: string; active: boolean;
 }
 
 /** 제품 이미지 (출처 사이트 이미지, Vercel이 캐시). 없으면 빈 상자. */
-export function Thumb({ src, alt, width = 60, height = 76 }: { src: string | null; alt: string; width?: number; height?: number }) {
+export function Thumb({ src, alt, width = 60, height = 76, onCard = false }: { src: string | null; alt: string; width?: number; height?: number; onCard?: boolean }) {
   return (
     <div
-      className="relative isolate shrink-0 overflow-hidden rounded-lg bg-card dark:bg-white"
+      className={`relative isolate shrink-0 overflow-hidden rounded-lg dark:bg-white ${onCard ? "bg-paper" : "bg-card"}`}
       style={{ width, height }}
     >
       {/* 상품 사진은 흰 바탕이라 회색 칸과 겹쳐 바탕을 지운다 */}

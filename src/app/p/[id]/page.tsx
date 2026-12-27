@@ -81,7 +81,7 @@ async function DetailBody({ params, searchParams }: Props) {
         <BackLink href={`/?city=${place}`} />
         <div className="mt-1 flex gap-4 rounded-xl bg-card p-4">
           <div>
-            <Thumb src={item.imageUrl} alt={item.nameKo} width={96} height={120} />
+            <Thumb src={item.imageUrl} alt={item.nameKo} width={96} height={120} onCard />
             {img && (
               <p className="mt-1 w-24 text-[10px] leading-tight text-muted">
                 이미지: {img.url ? <a href={img.url} target="_blank" rel="noopener noreferrer" className="underline">{img.name}</a> : img.name}
