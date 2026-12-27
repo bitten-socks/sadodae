@@ -200,7 +200,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
   return (
     <div className="mt-3">
       {stage !== "result" && (
-        <div className="flex rounded-lg bg-neutral-100 p-1 text-sm dark:bg-neutral-900" role="tablist">
+        <div className="-mx-4 flex border-b border-line px-4 text-[15px]" role="tablist">
           {(
             [
               ["single", "이 술 확인"],
@@ -214,7 +214,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
               aria-selected={mode === m}
               disabled={stage !== "setup"}
               onClick={() => setMode(m)}
-              className={`flex-1 rounded-md py-2 ${mode === m ? "bg-white font-semibold shadow-sm dark:bg-neutral-800" : "text-neutral-600 dark:text-neutral-400"}`}
+              className={`h-11 flex-1 border-b-2 ${mode === m ? "border-ink font-bold" : "border-transparent text-muted"}`}
             >
               {label}
             </button>
@@ -224,7 +224,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
 
       {stage === "setup" && (
         <>
-          <ul className="mt-3 space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <ul className="mt-4 space-y-1.5 rounded-2xl border border-warm-line bg-warm-tint p-4 text-sm">
             <li>📵 촬영 금지 매장에서는 찍지 마세요</li>
             <li>🙅 사람이 나오지 않게 찍어 주세요</li>
             {mode === "single" ? (
@@ -236,7 +236,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
 
           <div className="mt-4 space-y-3 text-sm">
             <div className="flex items-center gap-2">
-              <span className="w-12 shrink-0 text-neutral-500">도시</span>
+              <span className="w-12 shrink-0 text-muted">도시</span>
               <div className="flex gap-1">
                 {CITIES.map((c) => (
                   <button
@@ -244,7 +244,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
                     type="button"
                     aria-pressed={city === c.id}
                     onClick={() => changeCity(c.id)}
-                    className={`rounded-full px-3 py-1.5 ${city === c.id ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" : "bg-neutral-100 dark:bg-neutral-800"}`}
+                    className={`rounded-full border px-3.5 py-2 text-[13px] font-semibold ${city === c.id ? "border-ink bg-ink text-paper" : "border-outline"}`}
                   >
                     {c.label}
                   </button>
@@ -254,20 +254,22 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
             <StoreField stores={stores} value={store} onChange={pickStore} required={mode === "shelf"} />
           </div>
 
-          {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
+          {error && <p className="mt-3 rounded-lg bg-danger-tint p-3 text-sm text-danger">{error}</p>}
 
           <button
             type="button"
             onClick={openCamera}
             disabled={needStore}
-            className="mt-5 w-full rounded-xl bg-neutral-900 py-4 text-base font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-neutral-900"
+            className="btn-primary mt-5"
           >
-            📷 카메라 열기
+            <CameraIcon />
+            카메라 열기
           </button>
-          {needStore && <p className="mt-1 text-center text-xs text-neutral-500">매대 모드는 매장을 먼저 골라 주세요</p>}
-          <button type="button" onClick={() => fileRef.current?.click()} disabled={needStore} className="mt-3 w-full text-center text-xs text-neutral-500 underline disabled:opacity-40">
-            앨범에서 고르기 ({mode === "shelf" ? "판정만, 이용권 적립 제외" : "판정만"})
+          {needStore && <p className="mt-1 text-center text-xs text-muted">매대 모드는 매장을 먼저 골라 주세요</p>}
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={needStore} className="btn-outline mt-2">
+            앨범에서 고르기
           </button>
+          <p className="mt-2 text-center text-xs text-muted">앨범 사진은 판정만 해요{mode === "shelf" ? " (이용권 적립 제외)" : ""}</p>
         </>
       )}
 
@@ -276,13 +278,13 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
       {stage === "camera" && (
         <div className="mt-3">
           {camError ? (
-            <div className="rounded-lg bg-neutral-100 p-4 text-sm dark:bg-neutral-900">
+            <div className="rounded-xl bg-card p-4 text-sm">
               <p>카메라를 열 수 없어요. 브라우저 설정에서 카메라를 허용하거나, 기본 카메라로 찍어 올려 주세요.</p>
-              <label className="mt-3 block w-full cursor-pointer rounded-lg bg-neutral-900 py-3 text-center font-semibold text-white dark:bg-white dark:text-neutral-900">
+              <label className="btn-primary mt-3 cursor-pointer">
                 기본 카메라로 찍기
                 <input type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
               </label>
-              <button type="button" onClick={() => (setCamError(false), setStage("setup"))} className="mt-2 w-full text-xs text-neutral-500 underline">
+              <button type="button" onClick={() => (setCamError(false), setStage("setup"))} className="mt-2 w-full text-xs text-muted underline">
                 돌아가기
               </button>
             </div>
@@ -293,10 +295,10 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
                 {mode === "single" && <div className="pointer-events-none absolute inset-x-[25%] inset-y-[10%] rounded-lg border-2 border-white/70" aria-hidden />}
               </div>
               <div className="mt-3 flex gap-2">
-                <button type="button" onClick={() => (stopCamera(), setStage("setup"))} className="rounded-xl bg-neutral-100 px-4 py-4 text-sm dark:bg-neutral-800">
+                <button type="button" onClick={() => (stopCamera(), setStage("setup"))} className="btn-outline w-auto shrink-0">
                   취소
                 </button>
-                <button type="button" onClick={shoot} disabled={shooting} className="flex-1 rounded-xl bg-neutral-900 py-4 text-base font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-neutral-900">
+                <button type="button" onClick={shoot} disabled={shooting} className="btn-primary">
                   {shooting ? "찍는 중…" : "찍기"}
                 </button>
               </div>
@@ -311,12 +313,20 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
             // eslint-disable-next-line @next/next/no-img-element -- 이 기기에서 만든 blob 주소
             <img src={photo.previewUrl} alt="찍은 사진" className="mx-auto max-h-64 rounded-lg opacity-60" />
           )}
-          <p className="mt-4 text-sm text-neutral-600 dark:text-neutral-400">{mode === "single" ? "술과 가격표를 읽는 중… (5초쯤)" : "매대를 읽는 중… (병이 많으면 1분쯤 걸려요)"}</p>
+          <p className="mt-4 text-sm text-muted">{mode === "single" ? "술과 가격표를 읽는 중… (5초쯤)" : "매대를 읽는 중… (병이 많으면 1분쯤 걸려요)"}</p>
         </div>
       )}
 
       {stage === "result" && result && <ShelfResult result={result} previewUrl={photo?.previewUrl ?? null} onAgain={again} />}
     </div>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />
+    </svg>
   );
 }
 
@@ -335,7 +345,7 @@ function StoreField({
   const sel = value == null ? "" : "id" in value ? String(value.id) : "__new";
   return (
     <div className="flex items-start gap-2">
-      <span className="w-12 shrink-0 pt-2 text-neutral-500">매장</span>
+      <span className="w-12 shrink-0 pt-3 text-muted">매장</span>
       <div className="flex-1 space-y-1.5">
         <select
           value={sel}
@@ -343,7 +353,7 @@ function StoreField({
             const v = e.target.value;
             onChange(v === "" ? null : v === "__new" ? { name: "" } : { id: Number(v) });
           }}
-          className="w-full rounded-md border border-neutral-300 bg-white px-2 py-2 dark:border-neutral-700 dark:bg-neutral-950"
+          className="w-full field"
         >
           <option value="">{required ? "매장을 골라 주세요" : "모름 (가격은 저장하지 않아요)"}</option>
           {stores.map((s) => (
@@ -359,7 +369,7 @@ function StoreField({
             onChange={(e) => onChange({ name: e.target.value })}
             placeholder="예: 돈키호테 나카스점"
             maxLength={60}
-            className="w-full rounded-md border border-neutral-300 bg-white px-2 py-2 dark:border-neutral-700 dark:bg-neutral-950"
+            className="w-full field"
           />
         )}
       </div>

@@ -51,13 +51,13 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
   };
 
   return (
-    <div className="mt-3 rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900">
-      <label htmlFor={id} className="text-xs text-neutral-600 dark:text-neutral-400">
+    <div className="mt-3 rounded-xl bg-card p-3">
+      <label htmlFor={id} className="text-[13px] font-semibold">
         {usd ? "한국 면세점 가격 (달러) — 쿠폰·할인을 받으면 고쳐 주세요" : won ? "한국 매장 가격 입력 (원)" : "일본 매대 가격 입력 (엔)"}
       </label>
-      <div className="mt-1 flex items-center gap-2">
-        <div className="flex flex-1 items-center rounded-md border border-neutral-300 bg-white px-2 dark:border-neutral-700 dark:bg-neutral-950">
-          <span className="text-neutral-500">{usd ? "$" : won ? "₩" : "¥"}</span>
+      <div className="mt-2 flex items-center gap-2">
+        <div className="flex flex-1 items-center rounded-lg border border-outline bg-paper px-3 focus-within:border-ink">
+          <span className="text-muted">{usd ? "$" : won ? "₩" : "¥"}</span>
           <input
             id={id}
             inputMode={usd ? "decimal" : "numeric"}
@@ -68,10 +68,10 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
               setRaw(e.target.value);
               setAdded(false);
             }}
-            className="w-full bg-transparent px-1 py-2 text-base outline-none"
+            className="w-full bg-transparent px-1 py-2.5 text-base font-bold outline-none placeholder:font-normal"
           />
         </div>
-        {!won && !usd && <div className="flex shrink-0 overflow-hidden rounded-md border border-neutral-300 text-xs dark:border-neutral-700">
+        {!won && !usd && <div className="flex shrink-0 overflow-hidden rounded-lg border border-outline bg-paper text-xs font-semibold">
           {[
             { v: true, label: "세금 포함" },
             { v: false, label: "세금 별도" },
@@ -81,7 +81,7 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
               type="button"
               aria-pressed={taxIncluded === o.v}
               onClick={() => setTaxIncluded(o.v)}
-              className={`px-2 py-2 ${taxIncluded === o.v ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" : ""}`}
+              className={`px-2 py-3.5 ${taxIncluded === o.v ? "bg-ink text-paper" : ""}`}
             >
               {o.label}
             </button>
@@ -97,21 +97,21 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
             </p>
           )}
           {k.vsRetail != null ? (
-            <p className={k.vsRetail >= 0 ? "font-bold text-emerald-700 dark:text-emerald-400" : "font-semibold"}>
-              국내 판매가보다 {resultWord(k.vsRetail)} <span className="text-xs font-normal text-neutral-500">({fmtKrwShort(retail!.krw)})</span>
+            <p className={k.vsRetail >= 0 ? "font-bold text-accent" : "font-semibold"}>
+              국내 판매가보다 {resultWord(k.vsRetail)} <span className="text-xs font-normal text-muted">({fmtKrwShort(retail!.krw)})</span>
             </p>
           ) : (
-            <p className="text-neutral-500">국내 판매가는 아직 모으는 중이라 비교는 못 해요</p>
+            <p className="text-muted">국내 판매가는 아직 모으는 중이라 비교는 못 해요</p>
           )}
           {k.vsJapan != null ? (
             <p className={usd ? "font-semibold" : ""}>
-              일본 면세가보다 {resultWord(k.vsJapan)} <span className="text-xs text-neutral-500">({fmtKrwShort(japanKrw!)})</span>
+              일본 면세가보다 {resultWord(k.vsJapan)} <span className="text-xs text-muted">({fmtKrwShort(japanKrw!)})</span>
             </p>
           ) : (
-            <p className="text-xs text-neutral-500">일본 가격은 아직 모으는 중이에요</p>
+            <p className="text-xs text-muted">일본 가격은 아직 모으는 중이에요</p>
           )}
           {won && dutyFree && (
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-muted">
               참고: 출국할 때 면세점에서는 {fmtKrwShort(dutyFree.krw)} ({fmtKrwShort(Math.abs(amount - dutyFree.krw))}{" "}
               {amount >= dutyFree.krw ? "더 쌈" : "더 비쌈"})
             </p>
@@ -124,17 +124,17 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
           {c.savingsTaxFree != null && c.savingsWithTax != null ? (
             <>
               <p>
-                <span className={c.fairTaxFree ? "font-bold text-emerald-700 dark:text-emerald-400" : "font-semibold"}>
+                <span className={c.fairTaxFree ? "font-bold text-accent" : "font-semibold"}>
                   {domesticLabel(basis)}보다 면세 시 {resultWord(c.savingsTaxFree)}
                 </span>
-                <span className="text-neutral-500"> · 면세 없이 {resultWord(c.savingsWithTax)}</span>
+                <span className="text-muted"> · 면세 없이 {resultWord(c.savingsWithTax)}</span>
               </p>
             </>
           ) : (
-            <p className="text-neutral-600 dark:text-neutral-400">국내 가격이 아직 없어 비교는 못 해요</p>
+            <p className="text-muted">국내 가격이 아직 없어 비교는 못 해요</p>
           )}
           {dutyFree && dutyFree.krw < c.krwTaxFree && (
-            <p className="text-neutral-600 dark:text-neutral-400">한국 면세점이 {fmtKrwShort(c.krwTaxFree - dutyFree.krw)} 더 싸요</p>
+            <p className="text-muted">한국 면세점이 {fmtKrwShort(c.krwTaxFree - dutyFree.krw)} 더 싸요</p>
           )}
           <PriceCompare yen={yen} taxIncluded={taxIncluded} domesticKrw={domesticKrw} domesticLabel={domesticLabel(basis)} fxJpy={fxJpy} />
         </div>
@@ -145,12 +145,12 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
         // 면세점 모드는 담은 뒤에도 가격이 남는다. 두 번 눌러 두 병이 담기지 않게 끈다
         disabled={!valid || (usd && added)}
         onClick={onAdd}
-        className="mt-2 w-full rounded-md bg-neutral-900 py-2 text-sm font-medium text-white disabled:opacity-40 dark:bg-white dark:text-neutral-900"
+        className="btn-primary mt-3"
       >
         {added ? "담았어요 ✓" : "이 가격으로 담기"}
       </button>
       {usd && added && (
-        <button type="button" onClick={() => setAdded(false)} className="mt-1 w-full py-2 text-sm text-neutral-600 underline dark:text-neutral-400">
+        <button type="button" onClick={() => setAdded(false)} className="mt-1 w-full py-2 text-sm text-muted underline">
           한 병 더 담기
         </button>
       )}

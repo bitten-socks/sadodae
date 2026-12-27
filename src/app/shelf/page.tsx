@@ -15,10 +15,10 @@ export default function ShelfPage({ searchParams }: { searchParams: Promise<Quer
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-24">
       <header className="pt-6 pb-1">
-        <h1 className="text-xl font-bold">사진으로 확인</h1>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">찍으면 국내보다 얼마나 싼지 바로 알려 드려요.</p>
+        <h1 className="text-[22px] font-extrabold leading-tight">사진으로 확인</h1>
+        <p className="mt-1 text-sm text-muted">찍으면 국내보다 얼마나 싼지 바로 알려 드려요.</p>
       </header>
-      <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
+      <Suspense fallback={<p className="py-10 text-center text-sm text-muted">불러오는 중…</p>}>
         <Body searchParams={searchParams} />
       </Suspense>
     </main>

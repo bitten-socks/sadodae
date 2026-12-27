@@ -50,7 +50,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ city?: s
 export default function DetailPage(props: Props) {
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-32">
-      <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
+      <Suspense fallback={<p className="py-10 text-center text-sm text-muted">불러오는 중…</p>}>
         <DetailBody {...props} />
       </Suspense>
     </main>
@@ -77,41 +77,41 @@ async function DetailBody({ params, searchParams }: Props) {
 
   return (
     <>
-      <header className="pt-6">
+      <header className="pt-3">
         <BackLink href={`/?city=${place}`} />
-        <div className="mt-3 flex gap-3">
+        <div className="mt-1 flex gap-4 rounded-xl bg-card p-4">
           <div>
-            <Thumb src={item.imageUrl} alt={item.nameKo} size={96} />
+            <Thumb src={item.imageUrl} alt={item.nameKo} width={96} height={120} />
             {img && (
-              <p className="mt-1 w-24 text-[10px] leading-tight text-neutral-400">
+              <p className="mt-1 w-24 text-[10px] leading-tight text-muted">
                 이미지: {img.url ? <a href={img.url} target="_blank" rel="noopener noreferrer" className="underline">{img.name}</a> : img.name}
               </p>
             )}
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-neutral-500">{item.subcategory ? SUBCATEGORY_LABEL[item.subcategory] : CATEGORIES.find((c) => c.id === item.category)?.label}</p>
-            <h1 className="text-lg font-bold leading-snug">
-              {item.nameKo} <span className="text-sm font-normal text-neutral-500">{item.volumeMl}ml</span>
+            <p className="tag inline-block">{item.subcategory ? SUBCATEGORY_LABEL[item.subcategory] : CATEGORIES.find((c) => c.id === item.category)?.label}</p>
+            <h1 className="mt-1.5 text-xl font-extrabold leading-snug">
+              {item.nameKo} <span className="text-sm font-normal text-muted">{item.volumeMl}ml</span>
             </h1>
-            <p className="text-sm text-neutral-500" lang="ja">
+            <p className="text-sm text-muted" lang="ja">
               {item.nameJa}
             </p>
-            {item.multiBottle && <p className="mt-1 text-xs text-neutral-500">같은 이름의 병이 여러 개라 가장 싼 병 기준이에요.</p>}
+            {item.multiBottle && <p className="mt-1 text-xs text-muted">같은 이름의 병이 여러 개라 가장 싼 병 기준이에요.</p>}
           </div>
         </div>
       </header>
 
       {/* 관점 ①: 국내 비교 */}
-      <section className="mt-5">
-        <h2 className="font-semibold">국내에서 사면</h2>
+      <section className="mt-6">
+        <h2 className="section-title">국내에서 사면</h2>
         {d ? (
           <div className="mt-1 text-sm">
             {[item.retail, item.dutyFree].map(
               (x) =>
                 x && (
                   <p key={x.currency}>
-                    {domesticLabel(x)} <b className="text-lg">{fmtKrw(x.krw)}</b>{" "}
-                    <span className="text-neutral-500">
+                    <span className="text-muted">{domesticLabel(x)}</span> <b className="text-xl font-extrabold">{fmtKrw(x.krw)}</b>{" "}
+                    <span className="text-muted">
                       {x.stores ? (
                         retailNote(x.stores)
                       ) : x.url ? (
@@ -127,33 +127,33 @@ async function DetailBody({ params, searchParams }: Props) {
                 ),
             )}
             {item.retailPromo && (
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-muted">
                 행사가 {fmtKrw(item.retailPromo.krw)}도 있었어요 · {daysAgo(item.retailPromo.observedOn, today)} 확인
               </p>
             )}
-            {!item.retail && <p className="text-xs text-neutral-500">마트·주류점 판매가는 모으는 중이에요. 면세점가는 출국할 때만 살 수 있는 가격이에요.</p>}
+            {!item.retail && <p className="text-xs text-muted">마트·주류점 판매가는 모으는 중이에요. 면세점가는 출국할 때만 살 수 있는 가격이에요.</p>}
             {item.domestic90d && item.domestic90d.days > 1 && (
-              <p className="mt-0.5 text-xs text-neutral-500">
+              <p className="mt-0.5 text-xs text-muted">
                 최근 90일 중 {item.domestic90d.days}일 확인 · {fmtKrwShort(item.domestic90d.minKrw)}~{fmtKrwShort(item.domestic90d.maxKrw)}
               </p>
             )}
             {suggest && (
-              <p className="mt-1 text-emerald-700 dark:text-emerald-400">
-                매대 <b>{fmtYen(suggest.taxIncluded)}</b>(세금 포함) 이하면 {domesticLabel(d)}보다 20% 이상 싸요{" "}
-                <span className="text-xs text-neutral-500">· 면세 시 {fmtYen(suggest.taxFree)}</span>
+              <p className="mt-2 rounded-lg bg-warm-tint px-3 py-2.5">
+                매대 <b className="text-base font-extrabold text-accent">{fmtYen(suggest.taxIncluded)}</b>(세금 포함) 이하면 {domesticLabel(d)}보다 20% 이상 싸요{" "}
+                <span className="text-xs text-muted">· 면세 시 {fmtYen(suggest.taxFree)}</span>
               </p>
             )}
           </div>
         ) : (
-          <p className="mt-1 text-sm text-neutral-500">국내 가격을 아직 모으지 못했어요.</p>
+          <p className="mt-1 text-sm text-muted">국내 가격을 아직 모으지 못했어요.</p>
         )}
         {fxJpy && fxUsd && <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} retail={item.retail} dutyFree={item.dutyFree} japanKrw={item.japan?.krw ?? null} fxJpy={fxJpy} fxUsd={fxUsd} place={place} key={place} />}
       </section>
 
       {/* 관점 ②: 일본 매장별 가격 */}
-      <section className="mt-8">
+      <section className="band">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">일본 매장 가격</h2>
+          <h2 className="section-title">일본 매장 가격</h2>
           {japan && <div className="flex gap-1">
             {CITIES.map((c) => (
               <Chip key={c.id} replace href={`/p/${item.id}?city=${c.id}`} active={c.id === place}>
@@ -167,22 +167,22 @@ async function DetailBody({ params, searchParams }: Props) {
         ) : cityStores.length > 0 ? (
           <StoreList stores={cityStores} today={today} />
         ) : (
-          <p className="mt-2 text-sm text-neutral-500">{cityLabel(place)} 매장 가격은 아직 등록되지 않았어요.</p>
+          <p className="mt-2 text-sm text-muted">{cityLabel(place)} 매장 가격은 아직 등록되지 않았어요.</p>
         )}
         {cityArea && <Trend area={cityArea} history={history.filter((h) => h.area === place)} />}
         {otherCities.length > 0 && (
-          <p className="mt-3 text-xs text-neutral-600 dark:text-neutral-400">
+          <p className="mt-3 text-xs text-muted">
             다른 도시 확인된 가격:{" "}
             {otherCities.map((a) => `${cityLabel(a.area)} ${fmtYen(a.best!.priceYen)}(${a.best!.storeName})`).join(" · ")}
           </p>
         )}
         {online?.best && (
           <div className="mt-4">
-            <h3 className="text-sm font-medium">일본 온라인 참고가</h3>
+            <h3 className="text-sm font-bold">일본 온라인 참고가</h3>
             <StoreList stores={onlineStores} today={today} />
           </div>
         )}
-        <p className="mt-3 text-xs text-neutral-500">
+        <p className="mt-3 text-xs text-muted">
           적정가 ✓ = 일본 면세가가 {domesticLabel(d)}보다 20% 이상 싸고, 같은 도시에서 확인된 가장 싼 가격의 +10% 안인 가격이에요.
         </p>
       </section>
@@ -190,7 +190,7 @@ async function DetailBody({ params, searchParams }: Props) {
       {/* 국내 가격 추이 */}
       <DomesticHistory history={history.filter((h) => h.area === "all" && h.domesticKrw != null)} />
 
-      <footer className="mt-10 text-xs text-neutral-500">
+      <footer className="mt-10 text-xs text-muted">
         {computedOn && fxJpy && fxUsd && (
           <p>
             {computedOn} 기준 · 1엔 {fxJpy.toFixed(2)}원 · 1달러 {Math.round(fxUsd).toLocaleString("ko-KR")}원 · 가격은 바뀔 수 있어요
@@ -205,10 +205,10 @@ async function DetailBody({ params, searchParams }: Props) {
 /** 한국에서 볼 때: 도시를 고르지 않고 가격이 확인된 도시를 모두 보여 준다 */
 function KoreaJapanStores({ stores, today }: { stores: StorePrice[]; today: string }) {
   const groups = CITIES.map((c) => ({ ...c, stores: stores.filter((s) => s.area === c.id) })).filter((g) => g.stores.length > 0);
-  if (groups.length === 0) return <p className="mt-2 text-sm text-neutral-500">일본 매장 가격은 아직 등록되지 않았어요.</p>;
+  if (groups.length === 0) return <p className="mt-2 text-sm text-muted">일본 매장 가격은 아직 등록되지 않았어요.</p>;
   return groups.map((g) => (
     <div key={g.id} className="mt-3">
-      <h3 className="text-sm font-medium">{g.label}</h3>
+      <h3 className="text-sm font-bold">{g.label}</h3>
       <StoreList stores={g.stores} today={today} />
     </div>
   ));
@@ -216,11 +216,11 @@ function KoreaJapanStores({ stores, today }: { stores: StorePrice[]; today: stri
 
 function StoreList({ stores, today }: { stores: StorePrice[]; today: string }) {
   return (
-    <ul className="mt-2 divide-y divide-neutral-200 rounded-xl border border-neutral-200 text-sm dark:divide-neutral-800 dark:border-neutral-800">
+    <ul className="mt-2 divide-y divide-line rounded-xl border border-line text-sm">
       {stores.map((s) => (
         <li key={`${s.storeName}-${s.sourceId}`} className="flex items-start justify-between gap-2 p-3">
           <div className="min-w-0">
-            <p className="font-medium">
+            <p className="font-bold">
               {s.url ? (
                 <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">
                   {s.storeName}
@@ -229,19 +229,19 @@ function StoreList({ stores, today }: { stores: StorePrice[]; today: string }) {
                 s.storeName
               )}
             </p>
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-muted">
               {daysAgo(s.observedOn, today)} · 면세 {fmtYen(s.taxFreeYen)} = {fmtKrwShort(s.krw)}
             </p>
           </div>
           <div className="shrink-0 text-right">
-            <p className="font-semibold tabular-nums">{fmtYen(s.priceYen)}</p>
+            <p className="text-base font-extrabold tabular-nums">{fmtYen(s.priceYen)}</p>
             <p className="text-xs">
               {s.fair ? (
-                <span className="font-semibold text-emerald-700 dark:text-emerald-400">적정가 ✓</span>
+                <span className="badge-fair">적정가 ✓</span>
               ) : !s.withinCity ? (
-                <span className="text-neutral-500">확인된 싼 가격보다 10%↑</span>
+                <span className="text-muted">확인된 싼 가격보다 10%↑</span>
               ) : s.savingsRate != null ? (
-                <span className="text-neutral-500">국내 대비 {s.savingsRate >= 0 ? `${fmtPct(s.savingsRate)}↓` : `${fmtPct(-s.savingsRate)}↑`}</span>
+                <span className="text-muted">국내 대비 {s.savingsRate >= 0 ? `${fmtPct(s.savingsRate)}↓` : `${fmtPct(-s.savingsRate)}↑`}</span>
               ) : null}
             </p>
           </div>
@@ -254,18 +254,18 @@ function StoreList({ stores, today }: { stores: StorePrice[]; today: string }) {
 function Trend({ area, history }: { area: AreaSummary; history: HistoryPoint[] }) {
   const pts = history.filter((h) => h.bestKrw != null && h.bestTaxFreeYen != null);
   if (pts.length < TREND_MIN_DAYS) {
-    return <p className="mt-3 text-xs text-neutral-500">시세는 2주 이상 쌓이면 보여요 (지금 {pts.length}일).</p>;
+    return <p className="mt-3 text-xs text-muted">시세는 2주 이상 쌓이면 보여요 (지금 {pts.length}일).</p>;
   }
   return (
     <div className="mt-4">
-      <h3 className="text-sm font-medium">시세 (확인된 매장 중 싼 곳)</h3>
+      <h3 className="text-sm font-bold">시세 (확인된 매장 중 싼 곳)</h3>
       <LineChart
         series={[
-          { label: "엔화(면세)", points: pts.map((h) => ({ date: h.date, value: h.bestTaxFreeYen! })), className: "stroke-neutral-400", format: fmtYen },
-          { label: "원화", points: pts.map((h) => ({ date: h.date, value: h.bestKrw! })), className: "stroke-emerald-600", format: fmtKrwShort },
+          { label: "엔화(면세)", points: pts.map((h) => ({ date: h.date, value: h.bestTaxFreeYen! })), className: "stroke-muted", format: fmtYen },
+          { label: "원화", points: pts.map((h) => ({ date: h.date, value: h.bestKrw! })), className: "stroke-accent", format: fmtKrwShort },
         ]}
       />
-      {area.trend && <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{trendSentence(area.trend)}</p>}
+      {area.trend && <p className="mt-1 text-xs text-muted">{trendSentence(area.trend)}</p>}
     </div>
   );
 }
@@ -273,13 +273,13 @@ function Trend({ area, history }: { area: AreaSummary; history: HistoryPoint[] }
 function DomesticHistory({ history }: { history: HistoryPoint[] }) {
   if (history.length === 0) return null;
   return (
-    <section className="mt-8">
-      <h2 className="font-semibold">국내 가격 추이</h2>
+    <section className="band">
+      <h2 className="section-title">국내 가격 추이</h2>
       {history.length < TREND_MIN_DAYS ? (
-        <p className="mt-1 text-xs text-neutral-500">추이는 2주 이상 쌓이면 보여요 (지금 {history.length}일).</p>
+        <p className="mt-1 text-xs text-muted">추이는 2주 이상 쌓이면 보여요 (지금 {history.length}일).</p>
       ) : (
         <LineChart
-          series={[{ label: "국내 가격(면세점 포함)", points: history.map((h) => ({ date: h.date, value: h.domesticKrw! })), className: "stroke-sky-600", format: fmtKrwShort }]}
+          series={[{ label: "국내 가격(면세점 포함)", points: history.map((h) => ({ date: h.date, value: h.domesticKrw! })), className: "stroke-warm", format: fmtKrwShort }]}
         />
       )}
     </section>

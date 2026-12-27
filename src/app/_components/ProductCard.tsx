@@ -37,22 +37,22 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, fxUsd, today
     // 화면 밖 카드는 그리기를 미룬다 (content-visibility). 높이는 한 번 그린 뒤 기억한다
     <li
       id={anchor}
-      className="scroll-mt-28 rounded-xl border border-neutral-200 [contain-intrinsic-size:auto_136px] [content-visibility:auto] dark:border-neutral-800"
+      className="scroll-mt-28 rounded-xl border border-line [contain-intrinsic-size:auto_146px] [content-visibility:auto]"
     >
       <details className="group" onToggle={(e) => e.currentTarget.open && setOpened(true)}>
         <summary className="flex cursor-pointer list-none gap-3 p-3 [&::-webkit-details-marker]:hidden">
           <Thumb src={item.imageUrl} alt={item.nameKo} />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-semibold leading-snug">
-                {item.nameKo} <span className="text-sm font-normal text-neutral-500">{item.volumeMl}ml</span>
+              <p className="text-[15px] font-bold leading-snug">
+                {item.nameKo} <span className="text-[13px] font-normal text-muted">{item.volumeMl}ml</span>
               </p>
-              <span className="mt-0.5 shrink-0 text-xs text-neutral-400 transition group-open:rotate-180" aria-hidden>
-                ▾
-              </span>
+              <svg viewBox="0 0 24 24" className="mt-0.5 size-4 shrink-0 text-muted transition group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M6 9l6 6 6-6" />
+              </svg>
             </div>
             {item.nameJa && (
-              <p className="truncate text-xs text-neutral-500" lang="ja">
+              <p className="truncate text-xs text-muted" lang="ja">
                 {item.nameJa}
               </p>
             )}
@@ -61,54 +61,54 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, fxUsd, today
               <div className="mt-1.5 text-sm">
                 {prices.map((x) => (
                   <p key={x.currency}>
-                    {domesticLabel(x)} <b className="text-base">{fmtKrwShort(x.krw)}</b>{" "}
-                    {x.stores && <span className="text-xs text-neutral-500">{retailNote(x.stores)}</span>}
+                    <span className="text-xs text-muted">{domesticLabel(x)}</span> <b className="text-base font-extrabold">{fmtKrwShort(x.krw)}</b>{" "}
+                    {x.stores && <span className="text-xs text-muted">{retailNote(x.stores)}</span>}
                     {x.currency !== "KRW" && (
-                      <span className="text-xs text-neutral-500">
+                      <span className="text-xs text-muted">
                         {x.sourceName} {fmtSourcePrice(x.price, x.currency)}
                       </span>
                     )}
                   </p>
                 ))}
-                {korea && !item.retail && <p className="text-xs text-neutral-500">국내 판매가는 모으는 중</p>}
+                {korea && !item.retail && <p className="text-xs text-muted">국내 판매가는 모으는 중</p>}
               </div>
             ) : (
-              <p className="mt-1.5 text-sm text-neutral-500">국내 가격 확인 중</p>
+              <p className="mt-1.5 text-sm text-muted">국내 가격 확인 중</p>
             )}
 
             {suggest && (
-              <p className="mt-0.5 text-sm text-emerald-700 dark:text-emerald-400">
-                매대 <b>{fmtYen(suggest.taxIncluded)}</b> 이하면 {domesticLabel(d)}보다 20%↓{" "}
-                <span className="text-xs text-neutral-500">(면세 시 {fmtYen(suggest.taxFree)})</span>
+              <p className="mt-0.5 text-[13px]">
+                매대 <b className="text-accent">{fmtYen(suggest.taxIncluded)}</b> 이하면 {domesticLabel(d)}보다 <b className="text-accent">20%↓</b>{" "}
+                <span className="text-xs text-muted">(면세 시 {fmtYen(suggest.taxFree)})</span>
               </p>
             )}
 
             {!japan && j && (
               <p className="mt-0.5 text-sm">
-                일본 면세가 <b>{fmtKrwShort(j.krw)}</b>{" "}
-                <span className="text-xs text-neutral-500">
+                <span className="text-xs text-muted">일본 면세가</span> <b className="font-extrabold">{fmtKrwShort(j.krw)}</b>{" "}
+                <span className="text-xs text-muted">
                   {fmtYen(j.taxFreeYen)} · {cityLabel(j.area ?? "")} · {daysAgo(j.observedOn, today)}
                 </span>
               </p>
             )}
             {japan && j && (
-              <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">
+              <p className="mt-0.5 text-xs text-muted">
                 {cityLabel(place)} 최근 {fmtYen(j.priceYen)} · {j.storeName} · {daysAgo(j.observedOn, today)}
-                {j.status === "fair" && <span className="ml-1 font-semibold text-emerald-700 dark:text-emerald-400">적정가 ✓</span>}
+                {j.status === "fair" && <span className="badge-fair ml-1">적정가 ✓</span>}
                 {j.status === "not_fair" && j.savingsRate != null && (
                   <span className="ml-1">{domesticLabel(d)}보다 {j.savingsRate >= 0 ? `${fmtPct(j.savingsRate)}↓` : `${fmtPct(-j.savingsRate)}↑`}</span>
                 )}
               </p>
             )}
             {!j && otherCities.length > 0 && (
-              <p className="mt-0.5 text-xs text-neutral-500">일본 가격: {otherCities.map(cityLabel).join("·")}에 있음</p>
+              <p className="mt-0.5 text-xs text-muted">일본 가격: {otherCities.map(cityLabel).join("·")}에 있음</p>
             )}
 
             {(item.isLimited || item.multiBottle) && (
-              <div className="mt-1.5 flex flex-wrap gap-1 text-[11px]">
-                {item.isLimited && <span className="rounded bg-orange-50 px-1.5 py-0.5 text-orange-700 dark:bg-orange-950 dark:text-orange-300">🔥 한정·인기</span>}
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {item.isLimited && <span className="tag-warm">한정·인기</span>}
                 {item.multiBottle && (
-                  <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">여러 병 묶음 · 확인된 싼 병 기준</span>
+                  <span className="tag">여러 병 묶음 · 확인된 싼 병 기준</span>
                 )}
               </div>
             )}
@@ -118,9 +118,9 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, fxUsd, today
           {fxJpy && fxUsd ? (
             <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} retail={item.retail} dutyFree={item.dutyFree} japanKrw={j?.krw ?? null} fxJpy={fxJpy} fxUsd={fxUsd} place={place} key={place} />
           ) : (
-            <p className="text-xs text-neutral-500">환율을 아직 불러오지 못했어요.</p>
+            <p className="text-xs text-muted">환율을 아직 불러오지 못했어요.</p>
           )}
-          <Link href={href} onClick={() => rememberListLink(href)} className="mt-2 block text-center text-sm text-neutral-600 underline dark:text-neutral-400">
+          <Link href={href} onClick={() => rememberListLink(href)} className="mt-1 block py-2 text-center text-sm font-semibold text-muted underline underline-offset-4">
             상세 보기 (매장별 가격·시세)
           </Link>
         </div>}

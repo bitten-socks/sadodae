@@ -46,7 +46,7 @@ function Bar({ path, place }: { path: string; place: Place | null }) {
   return (
     <nav
       aria-label="주요 화면"
-      className="fixed inset-x-0 bottom-0 z-30 mx-auto flex h-14 w-full max-w-md border-t border-neutral-200 bg-background dark:border-neutral-800"
+      className="fixed inset-x-0 bottom-0 z-30 mx-auto flex h-16 w-full max-w-md border-t border-line bg-paper"
     >
       {TABS.filter((t) => !place || isCity(place) || !t.japanOnly).map((t) => {
         const active = path === t.href;
@@ -55,14 +55,14 @@ function Bar({ path, place }: { path: string; place: Place | null }) {
             key={t.href}
             href={place ? `${t.href}?city=${place}` : t.href}
             aria-current={active ? "page" : undefined}
-            className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${active ? "font-semibold" : "text-neutral-500"}`}
+            className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${active ? "font-bold" : "font-medium text-muted"}`}
           >
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d={t.icon} />
             </svg>
             {t.label}
             {t.href === "/cart" && count > 0 && (
-              <span className="absolute left-1/2 top-1 ml-2 min-w-4 rounded-full bg-emerald-700 px-1 text-center text-[10px] font-semibold leading-4 text-white">
+              <span className="absolute left-1/2 top-1 ml-2 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-paper">
                 {count}
                 <span className="sr-only">병</span>
               </span>

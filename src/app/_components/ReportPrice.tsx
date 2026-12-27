@@ -7,7 +7,7 @@ import { checkStore, PUBLIC_CHAINS } from "@/korea/stores";
 import { deviceId } from "@/shelf/browserImage";
 
 const KEY = "sadodae:kr-store:v1";
-const FIELD = "w-full rounded-md border border-neutral-300 bg-white px-2 py-2 text-base dark:border-neutral-700 dark:bg-neutral-950";
+const FIELD = "field w-full";
 type Shop = { name: string; region: string };
 /** 고른 값: "" 아직 · unknown 모름 · other 직접 적기 · 체인 id · shop:<번호> */
 interface Pick {
@@ -57,7 +57,7 @@ export function ReportPrice({ productId, priceKrw }: { productId: string; priceK
 
   if (sentPrice === priceKrw) {
     return (
-      <p className="mt-2 text-center text-xs text-emerald-700 dark:text-emerald-400" role="status">
+      <p className="mt-2 text-center text-xs text-accent" role="status">
         고마워요! 확인한 뒤 국내 판매가에 반영할게요
       </p>
     );
@@ -70,7 +70,7 @@ export function ReportPrice({ productId, priceKrw }: { productId: string; priceK
           setPick(remembered());
           setOpen(true);
         }}
-        className="mt-1 w-full py-2 text-sm text-neutral-600 underline dark:text-neutral-400"
+        className="mt-1 w-full py-2 text-sm text-muted underline"
       >
         매장에서 본 가격이면 알려주기
       </button>
@@ -104,7 +104,7 @@ export function ReportPrice({ productId, priceKrw }: { productId: string; priceK
 
   const shopAt = shops.findIndex((s) => pick.sel === "other" && s.name === pick.name && s.region === pick.region);
   return (
-    <div className="mt-3 space-y-2 border-t border-neutral-200 pt-3 text-sm dark:border-neutral-800">
+    <div className="mt-3 space-y-2 border-t border-outline pt-3 text-sm">
       <select
         aria-label="가격을 본 매장"
         value={shopAt >= 0 ? `shop:${shopAt}` : pick.sel}
@@ -146,12 +146,12 @@ export function ReportPrice({ productId, priceKrw }: { productId: string; priceK
         type="button"
         disabled={store === undefined || state === "sending"}
         onClick={send}
-        className="w-full rounded-md border border-neutral-900 py-2 font-medium disabled:opacity-40 dark:border-white"
+        className="btn-outline"
       >
         {state === "sending" ? "보내는 중…" : `${priceKrw.toLocaleString("ko-KR")}원으로 알려주기`}
       </button>
       {state === "error" && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-danger">
           {message}
         </p>
       )}

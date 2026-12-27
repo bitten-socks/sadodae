@@ -5,7 +5,7 @@ import { GanadaList } from "./_components/GanadaList";
 import { PlaceQuestion, PlaceSelect } from "./_components/PlaceSelect";
 import { ProductCard } from "./_components/ProductCard";
 import { ScrollTopOnChange } from "./_components/ScrollTopOnChange";
-import { Chip, loadFailNotice, Notice } from "./_components/ui";
+import { Chip, loadFailNotice, Notice, Tab } from "./_components/ui";
 import { brandLabeler, groupByLetter } from "@/web/ganada";
 import { resolvePlace } from "@/web/place";
 import { getListData } from "@/web/queries";
@@ -18,7 +18,7 @@ export default function Home({ searchParams }: { searchParams: Promise<Query> })
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-32">
       <h1 className="sr-only">사도돼 — 국내에서 사면 얼마? 술 가격 목록</h1>
-      <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
+      <Suspense fallback={<p className="py-10 text-center text-sm text-muted">불러오는 중…</p>}>
         <ListBody searchParams={searchParams} />
       </Suspense>
     </main>
@@ -52,15 +52,15 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
     <>
       <ScrollTopOnChange watch={`${f.category}|${f.band}|${f.sort}`} />
       {!chosen && <PlaceQuestion japan={hrefWith(f, { city: "fukuoka" })} korea={hrefWith(f, { city: "korea" })} dutyfree={hrefWith(f, { city: "dutyfree" })} />}
-      <nav aria-label="목록 고르기" className="sticky top-0 z-20 -mx-4 space-y-1.5 bg-background/95 px-4 py-2 backdrop-blur">
-        <div className="flex items-center gap-1.5">
-          <Chip replace href={hrefWith(f, { c: null })} active={!f.category}>
+      <nav aria-label="목록 고르기" className="sticky top-0 z-20 -mx-4 bg-paper">
+        <div className="flex items-center border-b border-line pl-1 pr-3">
+          <Tab href={hrefWith(f, { c: null })} active={!f.category}>
             전체
-          </Chip>
+          </Tab>
           {CATEGORIES.map((c) => (
-            <Chip replace key={c.id} href={hrefWith(f, { c: c.id })} active={f.category === c.id}>
+            <Tab key={c.id} href={hrefWith(f, { c: c.id })} active={f.category === c.id}>
               {c.label}
-            </Chip>
+            </Tab>
           ))}
           <PlaceSelect
             place={place}
@@ -73,13 +73,13 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
             }}
           />
         </div>
-        <div className="-mr-4 flex gap-1.5 overflow-x-auto pr-4 [scrollbar-width:none]">
+        <div className="flex gap-1.5 overflow-x-auto px-4 py-2 [scrollbar-width:none]">
           {SORTS.map((s) => (
             <Chip replace key={s.id} href={hrefWith(f, { sort: s.id === "name" ? null : s.id })} active={f.sort === s.id}>
               {s.label}
             </Chip>
           ))}
-          <span className="mx-1 w-px shrink-0 bg-neutral-200 dark:bg-neutral-800" aria-hidden />
+          <span className="mx-1 w-px shrink-0 bg-outline" aria-hidden />
           {BANDS.map((b) => (
             <Chip replace key={b.id} href={hrefWith(f, { band: f.band === b.id ? null : String(b.id) })} active={f.band === b.id}>
               {b.label}
@@ -111,12 +111,12 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
       )}
 
       {hiddenWines > 0 && (
-        <Link replace href={hrefWith(f, { c: "wine" })} scroll={false} className="mt-4 block rounded-xl bg-neutral-100 p-4 text-center text-sm dark:bg-neutral-900">
+        <Link replace href={hrefWith(f, { c: "wine" })} scroll={false} className="mt-4 block rounded-xl bg-card p-4 text-center text-sm">
           와인 {hiddenWines}종은 <b>와인 탭</b>에서 볼 수 있어요 ›
         </Link>
       )}
 
-      <footer className="mt-10 space-y-1 text-xs text-neutral-500">
+      <footer className="mt-10 space-y-1 text-xs text-muted">
         {computedOn && fxJpy && fxUsd && (
           <p>
             {computedOn} 기준 · 1엔 {fxJpy.toFixed(2)}원 · 1달러 {Math.round(fxUsd).toLocaleString("ko-KR")}원

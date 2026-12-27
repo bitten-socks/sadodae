@@ -4,9 +4,9 @@ import { chartPoints, type Point } from "@/web/pricing";
 
 export function Notice({ title, body }: { title: string; body: string }) {
   return (
-    <div className="mt-6 rounded-xl bg-neutral-100 p-5 text-sm dark:bg-neutral-900">
-      <p className="font-semibold">{title}</p>
-      <p className="mt-1 text-neutral-600 dark:text-neutral-400">{body}</p>
+    <div className="mt-6 rounded-xl bg-card p-5 text-sm">
+      <p className="text-base font-bold">{title}</p>
+      <p className="mt-1 text-muted">{body}</p>
     </div>
   );
 }
@@ -26,11 +26,22 @@ export function Chip({ href, active, replace, children }: { replace?: boolean; h
       scroll={false}
       replace={replace}
       aria-current={active ? "true" : undefined}
-      className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${
-        active
-          ? "bg-neutral-900 font-medium text-white dark:bg-white dark:text-neutral-900"
-          : "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
-      }`}
+      className={`shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-semibold ${active ? "border-ink bg-ink text-paper" : "border-outline bg-paper text-ink"}`}
+    >
+      {children}
+    </Link>
+  );
+}
+
+/** 밑줄 탭: 큰 갈래(품목·도시) 고르기. 필터는 Chip을 쓴다. */
+export function Tab({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      replace
+      aria-current={active ? "true" : undefined}
+      className={`flex h-11 shrink-0 items-center border-b-2 px-3 text-[15px] ${active ? "border-ink font-bold" : "border-transparent text-muted"}`}
     >
       {children}
     </Link>
@@ -38,14 +49,23 @@ export function Chip({ href, active, replace, children }: { replace?: boolean; h
 }
 
 /** 제품 이미지 (출처 사이트 이미지, Vercel이 캐시). 없으면 빈 상자. */
-export function Thumb({ src, alt, size = 56 }: { src: string | null; alt: string; size?: number }) {
+export function Thumb({ src, alt, width = 60, height = 76 }: { src: string | null; alt: string; width?: number; height?: number }) {
   return (
     <div
-      className="relative shrink-0 overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-800"
-      style={{ width: size, height: size }}
+      className="relative isolate shrink-0 overflow-hidden rounded-lg bg-card dark:bg-white"
+      style={{ width, height }}
     >
-      {src && <Image src={src} alt={alt} fill sizes={`${size}px`} className="object-contain" />}
+      {/* 상품 사진은 흰 바탕이라 회색 칸과 겹쳐 바탕을 지운다 */}
+      {src ? <Image src={src} alt={alt} fill sizes={`${width}px`} className="object-contain p-1 mix-blend-multiply" /> : <BottleIcon />}
     </div>
+  );
+}
+
+function BottleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="absolute inset-0 m-auto size-7 text-[#9a8f80]" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M10 3h4v5l2 3v10H8V11l2-3zM8 14h8" />
+    </svg>
   );
 }
 
@@ -79,7 +99,7 @@ export function LineChart({
           />
         ))}
       </svg>
-      <figcaption className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
+      <figcaption className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {series.map((s) => {
           const v = s.points.map((p) => p.value);
           return (

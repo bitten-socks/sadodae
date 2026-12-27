@@ -7,13 +7,13 @@ import { useCart } from "../_components/cart";
 
 export function CartView({ fxJpy, fxUsd, computedOn }: { fxJpy: number; fxUsd: number; computedOn: string }) {
   const { lines, ready, clear } = useCart();
-  if (!ready) return <p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>;
+  if (!ready) return <p className="py-10 text-center text-sm text-muted">불러오는 중…</p>;
   if (lines.length === 0) {
     return (
-      <div className="mt-6 rounded-xl bg-neutral-100 p-5 text-sm dark:bg-neutral-900">
-        <p className="font-semibold">아직 담은 술이 없어요</p>
-        <p className="mt-1 text-neutral-600 dark:text-neutral-400">리스트에서 카드를 누르고 매장 가격을 넣어 담아 보세요.</p>
-        <Link href="/" className="mt-3 inline-block underline">
+      <div className="mt-6 rounded-xl bg-card p-5 text-sm">
+        <p className="text-base font-bold">아직 담은 술이 없어요</p>
+        <p className="mt-1 text-muted">리스트에서 카드를 누르고 매장 가격을 넣어 담아 보세요.</p>
+        <Link href="/" className="btn-primary mt-4">
           리스트로
         </Link>
       </div>
@@ -24,12 +24,12 @@ export function CartView({ fxJpy, fxUsd, computedOn }: { fxJpy: number; fxUsd: n
   const both = trip.length > 0 && korea.length > 0;
   return (
     <>
-      {both && <h2 className="mt-5 font-bold">여행에서 살 술</h2>}
+      {both && <h2 className="section-title mt-5">여행에서 살 술</h2>}
       {trip.length > 0 && <TripCart lines={trip} fxJpy={fxJpy} fxUsd={fxUsd} />}
-      {both && <h2 className="mt-8 font-bold">한국 매장에서 담은 술</h2>}
+      {both && <h2 className="section-title mt-8">한국 매장에서 담은 술</h2>}
       {korea.length > 0 && <KoreaCart lines={korea} />}
 
-      <div className="mt-4 flex items-center justify-between text-xs text-neutral-500">
+      <div className="mt-4 flex items-center justify-between text-xs text-muted">
         <span>
           {computedOn} 환율 · 이 기기에만 저장돼요
         </span>
@@ -54,10 +54,10 @@ function Meter({ label, value, rest, pct, over }: { label: string; value: string
         <span>
           {label} <b className="tabular-nums">{value}</b>
         </span>
-        <span className={over ? "font-semibold text-red-600" : "text-neutral-500"}>{rest}</span>
+        <span className={over ? "font-bold text-danger" : "font-semibold text-warm-ink"}>{rest}</span>
       </div>
-      <div className="mt-1 h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-        <div className={`h-full ${over ? "bg-red-600" : "bg-emerald-600"}`} style={{ width: `${pct}%` }} />
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-warm-line">
+        <div className={`h-full ${over ? "bg-danger" : "bg-warm"}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -69,8 +69,8 @@ function Toggle({ on, onChange, labels }: { on: boolean; onChange: (v: boolean) 
       type="button"
       onClick={() => onChange(!on)}
       aria-pressed={on}
-      className={`rounded-md border px-2 py-1.5 text-xs ${
-        on ? "border-neutral-900 dark:border-white" : "border-neutral-300 text-neutral-500 dark:border-neutral-700"
+      className={`min-h-10 rounded-lg border px-2.5 text-xs font-semibold ${
+        on ? "border-ink" : "border-outline text-muted"
       }`}
     >
       {on ? labels[0] : labels[1]}
@@ -89,8 +89,8 @@ function TripCart({ lines, fxJpy, fxUsd }: { lines: CartLine[]; fxJpy: number; f
 
   return (
     <>
-      <section className={`mt-4 rounded-xl p-4 ${s.over ? "bg-red-50 dark:bg-red-950" : "bg-neutral-100 dark:bg-neutral-900"}`} aria-live="polite">
-        <h2 className="font-semibold">{s.over ? "⚠ 주류 면세 한도를 넘었어요" : "주류 면세 한도 안이에요"}</h2>
+      <section className={`mt-4 rounded-2xl border p-4 ${s.over ? "border-danger bg-danger-tint" : "border-warm-line bg-warm-tint"}`} aria-live="polite">
+        <h2 className="font-bold">{s.over ? "⚠ 주류 면세 한도를 넘었어요" : "주류 면세 한도 안이에요"}</h2>
         <Meter
           label="용량"
           value={`${(s.volumeMl / 1000).toFixed(2)}L / ${LIQUOR_ALLOWANCE.volumeMl / 1000}L`}
@@ -105,7 +105,7 @@ function TripCart({ lines, fxJpy, fxUsd }: { lines: CartLine[]; fxJpy: number; f
           pct={usdPct}
           over={s.overUsd}
         />
-        <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
+        <p className="mt-2 text-xs text-muted">
           {s.dutyFreeCount > 0 && s.dutyFreeCount < s.count && (
             <>
               일본 {s.count - s.dutyFreeCount}병 + 한국 면세점 {s.dutyFreeCount}병을 합친 값이에요.{" "}
@@ -119,7 +119,7 @@ function TripCart({ lines, fxJpy, fxUsd }: { lines: CartLine[]; fxJpy: number; f
           ({LIQUOR_ALLOWANCE.checkedOn} 확인)
         </p>
         {s.dutyFreeCount > 0 && (
-          <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
+          <p className="mt-2 text-xs text-muted">
             출국할 때 산 술을 일본에 들고 가면 일본 입국 한도({JAPAN_ENTRY.bottleMl}ml {JAPAN_ENTRY.bottles}병, 만 {JAPAN_ENTRY.minAge}세 이상)도 지켜야 해요.{" "}
             <a href={JAPAN_ENTRY.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
               {JAPAN_ENTRY.sourceName}
@@ -129,9 +129,9 @@ function TripCart({ lines, fxJpy, fxUsd }: { lines: CartLine[]; fxJpy: number; f
         )}
       </section>
 
-      <section className="mt-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
-        <h2 className="font-semibold">한국에서 살 때보다</h2>
-        <p className="text-xs text-neutral-500">
+      <section className="mt-3 rounded-xl bg-card p-4">
+        <h2 className="font-bold">한국에서 살 때보다</h2>
+        <p className="text-xs text-muted">
           비교 기준:{" "}
           {[
             s.dutyFreeCount < s.count && "일본 술은 면세점가·국내 판매가 중 싼 쪽",
@@ -142,23 +142,23 @@ function TripCart({ lines, fxJpy, fxUsd }: { lines: CartLine[]; fxJpy: number; f
         </p>
         {s.savings.rate != null ? (
           <p className="mt-1">
-            <b className={`text-xl ${s.savings.amount >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600"}`}>
+            <b className={`text-xl font-extrabold ${s.savings.amount >= 0 ? "text-accent" : ""}`}>
               {s.savings.amount >= 0 ? `${fmtPct(s.savings.rate)} 저렴` : `${fmtPct(-s.savings.rate)} 비쌈`}
             </b>
-            <span className="ml-2 text-sm text-neutral-600 dark:text-neutral-400">
+            <span className="ml-2 text-sm text-muted">
               국내 {fmtKrwShort(s.savings.domesticKrw)} → {fmtKrwShort(s.savings.paidKrw)} ({s.savings.amount >= 0 ? "" : "−"}
               {fmtKrwShort(Math.abs(s.savings.amount))} {s.savings.amount >= 0 ? "절약" : "손해"})
             </span>
           </p>
         ) : (
-          <p className="mt-1 text-sm text-neutral-500">국내 가격이 있는 술을 담으면 계산돼요.</p>
+          <p className="mt-1 text-sm text-muted">국내 가격이 있는 술을 담으면 계산돼요.</p>
         )}
-        {s.savings.excluded > 0 && <p className="mt-1 text-xs text-neutral-500">국내 가격이 없는 {s.savings.excluded}병은 절약 합계에서 뺐어요.</p>}
+        {s.savings.excluded > 0 && <p className="mt-1 text-xs text-muted">국내 가격이 없는 {s.savings.excluded}병은 절약 합계에서 뺐어요.</p>}
       </section>
 
       {groups.map((g) => (
         <section key={g.label}>
-          <h2 className="mt-4 text-sm font-semibold">
+          <h2 className="section-title mt-6">
             {g.label} {g.lines.length}병
           </h2>
           <ul className="mt-2 flex flex-col gap-2">
@@ -179,18 +179,18 @@ function TripLine({ l, fxJpy, fxUsd }: { l: CartLine; fxJpy: number; fxUsd: numb
   // 다른 쪽에서 사는 것이 더 싸면 알려 준다
   const other = free ? { name: "일본", krw: l.japanKrw } : { name: "한국 면세점", krw: l.dutyFreeKrw };
   return (
-    <li className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
+    <li className="rounded-xl border border-line p-3">
       <div className="flex items-start justify-between gap-2">
-        <p className="font-medium leading-snug">
-          {l.nameKo} <span className="text-sm font-normal text-neutral-500">{l.volumeMl}ml</span>
+        <p className="text-[15px] font-bold leading-snug">
+          {l.nameKo} <span className="text-sm font-normal text-muted">{l.volumeMl}ml</span>
         </p>
-        <button type="button" onClick={() => remove(l.key)} className="shrink-0 text-xs text-neutral-500 underline">
+        <button type="button" onClick={() => remove(l.key)} className="shrink-0 text-xs text-muted underline">
           빼기
         </button>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-        <label className="flex items-center rounded-md border border-neutral-300 px-2 dark:border-neutral-700">
-          <span className="text-neutral-500">{free ? "$" : "¥"}</span>
+        <label className="flex items-center rounded-lg border border-outline px-2.5 focus-within:border-ink">
+          <span className="text-muted">{free ? "$" : "¥"}</span>
           <input
             inputMode={free ? "decimal" : "numeric"}
             aria-label={`${l.nameKo} ${free ? "면세점" : "매대"} 가격`}
@@ -201,7 +201,7 @@ function TripLine({ l, fxJpy, fxUsd }: { l: CartLine; fxJpy: number; fxUsd: numb
               if (v > 0 && v !== now) update(l.key, free ? { usd: v } : { yen: v });
               else e.target.value = String(now);
             }}
-            className="w-20 bg-transparent px-1 py-1.5 outline-none"
+            className="w-20 bg-transparent px-1 py-2 text-base font-bold outline-none"
           />
         </label>
         {!free && (
@@ -211,7 +211,7 @@ function TripLine({ l, fxJpy, fxUsd }: { l: CartLine; fxJpy: number; fxUsd: numb
           </>
         )}
       </div>
-      <p className="mt-1.5 text-xs text-neutral-500">
+      <p className="mt-1.5 text-xs text-muted">
         낸 돈 {free ? fmtUsd(l.usd) : fmtYen(paidYen(l))} = {fmtKrwShort(krw)}
         {l.domesticKrw != null && ` · ${l.domesticLabel ?? "국내 가격"} ${fmtKrwShort(l.domesticKrw)}`}
       </p>
@@ -233,27 +233,27 @@ function KoreaCart({ lines }: { lines: CartLine[] }) {
   };
   return (
     <>
-      <section className="mt-4 rounded-xl bg-neutral-100 p-4 dark:bg-neutral-900" aria-live="polite">
-        <h2 className="font-semibold">
+      <section className="mt-4 rounded-xl bg-card p-4" aria-live="polite">
+        <h2 className="text-lg font-extrabold">
           {s.count}병 합계 {fmtKrw(s.paidKrw)}
         </h2>
         <p className="mt-1 text-sm">{s.retail ? `국내 판매가보다 ${diff(s.retail)}` : "국내 판매가는 아직 모으는 중이에요"}</p>
         {s.japan && <p className="text-sm">일본 면세가보다 {diff(s.japan)}</p>}
-        <p className="mt-1 text-xs text-neutral-500">한국 매장에서 산 술은 여행자 면세 한도에 들어가지 않아요.</p>
+        <p className="mt-1 text-xs text-muted">한국 매장에서 산 술은 여행자 면세 한도에 들어가지 않아요.</p>
       </section>
       <ul className="mt-3 flex flex-col gap-2">
         {lines.map((l) => (
-          <li key={l.key} className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
+          <li key={l.key} className="rounded-xl border border-line p-3">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-medium leading-snug">
-                {l.nameKo} <span className="text-sm font-normal text-neutral-500">{l.volumeMl}ml</span>
+              <p className="text-[15px] font-bold leading-snug">
+                {l.nameKo} <span className="text-sm font-normal text-muted">{l.volumeMl}ml</span>
               </p>
-              <button type="button" onClick={() => remove(l.key)} className="shrink-0 text-xs text-neutral-500 underline">
+              <button type="button" onClick={() => remove(l.key)} className="shrink-0 text-xs text-muted underline">
                 빼기
               </button>
             </div>
-            <label className="mt-2 inline-flex items-center rounded-md border border-neutral-300 px-2 text-sm dark:border-neutral-700">
-              <span className="text-neutral-500">₩</span>
+            <label className="mt-2 inline-flex items-center rounded-lg border border-outline px-2.5 text-sm focus-within:border-ink">
+              <span className="text-muted">₩</span>
               <input
                 inputMode="numeric"
                 aria-label={`${l.nameKo} 매장 가격`}
@@ -263,10 +263,10 @@ function KoreaCart({ lines }: { lines: CartLine[] }) {
                   if (v > 0 && v !== l.won) update(l.key, { won: v });
                   else e.target.value = String(l.won);
                 }}
-                className="w-24 bg-transparent px-1 py-1.5 outline-none"
+                className="w-24 bg-transparent px-1 py-2 text-base font-bold outline-none"
               />
             </label>
-            <p className="mt-1.5 text-xs text-neutral-500">
+            <p className="mt-1.5 text-xs text-muted">
               {[
                 l.domesticKrw != null && `국내 판매가 ${fmtKrwShort(l.domesticKrw)}`,
                 l.japanKrw != null && `일본 면세가 ${fmtKrwShort(l.japanKrw)}`,

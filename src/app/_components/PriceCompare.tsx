@@ -8,22 +8,22 @@ export function PriceCompare({ yen, taxIncluded = true, domesticKrw, domesticLab
     { label: "세금 포함", krw: c.krwWithTax, sub: fmtYen(c.krwWithTax / fxJpy), strong: false },
   ];
   return (
-    <div className="mt-2 rounded-lg border border-neutral-200 px-3 py-2 text-sm dark:border-neutral-800">
+    <div className="mt-2 rounded-lg border border-line bg-paper px-3 py-2.5 text-sm">
       <dl className="space-y-1">
         {rows.map((r) => (
           <div key={r.label} className="flex items-baseline gap-2">
-            <dt className="flex-1 text-neutral-600 dark:text-neutral-400">
-              {r.label} <span className="text-xs text-neutral-500">{r.sub}</span>
+            <dt className="flex-1 text-muted">
+              {r.label} <span className="text-xs text-muted">{r.sub}</span>
             </dt>
-            <dd className={`tabular-nums ${r.strong ? "text-base font-bold" : ""}`}>{fmtKrwShort(r.krw)}</dd>
+            <dd className={`tabular-nums ${r.strong ? "text-base font-extrabold" : ""}`}>{fmtKrwShort(r.krw)}</dd>
           </div>
         ))}
-        <div className="flex items-baseline gap-2 border-t border-neutral-200 pt-1 dark:border-neutral-800">
-          <dt className="flex-1 text-neutral-600 dark:text-neutral-400">{domesticLabel}</dt>
-          <dd className={`tabular-nums ${domesticKrw != null ? "text-base font-bold" : "text-neutral-500"}`}>{domesticKrw != null ? fmtKrwShort(domesticKrw) : "확인 중"}</dd>
+        <div className="flex items-baseline gap-2 border-t border-line pt-1">
+          <dt className="flex-1 text-muted">{domesticLabel}</dt>
+          <dd className={`tabular-nums ${domesticKrw != null ? "text-base font-extrabold" : "text-muted"}`}>{domesticKrw != null ? fmtKrwShort(domesticKrw) : "확인 중"}</dd>
         </div>
       </dl>
-      <p className="mt-1 text-right text-[11px] text-neutral-500">1엔 {fxJpy.toFixed(2)}원 기준</p>
+      <p className="mt-1 text-right text-[11px] text-muted">1엔 {fxJpy.toFixed(2)}원 기준</p>
     </div>
   );
 }

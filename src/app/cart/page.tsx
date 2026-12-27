@@ -10,9 +10,9 @@ export default function CartPage() {
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-24">
       <header className="pt-6">
-        <h1 className="text-xl font-bold">담은 술</h1>
+        <h1 className="text-[22px] font-extrabold leading-tight">담은 술</h1>
       </header>
-      <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
+      <Suspense fallback={<p className="py-10 text-center text-sm text-muted">불러오는 중…</p>}>
         <CartBody />
       </Suspense>
     </main>

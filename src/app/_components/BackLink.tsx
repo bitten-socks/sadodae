@@ -29,7 +29,7 @@ export function BackLink({ href }: { href: string }) {
         e.preventDefault();
         router.back();
       }}
-      className="text-sm text-neutral-500"
+      className="-ml-1 inline-flex min-h-10 items-center px-1 text-sm font-semibold text-muted"
     >
       ← 목록
     </Link>

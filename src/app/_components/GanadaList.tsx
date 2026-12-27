@@ -14,7 +14,7 @@ export function GanadaList({ sections, fxJpy, fxUsd, today, place }: { sections:
         {sections.map((s) => (
           <section key={s.letter} id={letterAnchor(s.letter)} className="scroll-mt-24 pt-3">
             <div className="mb-2 flex items-center gap-2">
-              <h2 className="shrink-0 text-lg font-bold">{s.letter === "#" ? "숫자·영문" : s.letter}</h2>
+              <h2 className="shrink-0 text-xl font-extrabold">{s.letter === "#" ? "숫자·영문" : s.letter}</h2>
               {s.brands.length > 1 && (
                 <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
                   {s.brands.map((b, i) => (
@@ -22,9 +22,9 @@ export function GanadaList({ sections, fxJpy, fxUsd, today, place }: { sections:
                       key={b.label}
                       type="button"
                       onClick={() => jumpTo(`${letterAnchor(s.letter)}-${i}`, refreshLetter)}
-                      className="shrink-0 rounded-full border border-neutral-200 px-2.5 py-1 text-xs text-neutral-700 dark:border-neutral-800 dark:text-neutral-300"
+                      className="shrink-0 rounded-full border border-outline px-2.5 py-1 text-xs font-semibold text-ink"
                     >
-                      {b.label} <span className="text-neutral-400">{b.items.length}</span>
+                      {b.label} <span className="text-muted">{b.items.length}</span>
                     </button>
                   ))}
                 </div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CartBar } from "../_components/CartBar";
-import { Chip, loadFailNotice, Thumb } from "../_components/ui";
+import { loadFailNotice, Tab, Thumb } from "../_components/ui";
 import { resolvePlace } from "@/web/place";
 import { getListData } from "@/web/queries";
 import { CITIES, daysAgo, isCity, domesticLabel, fmtKrwShort, fmtPct, fmtYen, topDeals, type ListItem } from "@/web/pricing";
@@ -16,10 +16,10 @@ export default function DealsPage({ searchParams }: { searchParams: Promise<Quer
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-32">
       <header className="pt-6">
-        <h1 className="text-xl font-bold">요즘 저렴한 술 Top 10</h1>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">일본 면세가가 국내 가격(면세점가·판매가 중 싼 쪽)보다 많이 싼 순서예요.</p>
+        <h1 className="text-[22px] font-extrabold leading-tight">요즘 저렴한 술 Top 10</h1>
+        <p className="mt-1 text-sm text-muted">일본 면세가가 국내 가격(면세점가·판매가 중 싼 쪽)보다 많이 싼 순서예요.</p>
       </header>
-      <Suspense fallback={<p className="py-10 text-center text-sm text-neutral-500">불러오는 중…</p>}>
+      <Suspense fallback={<p className="py-10 text-center text-sm text-muted">불러오는 중…</p>}>
         <Body searchParams={searchParams} />
       </Suspense>
     </main>
@@ -38,11 +38,11 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
 
   return (
     <>
-      <nav aria-label="도시 고르기" className="mt-3 flex gap-1.5">
+      <nav aria-label="도시 고르기" className="sticky top-0 z-20 -mx-4 mt-2 flex border-b border-line bg-paper px-1">
         {CITIES.map((c) => (
-          <Chip replace key={c.id} href={`/deals?city=${c.id}`} active={c.id === city}>
+          <Tab key={c.id} href={`/deals?city=${c.id}`} active={c.id === city}>
             {c.label}
-          </Chip>
+          </Tab>
         ))}
       </nav>
 
@@ -53,17 +53,17 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
           ))}
         </ol>
       ) : (
-        <div className="mt-6 rounded-xl bg-neutral-100 p-5 text-sm dark:bg-neutral-900">
-          <p className="font-semibold">{cityName} 가격을 모으는 중이에요</p>
-          <p className="mt-1 text-neutral-600 dark:text-neutral-400">
+        <div className="mt-6 rounded-xl bg-card p-5 text-sm">
+          <p className="text-base font-bold">{cityName} 가격을 모으는 중이에요</p>
+          <p className="mt-1 text-muted">
             매장 가격이 등록되면 국내보다 싼 술부터 보여 드려요. 매장에 계시면 술과 가격표를 찍어 바로 비교해 보세요.
           </p>
-          <Link href={`/shelf${q}`} className="mt-3 inline-block underline">
+          <Link href={`/shelf${q}`} className="btn-primary mt-4">
             사진으로 확인하기
           </Link>
         </div>
       )}
-      <p className="mt-4 text-xs text-neutral-500">최근 30일 안에 확인한 가격이에요. 가격은 바뀔 수 있으니 매장에서 다시 확인하세요.</p>
+      <p className="mt-4 text-xs text-muted">최근 30일 안에 확인한 가격이에요. 가격은 바뀔 수 있으니 매장에서 다시 확인하세요.</p>
       {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />}
     </>
   );
@@ -73,22 +73,24 @@ function Deal({ item, rank, today, href }: { item: ListItem; rank: number; today
   const j = item.japan!;
   const d = item.domestic!;
   return (
-    <li className="rounded-xl border border-neutral-200 dark:border-neutral-800">
+    <li className="rounded-xl border border-line">
       <Link href={href} className="flex items-center gap-3 p-3">
-        <span className="w-5 shrink-0 text-center text-lg font-bold tabular-nums">{rank}</span>
-        <Thumb src={item.imageUrl} alt={item.nameKo} />
+        <div className="relative">
+          <Thumb src={item.imageUrl} alt={item.nameKo} />
+          <span className="absolute left-0 top-0 rounded-br-lg rounded-tl-lg bg-ink px-1.5 py-0.5 text-[11px] font-bold text-paper">{rank}위</span>
+        </div>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold leading-snug">
-            {item.nameKo} <span className="text-sm font-normal text-neutral-500">{item.volumeMl}ml</span>
+          <p className="text-[15px] font-bold leading-snug">
+            {item.nameKo} <span className="text-[13px] font-normal text-muted">{item.volumeMl}ml</span>
           </p>
           <p className="mt-1 text-sm">
-            면세 {fmtYen(j.taxFreeYen)} = <b>{fmtKrwShort(j.krw)}</b> <span className="text-neutral-500">· {domesticLabel(d)} {fmtKrwShort(d.krw)}</span>
+            면세 {fmtYen(j.taxFreeYen)} = <b className="text-base font-extrabold">{fmtKrwShort(j.krw)}</b> <span className="text-muted">· {domesticLabel(d)} {fmtKrwShort(d.krw)}</span>
           </p>
-          <p className="mt-0.5 text-xs text-neutral-500">
+          <p className="mt-0.5 text-xs text-muted">
             {j.storeName} · {daysAgo(j.observedOn, today)} 확인
           </p>
         </div>
-        <span className="shrink-0 text-lg font-bold text-emerald-700 dark:text-emerald-400">{fmtPct(j.savingsRate!)}↓</span>
+        <span className="shrink-0 text-xl font-extrabold text-accent">{fmtPct(j.savingsRate!)}↓</span>
       </Link>
     </li>
   );

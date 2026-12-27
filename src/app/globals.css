@@ -1,26 +1,102 @@
 @import "tailwindcss";
 
+/* 색은 여기서만 정한다. 화면에서는 이름(bg-card, text-muted, text-accent …)으로 쓴다. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR",
-    "Malgun Gothic", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --paper: #ffffff;
+  --ink: #111111;
+  --card: #f5f5f5; /* 회색 면 */
+  --sand: #ebebeb; /* 회색 면 위의 버튼·꼬리표 */
+  --line: #eeeeee;
+  --outline: #dddddd;
+  --muted: #6b6b6b;
+  --accent: #c2410c; /* 싼 가격 강조 */
+  --warm: #d9892b; /* 적정가·면세 한도 */
+  --warm-ink: #8a4b0f;
+  --warm-tint: #fff4e6;
+  --warm-line: #f2d9b8;
+  --danger: #b3261e;
+  --danger-tint: #fdecea;
+  --banner: #2b2420;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #121110;
+    --ink: #f1eeea;
+    --card: #1e1c1a;
+    --sand: #302c29;
+    --line: #2c2926;
+    --outline: #48423c;
+    --muted: #a8a199;
+    --accent: #f59361;
+    --warm: #d9892b;
+    --warm-ink: #f0b76a;
+    --warm-tint: #2e2317;
+    --warm-line: #54402a;
+    --danger: #f2857c;
+    --danger-tint: #3a1a17;
+    --banner: #3a302a;
   }
 }
 
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-card: var(--card);
+  --color-sand: var(--sand);
+  --color-line: var(--line);
+  --color-outline: var(--outline);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-warm: var(--warm);
+  --color-warm-ink: var(--warm-ink);
+  --color-warm-tint: var(--warm-tint);
+  --color-warm-line: var(--warm-line);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-banner: var(--banner);
+  --color-banner-muted: #cfc5b5;
+  --color-on-warm: #111111;
+  --color-charcoal: #3a342d;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR",
+    "Malgun Gothic", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-sans);
+  word-break: keep-all; /* 한글을 낱말 단위로 줄바꿈 */
+  overflow-wrap: anywhere;
+}
+
+/* 버튼: 검정(주된 행동) · 테두리(다른 길) · 회색(카드 안 작은 버튼) */
+@utility btn-primary {
+  @apply flex min-h-13 w-full items-center justify-center gap-2 rounded-lg bg-ink px-4 text-base font-bold text-paper disabled:opacity-40;
+}
+@utility btn-outline {
+  @apply flex min-h-13 w-full items-center justify-center gap-2 rounded-lg border border-ink bg-paper px-4 text-base font-bold text-ink disabled:opacity-40;
+}
+@utility btn-small {
+  @apply inline-flex min-h-10 items-center justify-center rounded-lg bg-sand px-3 text-sm font-semibold;
+}
+@utility field {
+  @apply rounded-lg border border-outline bg-paper px-3 py-2.5 text-base;
+}
+@utility section-title {
+  @apply text-lg font-bold;
+}
+/* 적정가 표시. 색만으로 구분하지 않게 늘 글자와 ✓를 함께 쓴다 */
+@utility badge-fair {
+  @apply inline-block rounded bg-warm px-1.5 py-0.5 text-[11px] font-bold leading-tight text-on-warm;
+}
+@utility tag {
+  @apply rounded bg-sand px-1.5 py-0.5 text-[11px] font-bold text-ink;
+}
+@utility tag-warm {
+  @apply rounded bg-warm-tint px-1.5 py-0.5 text-[11px] font-bold text-warm-ink;
+}
+/* 상세에서 묶음 사이를 나누는 회색 띠 */
+@utility band {
+  @apply -mx-4 mt-6 border-t-8 border-card px-4 pt-6;
 }

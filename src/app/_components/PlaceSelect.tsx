@@ -13,7 +13,7 @@ export function PlaceSelect({ place, hrefs }: { place: Place; hrefs: Record<Plac
       aria-label="지금 사는 곳"
       value={place}
       onChange={(e) => router.replace(hrefs[e.target.value as Place], { scroll: false })}
-      className="ml-auto shrink-0 rounded-full border border-neutral-300 bg-background px-2 py-1.5 text-sm dark:border-neutral-700"
+      className="ml-auto min-w-0 rounded-lg bg-card px-2 py-1.5 text-sm font-bold"
     >
       <optgroup label="일본에서 사요">
         {CITIES.map((c) => (
@@ -32,11 +32,11 @@ export function PlaceSelect({ place, hrefs }: { place: Place; hrefs: Record<Plac
 
 /** 처음 온 사람에게 한 번만 묻는다. 고르면 사라진다. */
 export function PlaceQuestion({ japan, korea, dutyfree }: { japan: string; korea: string; dutyfree: string }) {
-  const cls = "flex-1 rounded-lg border border-neutral-300 bg-background py-2 text-center text-sm font-semibold dark:border-neutral-700";
+  const cls = "flex-1 rounded-lg bg-paper py-3 text-center text-sm font-bold text-ink";
   return (
-    <div className="mt-3 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900">
-      <p className="text-sm font-semibold">지금 어디서 사세요?</p>
-      <div className="mt-2 flex gap-2">
+    <div className="mt-3 rounded-xl bg-banner p-4">
+      <p className="text-lg font-extrabold text-white">지금 어디서 사세요?</p>
+      <div className="mt-3 flex gap-2">
         <Link replace scroll={false} href={japan} className={cls}>
           일본 매장 ¥
         </Link>
