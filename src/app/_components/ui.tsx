@@ -41,7 +41,7 @@ export function Tab({ href, active, children }: { href: string; active: boolean;
       scroll={false}
       replace
       aria-current={active ? "true" : undefined}
-      className={`flex h-11 shrink-0 items-center border-b-2 px-3 text-[15px] ${active ? "border-ink font-bold" : "border-transparent text-muted"}`}
+      className={`flex h-11 shrink-0 items-center border-b-2 px-2.5 text-[15px] ${active ? "border-ink font-bold" : "border-transparent text-muted"}`}
     >
       {children}
     </Link>

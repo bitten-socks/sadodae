@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { isDutyFree, isKorean, JAPAN_ENTRY, LIQUOR_ALLOWANCE, paidKrwOf, paidYen, summarizeCart, summarizeKorea, type CartLine } from "@/web/dutyFree";
 import { fmtKrw, fmtKrwShort, fmtPct, fmtUsd, fmtYen } from "@/web/pricing";
+import { BottleGauge } from "../_components/BottleGauge";
 import { useCart } from "../_components/cart";
 
 export function CartView({ fxJpy, fxUsd, computedOn }: { fxJpy: number; fxUsd: number; computedOn: string }) {
@@ -91,20 +92,25 @@ function TripCart({ lines, fxJpy, fxUsd }: { lines: CartLine[]; fxJpy: number; f
     <>
       <section className={`mt-4 rounded-2xl border p-4 ${s.over ? "border-danger bg-danger-tint" : "border-warm-line bg-warm-tint"}`} aria-live="polite">
         <h2 className="font-bold">{s.over ? "⚠ 주류 면세 한도를 넘었어요" : "주류 면세 한도 안이에요"}</h2>
-        <Meter
-          label="용량"
-          value={`${(s.volumeMl / 1000).toFixed(2)}L / ${LIQUOR_ALLOWANCE.volumeMl / 1000}L`}
-          rest={s.remainingMl >= 0 ? `${s.remainingMl.toLocaleString()}ml 남음` : `${(-s.remainingMl).toLocaleString()}ml 넘음`}
-          pct={volPct}
-          over={s.overVolume}
-        />
-        <Meter
-          label="금액"
-          value={`${fmtUsd(Math.round(s.paidUsd * 100) / 100)} / $${LIQUOR_ALLOWANCE.usd}`}
-          rest={s.remainingUsd >= 0 ? `$${Math.floor(s.remainingUsd)} 남음` : `$${Math.ceil(-s.remainingUsd)} 넘음`}
-          pct={usdPct}
-          over={s.overUsd}
-        />
+        <div className="flex items-center gap-4">
+          <BottleGauge ratio={s.volumeMl / LIQUOR_ALLOWANCE.volumeMl} over={s.overVolume} className="mt-3 h-36" />
+          <div className="min-w-0 flex-1">
+            <Meter
+              label="용량"
+              value={`${(s.volumeMl / 1000).toFixed(2)}L / ${LIQUOR_ALLOWANCE.volumeMl / 1000}L`}
+              rest={s.remainingMl >= 0 ? `${s.remainingMl.toLocaleString()}ml 남음` : `${(-s.remainingMl).toLocaleString()}ml 넘음`}
+              pct={volPct}
+              over={s.overVolume}
+            />
+            <Meter
+              label="금액"
+              value={`${fmtUsd(Math.round(s.paidUsd * 100) / 100)} / $${LIQUOR_ALLOWANCE.usd}`}
+              rest={s.remainingUsd >= 0 ? `$${Math.floor(s.remainingUsd)} 남음` : `$${Math.ceil(-s.remainingUsd)} 넘음`}
+              pct={usdPct}
+              over={s.overUsd}
+            />
+          </div>
+        </div>
         <p className="mt-2 text-xs text-muted">
           {s.dutyFreeCount > 0 && s.dutyFreeCount < s.count && (
             <>

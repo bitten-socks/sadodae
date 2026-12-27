@@ -6,9 +6,11 @@ import { BackLink } from "../../_components/BackLink";
 import { CartBar } from "../../_components/CartBar";
 import { PriceCheck } from "../../_components/PriceCheck";
 import { Chip, LineChart, loadFailNotice, parseImageSource, Thumb } from "../../_components/ui";
+import { describe } from "@/web/describe";
 import { resolvePlace } from "@/web/place";
 import { getProductDetail, type AreaSummary, type HistoryPoint, type StorePrice } from "@/web/queries";
 import {
+  cardPrice,
   CATEGORIES,
   CITIES,
   cityLabel,
@@ -72,6 +74,9 @@ async function DetailBody({ params, searchParams }: Props) {
   const cityArea = areas.find((a) => a.area === place);
   const cityStores = stores.filter((s) => s.area === place);
   const otherCities = !japan ? [] : areas.filter((a) => a.area !== place && a.area !== "all" && a.area !== "online" && a.best);
+  const p = cardPrice(item, place, fxJpy);
+  const about = describe(item);
+  const kind = item.subcategory ? SUBCATEGORY_LABEL[item.subcategory] : CATEGORIES.find((c) => c.id === item.category)!.label;
   const online = areas.find((a) => a.area === "online");
   const onlineStores = stores.filter((s) => s.area === "online");
 
@@ -89,20 +94,63 @@ async function DetailBody({ params, searchParams }: Props) {
             )}
           </div>
           <div className="min-w-0">
-            <p className="tag inline-block">{item.subcategory ? SUBCATEGORY_LABEL[item.subcategory] : CATEGORIES.find((c) => c.id === item.category)?.label}</p>
+            <p className="tag inline-block">{kind}</p>
             <h1 className="mt-1.5 text-xl font-extrabold leading-snug">
               {item.nameKo} <span className="text-sm font-normal text-muted">{item.volumeMl}ml</span>
             </h1>
             <p className="text-sm text-muted" lang="ja">
               {item.nameJa}
             </p>
+            <p className="mt-2">
+              {p.main ? (
+                <>
+                  <b className="text-2xl font-extrabold leading-tight">{p.main}</b> {p.note && <span className="text-xs text-muted">{p.note}</span>}
+                </>
+              ) : (
+                <span className="text-sm text-muted">가격 모으는 중</span>
+              )}
+            </p>
+            {p.line && <p className={`text-[13px] ${p.good ? "font-semibold text-accent" : "text-muted"}`}>{p.line}</p>}
             {item.multiBottle && <p className="mt-1 text-xs text-muted">같은 이름의 병이 여러 개라 가장 싼 병 기준이에요.</p>}
           </div>
         </div>
       </header>
 
-      {/* 관점 ①: 국내 비교 */}
       <section className="mt-6">
+        <h2 className="section-title">{about.general ? `${kind}, 이런 술이에요` : "어떤 술인가요?"}</h2>
+        {about.line && <p className="mt-1 font-bold">{about.line}</p>}
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-sm">
+          <dt className="text-muted">맛과 향</dt>
+          <dd>{about.taste}</dd>
+          <dt className="text-muted">마시는 법</dt>
+          <dd>{about.how}</dd>
+          <dt className="text-muted">일본에서</dt>
+          <dd><Foods names={about.japan} /></dd>
+          <dt className="text-muted">집에서</dt>
+          <dd><Foods names={about.home} /></dd>
+          {about.label && (
+            <>
+              <dt className="text-muted">라벨 읽기</dt>
+              <dd>{about.label}</dd>
+            </>
+          )}
+        </dl>
+        <p className="mt-2 text-xs text-muted">
+          {about.general ? "이 술만의 설명은 아직 없어 종류 설명을 보여 드려요. " : ""}AI가 만든 설명이라 실제와 다를 수 있어요.
+        </p>
+      </section>
+
+      <section className="band">
+        <h2 className="section-title">가격 확인하고 담기</h2>
+        {fxJpy && fxUsd ? (
+          <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} retail={item.retail} dutyFree={item.dutyFree} japanKrw={item.japan?.krw ?? null} fxJpy={fxJpy} fxUsd={fxUsd} place={place} key={place} />
+        ) : (
+          <p className="mt-1 text-sm text-muted">환율을 아직 불러오지 못했어요.</p>
+        )}
+      </section>
+
+      {/* 관점 ①: 국내 비교 */}
+      <section className="band">
         <h2 className="section-title">국내에서 사면</h2>
         {d ? (
           <div className="mt-1 text-sm">
@@ -147,7 +195,6 @@ async function DetailBody({ params, searchParams }: Props) {
         ) : (
           <p className="mt-1 text-sm text-muted">국내 가격을 아직 모으지 못했어요.</p>
         )}
-        {fxJpy && fxUsd && <PriceCheck productId={item.id} nameKo={item.nameKo} volumeMl={item.volumeMl} retail={item.retail} dutyFree={item.dutyFree} japanKrw={item.japan?.krw ?? null} fxJpy={fxJpy} fxUsd={fxUsd} place={place} key={place} />}
       </section>
 
       {/* 관점 ②: 일본 매장별 가격 */}
@@ -199,6 +246,18 @@ async function DetailBody({ params, searchParams }: Props) {
       </footer>
       {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} korea={place === "korea"} />}
     </>
+  );
+}
+
+function Foods({ names }: { names: string[] }) {
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {names.map((n) => (
+        <li key={n} className="rounded-full bg-card px-2.5 py-0.5 text-[13px]">
+          {n}
+        </li>
+      ))}
+    </ul>
   );
 }
 

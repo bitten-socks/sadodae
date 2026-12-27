@@ -46,7 +46,6 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
   if (!res.ok) return loadFailNotice(res.reason);
   const { items, fxJpy, fxUsd, computedOn } = res.data;
   const { shown, hiddenWines } = filterItems(items, f);
-  const today = computedOn ?? "";
 
   return (
     <>
@@ -61,7 +60,7 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
               {c.label}
             </Tab>
           ))}
-          <NavSelect label="어느 시세로 볼지" value={place} options={PLACES.map((p) => ({ ...p, value: p.id, href: hrefWith(f, { city: p.id }) }))} className="ml-auto" />
+          <NavSelect label="어느 가격으로 볼지" value={place} options={PLACES.map((p) => ({ ...p, value: p.id, href: hrefWith(f, { city: p.id }) }))} className="ml-auto" />
         </div>
         <div className="flex gap-1.5 px-4 py-1.5">
           <NavSelect label="정렬" value={f.sort} options={SORTS.map((s) => ({ value: s.id, label: s.label, href: hrefWith(f, { sort: s.id === "name" ? null : s.id }) }))} />
@@ -86,14 +85,12 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
             brands: s.brands.map((b) => ({ label: b.label, items: b.items.map(toCard) })),
           }))}
           fxJpy={fxJpy}
-          fxUsd={fxUsd}
-          today={today}
           place={place}
         />
       ) : (
         <ul className="mt-2 flex flex-col gap-2">
           {sortItems(shown, f.sort).map((i) => (
-            <ProductCard key={i.id} item={toCard(i)} fxJpy={fxJpy} fxUsd={fxUsd} today={today} place={place} />
+            <ProductCard key={i.id} item={toCard(i)} fxJpy={fxJpy} place={place} />
           ))}
         </ul>
       )}

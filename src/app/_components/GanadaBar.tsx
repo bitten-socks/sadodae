@@ -122,7 +122,7 @@ export function GanadaBar({ letters }: { letters: Letter[] }) {
 
   if (letters.length < 2) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-28 z-10 h-[calc(100svh-14rem)] mx-auto flex w-full max-w-md items-center justify-end">
+    <div className="pointer-events-none fixed inset-x-0 top-36 z-10 h-[calc(100svh-16rem)] mx-auto flex w-full max-w-md items-center justify-end">
       <div
         ref={barRef}
         role="group"

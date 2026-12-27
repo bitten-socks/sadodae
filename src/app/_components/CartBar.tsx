@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { isKorean, LIQUOR_ALLOWANCE, summarizeCart, summarizeKorea } from "@/web/dutyFree";
 import { fmtKrwShort, fmtUsd } from "@/web/pricing";
+import { BottleGauge } from "./BottleGauge";
 import { useCart } from "./cart";
 
 export function CartBar({ fxJpy, fxUsd, korea = false }: { fxJpy: number; fxUsd: number; korea?: boolean }) {
@@ -23,12 +24,13 @@ export function CartBar({ fxJpy, fxUsd, korea = false }: { fxJpy: number; fxUsd:
   return (
     <Link
       href="/cart"
-      className={`fixed inset-x-0 bottom-16 z-20 mx-auto flex h-11 w-full max-w-md items-center justify-between gap-3 px-4 text-sm ${
+      className={`fixed inset-x-0 bottom-16 z-20 mx-auto flex h-14 w-full max-w-md items-center gap-3 px-4 text-sm ${
         s.over ? "bg-danger text-paper" : "bg-banner text-white"
       }`}
     >
+      <BottleGauge ratio={s.volumeMl / LIQUOR_ALLOWANCE.volumeMl} over={s.overVolume} className="h-12" />
       <span className="font-bold">담은 술 {s.count}병</span>
-      <span className="tabular-nums">
+      <span className="ml-auto tabular-nums">
         {(s.volumeMl / 1000).toFixed(2)}L / {LIQUOR_ALLOWANCE.volumeMl / 1000}L · {fmtUsd(Math.round(s.paidUsd))} / $
         {LIQUOR_ALLOWANCE.usd}
         {s.over ? " · 한도 넘음" : ""}

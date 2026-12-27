@@ -1,16 +1,15 @@
 "use client";
 
 // 화면 아래 탭: 목록 · 추천 · 사진 · 담기 (spec §3-0). 고른 장소는 탭을 옮겨도, 다시 열어도 유지한다.
-// 한국에서 살 때는 일본 전용인 추천을 숨긴다.
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useSyncExternalStore } from "react";
-import { isCity, isPlace, PLACE_COOKIE, type Place } from "@/web/pricing";
+import { isPlace, PLACE_COOKIE, type Place } from "@/web/pricing";
 import { useCart } from "./cart";
 
 const TABS = [
   { href: "/", label: "목록", icon: "M4 6h16M4 12h16M4 18h16" },
-  { href: "/deals", japanOnly: true, label: "추천", icon: "M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z" },
+  { href: "/deals", label: "추천", icon: "M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z" },
   { href: "/shelf", label: "사진", icon: "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" },
   { href: "/cart", label: "담기", icon: "M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2" },
 ];
@@ -48,7 +47,7 @@ function Bar({ path, place }: { path: string; place: Place | null }) {
       aria-label="주요 화면"
       className="fixed inset-x-0 bottom-0 z-30 mx-auto flex h-16 w-full max-w-md border-t border-line bg-paper"
     >
-      {TABS.filter((t) => !place || isCity(place) || !t.japanOnly).map((t) => {
+      {TABS.map((t) => {
         const active = path === t.href;
         return (
           <Link

@@ -21,9 +21,9 @@ export type Place = City | "korea" | "dutyfree";
 export const isCity = (v: string | null | undefined): v is City => CITIES.some((c) => c.id === v);
 /** 시세 드롭다운에 나오는 순서 */
 export const PLACES: { id: Place; label: string; group: string }[] = [
-  ...CITIES.map((c) => ({ ...c, group: "일본 시세" })),
-  { id: "dutyfree", label: "면세점", group: "한국 시세" },
-  { id: "korea", label: "국내 시세", group: "한국 시세" },
+  ...CITIES.map((c) => ({ id: c.id, label: `${c.label} 가격`, group: "일본 매장 (¥)" })),
+  { id: "dutyfree", label: "면세점 가격", group: "한국 ($·₩)" },
+  { id: "korea", label: "국내 가격", group: "한국 ($·₩)" },
 ];
 export const PLACE_COOKIE = "sadodae_place";
 export const isPlace = (v: string | null | undefined): v is Place => v === "korea" || v === "dutyfree" || isCity(v);
