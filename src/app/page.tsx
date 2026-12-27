@@ -2,14 +2,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CartBar } from "./_components/CartBar";
 import { GanadaList } from "./_components/GanadaList";
-import { PlaceQuestion, PlaceSelect } from "./_components/PlaceSelect";
+import { NavSelect } from "./_components/NavSelect";
 import { ProductCard } from "./_components/ProductCard";
 import { ScrollTopOnChange } from "./_components/ScrollTopOnChange";
-import { Chip, loadFailNotice, Notice, Tab } from "./_components/ui";
+import { loadFailNotice, Notice, Tab } from "./_components/ui";
 import { brandLabeler, groupByLetter } from "@/web/ganada";
 import { resolvePlace } from "@/web/place";
 import { getListData } from "@/web/queries";
-import { BANDS, CATEGORIES, filterItems, isCity, parseFilter, sortItems, SORTS, toCard, type ListFilter, type Place } from "@/web/pricing";
+import { BANDS, CATEGORIES, filterItems, isCity, parseFilter, PLACES, sortItems, SORTS, toCard, type ListFilter, type Place } from "@/web/pricing";
 
 // 메인: 눈앞의 술을 오른쪽 가나다 조절바로 찾는 국내 가격표 (spec §3-0, 2026-12-22 사용자 결정)
 type Query = { c?: string; band?: string; sort?: string; city?: string };
@@ -39,7 +39,7 @@ function hrefWith(f: ListFilter & { place: Place }, patch: Partial<Record<"c" | 
 
 async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
   const q = await searchParams;
-  const { place, chosen } = await resolvePlace(q.city);
+  const place = await resolvePlace(q.city);
   const f = { ...parseFilter(q), place };
   const korea = place === "korea";
   const res = await getListData(place);
@@ -51,7 +51,6 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
   return (
     <>
       <ScrollTopOnChange watch={`${f.category}|${f.band}|${f.sort}`} />
-      {!chosen && <PlaceQuestion japan={hrefWith(f, { city: "fukuoka" })} korea={hrefWith(f, { city: "korea" })} dutyfree={hrefWith(f, { city: "dutyfree" })} />}
       <nav aria-label="목록 고르기" className="sticky top-0 z-20 -mx-4 bg-paper">
         <div className="flex items-center border-b border-line pl-1 pr-3">
           <Tab href={hrefWith(f, { c: null })} active={!f.category}>
@@ -62,29 +61,18 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
               {c.label}
             </Tab>
           ))}
-          <PlaceSelect
-            place={place}
-            hrefs={{
-              fukuoka: hrefWith(f, { city: "fukuoka" }),
-              osaka: hrefWith(f, { city: "osaka" }),
-              tokyo: hrefWith(f, { city: "tokyo" }),
-              korea: hrefWith(f, { city: "korea" }),
-              dutyfree: hrefWith(f, { city: "dutyfree" }),
-            }}
-          />
+          <NavSelect label="어느 시세로 볼지" value={place} options={PLACES.map((p) => ({ ...p, value: p.id, href: hrefWith(f, { city: p.id }) }))} className="ml-auto" />
         </div>
-        <div className="flex gap-1.5 overflow-x-auto px-4 py-2 [scrollbar-width:none]">
-          {SORTS.map((s) => (
-            <Chip replace key={s.id} href={hrefWith(f, { sort: s.id === "name" ? null : s.id })} active={f.sort === s.id}>
-              {s.label}
-            </Chip>
-          ))}
-          <span className="mx-1 w-px shrink-0 bg-outline" aria-hidden />
-          {BANDS.map((b) => (
-            <Chip replace key={b.id} href={hrefWith(f, { band: f.band === b.id ? null : String(b.id) })} active={f.band === b.id}>
-              {b.label}
-            </Chip>
-          ))}
+        <div className="flex gap-1.5 px-4 py-1.5">
+          <NavSelect label="정렬" value={f.sort} options={SORTS.map((s) => ({ value: s.id, label: s.label, href: hrefWith(f, { sort: s.id === "name" ? null : s.id }) }))} />
+          <NavSelect
+            label="가격대"
+            value={f.band ? String(f.band) : ""}
+            options={[
+              { value: "", label: "가격대 전체", href: hrefWith(f, { band: null }) },
+              ...BANDS.map((b) => ({ value: String(b.id), label: b.label, href: hrefWith(f, { band: String(b.id) }) })),
+            ]}
+          />
         </div>
       </nav>
 
@@ -127,7 +115,7 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
           면세점가는 출국할 때 면세점에서 사는 가격이라 마트·주류점 판매가보다 싼 편이에요. 저희가 확인한 가격이고, 더 싼 곳이 있을 수 있어요.{" "}
           {!isCity(place)
             ? "일본 면세가는 후쿠오카·오사카·도쿄에서 확인된 가격 중 가장 싼 것을 원화로 바꾼 값이에요. "
-            : "매대 제안가는 면세점가(국내 판매가가 더 싸면 그 가격)보다 20% 싼 가격이에요(일본 면세가 기준, 매대 표시는 세금 포함으로 환산). "}
+            : "추천 가격은 면세점가(국내 판매가가 더 싸면 그 가격)보다 20% 싼 가격이에요(일본 면세가 기준, 매대 표시는 세금 포함으로 환산). "}
           가격은 바뀔 수 있으니 매장에서 다시 확인하세요.
         </p>
       </footer>

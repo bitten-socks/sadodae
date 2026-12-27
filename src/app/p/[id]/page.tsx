@@ -59,7 +59,7 @@ export default function DetailPage(props: Props) {
 
 async function DetailBody({ params, searchParams }: Props) {
   const [{ id }, q] = await Promise.all([params, searchParams]);
-  const { place } = await resolvePlace(q.city);
+  const place = await resolvePlace(q.city);
   const japan = isCity(place);
   const res = await getProductDetail(id, place);
   if (!res.ok) return loadFailNotice(res.reason);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   basisOf,
+  cardPrice,
   chartPoints,
   checkKrwPrice,
   checkShelfPrice,
@@ -209,5 +210,41 @@ describe("표기", () => {
     );
     assert.equal(pts, "0.0,50.0 100.0,0.0");
     assert.equal(chartPoints([{ date: "2026-12-01", value: 5 }], 100, 50), "50.0,25.0");
+  });
+});
+
+describe("카드 가격 하나 (시세 고르기)", () => {
+  const free = { krw: 100_000, sourceName: "신라면세점", price: 70, currency: "USD", observedOn: "2026-12-27", url: null };
+  const retail = { ...free, krw: 120_000, sourceName: "국내 판매가", price: 120_000, currency: "KRW" };
+  const japan = { status: "fair" as const, savingsRate: 0.3, storeName: "매장", priceYen: 7_700, taxFreeYen: 7_000, krw: 70_000, observedOn: "2026-12-27" };
+  const base = { dutyFree: free, retail: null, japan: null, japanCities: [] };
+
+  it("일본: 매장 가격이 있으면 그 가격, 없으면 추천 가격", () => {
+    const has = cardPrice({ ...base, japan }, "fukuoka", FX);
+    assert.deepEqual([has.main, has.line, has.good, has.fair], ["¥7,700", "면세 받으면 면세점보다 30% 저렴", true, true]);
+    const no = cardPrice(base, "fukuoka", FX);
+    assert.deepEqual([no.main, no.note, no.line], ["¥8,800", "이하면 추천", "면세점 10만 원"]);
+  });
+  it("일본: 비교 기준은 면세점가와 국내 판매가 중 싼 쪽 이름으로", () => {
+    const p = cardPrice({ ...base, retail: { ...retail, krw: 90_000 }, japan: { ...japan, status: "not_fair", savingsRate: -0.1 } }, "osaka", FX);
+    assert.deepEqual([p.line, p.good, p.fair], ["면세 받으면 국내 판매가보다 10% 비쌈", false, false]);
+    assert.equal(cardPrice({ ...base, japan: { ...japan, savingsRate: 0.001 } }, "osaka", FX).line, "면세 받으면 면세점과 비슷");
+  });
+  it("일본: 국내 가격도 환율도 없으면 다른 도시를 알려 준다", () => {
+    assert.deepEqual(cardPrice({ ...base, dutyFree: null, japanCities: ["tokyo"] }, "fukuoka", FX).line, "도쿄에는 가격이 있어요");
+    assert.equal(cardPrice(base, "fukuoka", null).main, null);
+    assert.equal(cardPrice({ ...base, dutyFree: null, japan: { ...japan, savingsRate: null } }, "fukuoka", FX).line, "비교할 국내 가격이 아직 없어요");
+  });
+  it("면세점: 원화와 달러, 일본 가격이 있으면 일본과 비교", () => {
+    const p = cardPrice(base, "dutyfree", FX);
+    assert.deepEqual([p.main, p.note, p.line], ["10만 원", "$70", null]);
+    assert.equal(cardPrice({ ...base, japan: { ...japan, krw: 80_000 } }, "dutyfree", FX).line, "일본 면세가보다 25% 비쌈");
+    assert.equal(cardPrice({ ...base, retail: { ...retail, krw: 125_000 } }, "dutyfree", FX).line, "국내 판매가보다 20% 저렴");
+  });
+  it("국내: 판매가가 없으면 모으는 중이고, 면세점가는 참고로만", () => {
+    assert.deepEqual([cardPrice(base, "korea", FX).main, cardPrice(base, "korea", FX).line], [null, "참고: 면세점가 10만 원"]);
+    const p = cardPrice({ ...base, retail }, "korea", FX);
+    assert.deepEqual([p.main, p.line, p.good], ["12만 원", null, false]);
+    assert.equal(cardPrice({ ...base, retail, japan: { ...japan, krw: 120_000 } }, "korea", FX).line, "일본 면세가와 비슷");
   });
 });

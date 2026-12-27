@@ -27,7 +27,7 @@ export default function DealsPage({ searchParams }: { searchParams: Promise<Quer
 }
 
 async function Body({ searchParams }: { searchParams: Promise<Query> }) {
-  const { place } = await resolvePlace((await searchParams).city);
+  const place = await resolvePlace((await searchParams).city);
   const city = isCity(place) ? place : "fukuoka"; // 추천은 일본 도시만. 탭도 한국에서는 숨긴다
   const res = await getListData(city);
   if (!res.ok) return loadFailNotice(res.reason);

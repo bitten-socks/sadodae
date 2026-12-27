@@ -19,6 +19,12 @@ export const CITIES: { id: City; label: string }[] = [
 /** 지금 사는 곳. 일본이면 도시, 한국 매장이면 korea, 한국 면세점이면 dutyfree */
 export type Place = City | "korea" | "dutyfree";
 export const isCity = (v: string | null | undefined): v is City => CITIES.some((c) => c.id === v);
+/** 시세 드롭다운에 나오는 순서 */
+export const PLACES: { id: Place; label: string; group: string }[] = [
+  ...CITIES.map((c) => ({ ...c, group: "일본 시세" })),
+  { id: "dutyfree", label: "면세점", group: "한국 시세" },
+  { id: "korea", label: "국내 시세", group: "한국 시세" },
+];
 export const PLACE_COOKIE = "sadodae_place";
 export const isPlace = (v: string | null | undefined): v is Place => v === "korea" || v === "dutyfree" || isCity(v);
 export const cityLabel = (area: string) => CITIES.find((c) => c.id === area)?.label ?? (area === "online" ? "일본 온라인" : area);
@@ -29,10 +35,10 @@ export const CATEGORIES: { id: Category; label: string }[] = [
   { id: "wine", label: "와인" },
 ];
 export const BANDS: { id: Band; label: string }[] = [
-  { id: 1, label: "10만↓" },
-  { id: 2, label: "10~20만" },
-  { id: 3, label: "20~40만" },
-  { id: 4, label: "40만↑" },
+  { id: 1, label: "10만 원 미만" },
+  { id: 2, label: "10~20만 원" },
+  { id: 3, label: "20~40만 원" },
+  { id: 4, label: "40만 원 이상" },
 ];
 export const SORTS: { id: SortKey; label: string }[] = [
   { id: "name", label: "가나다순" },
@@ -222,6 +228,60 @@ export function toCard(i: ListItem): CardItem {
   const slim = (d: Domestic | null) => d && { ...d, url: null };
   return { id, nameKo, nameJa, volumeMl, isLimited, imageUrl, multiBottle, dutyFree: slim(i.dutyFree), retail: slim(i.retail), japan, japanCities };
 }
+
+/** 카드에 크게 보일 가격 하나와 비교 한 줄. 출처·날짜·세금은 카드를 펼쳤을 때만 보여 준다. */
+export interface CardPrice {
+  main: string | null; // 없으면 "가격 모으는 중"
+  note: string | null; // 가격 옆 작은 글씨
+  line: string | null; // 비교 한 줄
+  good: boolean; // 강조색으로 보일지
+  fair: boolean; // 적정가 표시
+}
+
+/** 고른 시세(일본 도시·면세점·국내)에 맞는 가격 하나만 고른다 (2026-12-27 사용자 결정, spec §3-0). */
+export function cardPrice(i: Pick<CardItem, "dutyFree" | "retail" | "japan" | "japanCities">, place: Place, fxJpy: number | null): CardPrice {
+  const none: CardPrice = { main: null, note: null, line: null, good: false, fair: false };
+  const word = (r: number) => (Math.round(r * 100) === 0 ? "과 비슷" : r > 0 ? `보다 ${fmtPct(r)} 저렴` : `보다 ${fmtPct(-r)} 비쌈`);
+  const j = i.japan;
+
+  if (isCity(place)) {
+    const basis = basisOf(i);
+    const name = basis?.currency === "KRW" ? "국내 판매가" : "면세점";
+    if (j) {
+      return {
+        main: fmtYen(j.priceYen),
+        note: `${cityLabel(place)} 최근가`,
+        // 절약률은 관광객 면세를 받은 값 기준이다 (§8-② ⓑ)
+        line: j.savingsRate == null ? "비교할 국내 가격이 아직 없어요" : `면세 받으면 ${name}${josa(name, word(j.savingsRate))}`,
+        good: (j.savingsRate ?? 0) > 0,
+        fair: j.status === "fair",
+      };
+    }
+    if (basis && fxJpy) {
+      return { ...none, main: fmtYen(suggestedYen(basis.krw, fxJpy).taxIncluded), note: "이하면 추천", line: `${name} ${fmtKrwShort(basis.krw)}` };
+    }
+    const others = i.japanCities.filter((c) => c !== place);
+    return { ...none, line: others.length > 0 ? `${others.map(cityLabel).join("·")}에는 가격이 있어요` : null };
+  }
+
+  const own = place === "dutyfree" ? i.dutyFree : i.retail;
+  if (!own) {
+    // 면세점가는 참고로만 적고 싸다·비싸다를 판정하지 않는다
+    const ref = place === "dutyfree" ? i.retail : i.dutyFree;
+    return { ...none, line: ref && `참고: ${domesticLabel(ref)} ${fmtKrwShort(ref.krw)}` };
+  }
+  const other = j ? { name: "일본 면세가", krw: j.krw } : place === "dutyfree" && i.retail ? { name: "국내 판매가", krw: i.retail.krw } : null;
+  const saving = other ? 1 - own.krw / other.krw : null;
+  return {
+    main: fmtKrwShort(own.krw),
+    note: own.currency === "KRW" ? null : fmtSourcePrice(own.price, own.currency),
+    line: other && saving != null ? `${other.name}${josa(other.name, word(saving))}` : null,
+    good: (saving ?? 0) > 0,
+    fair: false,
+  };
+}
+/** "과 비슷"을 받침 없는 말 뒤에서 "와 비슷"으로 */
+const josa = (name: string, s: string) => (s.startsWith("과") && (name.charCodeAt(name.length - 1) - 0xac00) % 28 === 0 ? `와${s.slice(1)}` : s);
 
 export function parseFilter(q: { c?: string; band?: string; sort?: string }): ListFilter {
   const category = CATEGORIES.some((c) => c.id === q.c) ? (q.c as Category) : null;
