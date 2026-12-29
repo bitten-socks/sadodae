@@ -83,8 +83,9 @@ function Promo({ p, today }: { p: PromoPick; today: string }) {
   return (
     <Row item={p.item} href={`/p/${p.item.id}?city=korea`} rate={p.rate}>
       <p className="mt-1">
-        <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(p.krw)}</b> <span className="text-xs text-muted">행사가{base && ` · ${base}`}</span>
+        <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(p.krw)}</b> <span className="text-xs text-muted">행사가</span>
       </p>
+      {base && <p className="mt-0.5 text-xs text-muted">{base}</p>}
       <p className="mt-0.5 text-xs text-muted">
         {daysAgo(p.on, today)} 확인 · {p.until ? `${monthDay(p.until)}까지` : "마감일은 몰라요"}
       </p>
@@ -105,9 +106,11 @@ async function DutyFreePicks() {
           <Row key={item.id} item={item} href={`/p/${item.id}?city=dutyfree`} rate={rate}>
             <p className="mt-1">
               <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(item.dutyFree!.krw)}</b>{" "}
-              <span className="text-xs text-muted">면세점가 {fmtSourcePrice(item.dutyFree!.price, item.dutyFree!.currency)}</span>
+              <span className="text-xs text-muted">면세점가</span>
             </p>
-            <p className="mt-0.5 text-xs text-muted">국내 판매가 {fmtKrwShort(item.retail!.krw)}</p>
+            <p className="mt-0.5 text-xs text-muted">
+              {fmtSourcePrice(item.dutyFree!.price, item.dutyFree!.currency)} · 국내 판매가 {fmtKrwShort(item.retail!.krw)}
+            </p>
           </Row>
         ))}
       </ul>
