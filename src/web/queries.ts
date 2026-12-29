@@ -1,6 +1,6 @@
 // 3단계 화면이 읽는 데이터. 데이터는 하루 1회(03:00 KST 수집·계산) 바뀌므로 1시간 캐시한다.
 // 직접 조사 후 `npm run compute`를 돌리면 1시간 안에 화면에 반영된다.
-import { and, asc, count, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { cacheLife } from "next/cache";
 import { getDb } from "@/db/client";
 import { fairPrices, fairStorePrices, products } from "@/db/schema";
@@ -22,7 +22,6 @@ async function uncachedError<T>(p: Promise<LoadResult<T>>): Promise<LoadResult<T
 export const getListData = (place: Place) => uncachedError(cachedListData(place));
 export const getProductDetail = (id: string, place: Place) => uncachedError(cachedProductDetail(id, place));
 export const getLatestFx = () => uncachedError(cachedLatestFx());
-export const getRetailCount = () => uncachedError(cachedRetailCount());
 export const getStorePrices = () => uncachedError(cachedStorePrices());
 export const getKnownProducts = () => uncachedError(cachedKnownProducts());
 
@@ -302,26 +301,6 @@ async function cachedProductDetail(id: string, place: Place): Promise<LoadResult
   } catch (err) {
     // 실패를 값으로 돌려주면 그대로 몇 시간 캐시된다. 던지면 캐시에 남지 않는다
     console.error("getProductDetail failed", err);
-    throw err;
-  }
-}
-
-/** 국내 판매가가 확인된 술의 수 */
-async function cachedRetailCount(): Promise<LoadResult<number>> {
-  "use cache";
-  cacheLife("hours");
-  const db = getDb();
-  if (!db) return { ok: false, reason: "no_db" };
-  try {
-    const computedOn = await latestComputedOn(db);
-    if (!computedOn) return { ok: true, data: 0 };
-    const [row] = await db
-      .select({ n: count() })
-      .from(fairPrices)
-      .where(and(eq(fairPrices.computedOn, computedOn), eq(fairPrices.area, "all"), isNotNull(fairPrices.retailKrw)));
-    return { ok: true, data: row?.n ?? 0 };
-  } catch (err) {
-    console.error("getRetailCount failed", err);
     throw err;
   }
 }

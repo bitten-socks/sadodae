@@ -12,8 +12,10 @@ import {
   filterItems,
   fmtKrwShort,
   isPlace,
+  kindQuery,
   parseFilter,
-  placesFor,
+  parseKind,
+  PLACES,
   priceBand,
   sortItems,
   suggestedYen,
@@ -97,35 +99,30 @@ describe("매대 가격 확인", () => {
 });
 
 describe("가격대", () => {
-  it("국내 원화 기준 경계 99,999 / 100,000 / 199,999 / 200,000", () => {
-    assert.equal(priceBand(item({ domestic: dom(99_999) })), 1);
-    assert.equal(priceBand(item({ domestic: dom(100_000) })), 2);
-    assert.equal(priceBand(item({ domestic: dom(199_999) })), 2);
-    assert.equal(priceBand(item({ domestic: dom(200_000) })), 3);
-    assert.equal(priceBand(item({ domestic: dom(399_999) })), 3);
-    assert.equal(priceBand(item({ domestic: dom(400_000) })), 4);
-  });
-  it("국내 가격이 없으면 카탈로그 추정 가격대", () => {
-    assert.equal(priceBand(item({ priceBandEst: "A" })), 1);
-    assert.equal(priceBand(item({ priceBandEst: "C" })), 3);
-    // 국내 가격이 있으면 추정보다 우선
-    assert.equal(priceBand(item({ priceBandEst: "C", domestic: dom(50_000) })), 1);
+  it("원화 기준 경계 99,999 / 100,000 / 199,999 / 200,000", () => {
+    assert.equal(priceBand(99_999), 1);
+    assert.equal(priceBand(100_000), 2);
+    assert.equal(priceBand(199_999), 2);
+    assert.equal(priceBand(200_000), 3);
+    assert.equal(priceBand(399_999), 3);
+    assert.equal(priceBand(400_000), 4);
   });
 });
 
 describe("목록·추천", () => {
   const jp = (savingsRate: number | null) => ({ status: "fair" as const, savingsRate, storeName: "A", priceYen: 1, taxFreeYen: 1, krw: 1, observedOn: "2026-12-21" });
   const items = [
-    item({ id: "wine", category: "wine", nameKo: "모엣", domestic: dom(60_000) }),
-    item({ id: "lagavulin", nameKo: "라가불린 16년", domestic: dom(130_000) }),
-    item({ id: "hibiki", nameKo: "히비키", japanCities: ["osaka"] }),
+    item({ id: "wine", category: "wine", nameKo: "모엣", retail: dom(60_000) }),
+    item({ id: "lagavulin", nameKo: "라가불린 16년", retail: dom(130_000) }),
+    item({ id: "hibiki", nameKo: "히비키", dutyFree: dom(90_000), japanCities: ["osaka"] }),
     item({ id: "none", nameKo: "아벨라워" }),
-    item({ id: "dassai", category: "sake", nameKo: "닷사이 45", domestic: dom(500_000) }),
+    item({ id: "dassai", category: "sake", nameKo: "닷사이 45", retail: dom(500_000) }),
   ];
   const f = { category: null, band: null, sort: "name" as const };
-  it("가격이 없는 술은 빼고, 전체에서는 와인을 수로만 알린다", () => {
+  it("고른 가격이 있는 술만, 전체에서는 와인을 수로만 알린다", () => {
     const all = filterItems(items, f);
-    assert.deepEqual([all.shown.map((i) => i.id), all.hiddenWines], [["lagavulin", "hibiki", "dassai"], 1]);
+    assert.deepEqual([all.shown.map((i) => i.id), all.hiddenWines], [["lagavulin", "dassai"], 1]);
+    assert.deepEqual(filterItems(items, f, "dutyfree").shown.map((i) => i.id), ["hibiki"]);
     const wine = filterItems(items, { ...f, category: "wine" });
     assert.deepEqual([wine.shown.map((i) => i.id), wine.hiddenWines], [["wine"], 0]);
     assert.deepEqual(filterItems(items, { ...f, band: 4 }).shown.map((i) => i.id), ["dassai"]);
@@ -147,11 +144,13 @@ describe("목록·추천", () => {
   it("비싼 순: 면세점을 고르면 면세점가로", () => {
     const a = item({ id: "a", dutyFree: dom(300_000), retail: dom(100_000), domestic: dom(100_000) });
     const b = item({ id: "b", dutyFree: dom(200_000), domestic: dom(200_000) });
-    assert.deepEqual([sortItems([b, a], "price", "dutyfree")[0].id, sortItems([b, a], "price", "korea")[0].id], ["a", "b"]);
+    assert.deepEqual([sortItems([b, a], "price", "dutyfree")[0].id, sortItems([a, b], "price", "retail")[0].id], ["a", "a"]);
   });
-  it("국내 가격 메뉴는 국내 판매가 50종부터", () => {
-    assert.equal(placesFor(49).some((p) => p.id === "korea"), false);
-    assert.equal(placesFor(50).some((p) => p.id === "korea"), true);
+  it("사는 곳에 국내 주류매장이 있고, 표시할 가격은 면세점에서 살 때만 면세점가가 기본", () => {
+    assert.equal(PLACES.some((p) => p.id === "korea"), true);
+    assert.equal(PLACES.some((p) => p.label.includes("가격")), false);
+    assert.deepEqual([parseKind(undefined, "fukuoka"), parseKind(undefined, "korea"), parseKind(undefined, "dutyfree"), parseKind("x", "tokyo")], ["retail", "retail", "dutyfree", "retail"]);
+    assert.deepEqual([parseKind("dutyfree", "fukuoka"), kindQuery("dutyfree", "fukuoka"), kindQuery("retail", "fukuoka"), kindQuery("retail", "dutyfree")], ["dutyfree", "&price=dutyfree", "", "&price=retail"]);
   });
   it("추천: 국내·일본 가격이 모두 있고 더 싼 술만, 싼 비율 순", () => {
     const d = dom(100_000);
@@ -233,10 +232,11 @@ describe("표기", () => {
 describe("카드 가격", () => {
   const free = { ...dom(100_000), price: 70 };
   const retail = { ...dom(120_000), price: 120_000, currency: "KRW", stores: { count: 3, min: 110_000, max: 130_000 } };
-  it("일본: 국내 가격과 오늘 환율로 바꾼 엔화만. 국내 판매가가 없으면 면세점가라고 밝힌다", () => {
+  it("일본: 고른 가격과 오늘 환율로 바꾼 엔화만. 국내 판매가가 없다고 면세점가로 채우지 않는다", () => {
     assert.deepEqual(cardPrice({ retail, dutyFree: free }, "fukuoka", FX), { main: "12만 원", note: "국내 판매가", lines: ["엔화로 약 ¥12,000"] });
-    assert.deepEqual(cardPrice({ retail: null, dutyFree: free }, "tokyo", FX), { main: "10만 원", note: "면세점가", lines: ["엔화로 약 ¥10,000"] });
-    assert.deepEqual(cardPrice({ retail: null, dutyFree: free }, "tokyo", null).lines, []);
+    assert.deepEqual(cardPrice({ retail: null, dutyFree: free }, "tokyo", FX).main, null);
+    assert.deepEqual(cardPrice({ retail, dutyFree: free }, "tokyo", FX, "dutyfree"), { main: "10만 원", note: "면세점가", lines: ["엔화로 약 ¥10,000"] });
+    assert.deepEqual(cardPrice({ retail, dutyFree: free }, "tokyo", null).lines, []);
     assert.deepEqual(cardPrice({ retail: null, dutyFree: null }, "osaka", FX), { main: null, note: null, lines: [] });
   });
   it("면세점·국내: 고른 가격이 크게, 다른 가격은 이름과 함께 참고로", () => {
@@ -245,9 +245,10 @@ describe("카드 가격", () => {
     assert.deepEqual(cardPrice({ retail: null, dutyFree: free }, "korea", FX), { main: null, note: null, lines: ["면세점가 10만 원"] });
   });
   it("가격대와 비싼 순은 카드에 보이는 가격대로", () => {
-    const a = item({ id: "a", retail, dutyFree: { ...free, krw: 90_000 }, domestic: dom(90_000) });
-    assert.deepEqual([priceBand(a, "fukuoka"), priceBand(a, "dutyfree")], [2, 1]);
-    const b = item({ id: "b", dutyFree: dom(110_000), domestic: dom(110_000) });
-    assert.deepEqual([sortItems([b, a], "price", "fukuoka")[0].id, sortItems([a, b], "price", "dutyfree")[0].id], ["a", "b"]);
+    const a = item({ id: "a", retail, dutyFree: { ...free, krw: 90_000 } });
+    const band = (b: 1 | 2, kind: "retail" | "dutyfree") => filterItems([a], { category: null, band: b, sort: "name" }, kind).shown.length;
+    assert.deepEqual([band(2, "retail"), band(1, "retail"), band(1, "dutyfree")], [1, 0, 1]);
+    const b = item({ id: "b", dutyFree: dom(110_000) });
+    assert.deepEqual([sortItems([b, a], "price", "retail")[0].id, sortItems([a, b], "price", "dutyfree")[0].id], ["a", "b"]);
   });
 });

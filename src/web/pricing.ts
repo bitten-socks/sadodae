@@ -19,15 +19,23 @@ export const CITIES: { id: City; label: string }[] = [
 /** 지금 사는 곳. 일본이면 도시, 한국 매장이면 korea, 한국 면세점이면 dutyfree */
 export type Place = City | "korea" | "dutyfree";
 export const isCity = (v: string | null | undefined): v is City => CITIES.some((c) => c.id === v);
-/** 시세 드롭다운에 나오는 순서 */
+/** "어디서 사요?" 드롭다운에 나오는 순서. 가격이 아니라 사는 곳이라 이름에 "가격"을 붙이지 않는다 (2026-12-29 사용자 결정) */
 export const PLACES: { id: Place; label: string; group: string }[] = [
-  ...CITIES.map((c) => ({ id: c.id, label: `${c.label} 가격`, group: "일본 매장 (¥)" })),
-  { id: "dutyfree", label: "면세점 가격", group: "한국 ($·₩)" },
-  { id: "korea", label: "국내 가격", group: "한국 ($·₩)" },
+  ...CITIES.map((c) => ({ id: c.id, label: c.label, group: "일본에서 살 때" })),
+  { id: "korea", label: "국내 주류매장", group: "한국에서 살 때" },
+  { id: "dutyfree", label: "한국 면세점", group: "한국에서 살 때" },
 ];
-/** 국내 판매가가 이만큼 모이기 전에는 "국내 가격" 메뉴를 숨긴다 (§8-⑫, 2026-12-29 사용자 결정) */
-export const RETAIL_MENU_MIN = 50;
-export const placesFor = (retailCount: number) => PLACES.filter((p) => p.id !== "korea" || retailCount >= RETAIL_MENU_MIN);
+/** 목록에 보일 가격. 사는 곳과 따로 고른다 */
+export type PriceKind = "retail" | "dutyfree";
+export const PRICE_KINDS: { id: PriceKind; label: string }[] = [
+  { id: "retail", label: "국내 판매가" },
+  { id: "dutyfree", label: "면세점가" },
+];
+/** 따로 고르지 않으면 면세점에서 살 때만 면세점가, 나머지는 국내 판매가 */
+export const defaultKind = (place: Place): PriceKind => (place === "dutyfree" ? "dutyfree" : "retail");
+export const parseKind = (v: string | undefined, place: Place): PriceKind => PRICE_KINDS.find((k) => k.id === v)?.id ?? defaultKind(place);
+/** 주소에 붙일 값. 기본값이면 붙이지 않는다 */
+export const kindQuery = (kind: PriceKind, place: Place) => (kind === defaultKind(place) ? "" : `&price=${kind}`);
 export const PLACE_COOKIE = "sadodae_place";
 export const isPlace = (v: string | null | undefined): v is Place => v === "korea" || v === "dutyfree" || isCity(v);
 export const cityLabel = (area: string) => CITIES.find((c) => c.id === area)?.label ?? (area === "online" ? "일본 온라인" : area);
@@ -175,25 +183,13 @@ export function checkKrwPrice(krw: number, retailKrw: number | null, japanKrw: n
 
 // ── 리스트: 가격대·정렬 ─────────────────────────────────
 
-type Prices = Pick<ListItem, "domestic" | "dutyFree" | "retail">;
+/** 목록에 크게 보이는 가격. 고른 종류가 없으면 다른 가격으로 채우지 않는다 (2026-12-29 사용자 결정) */
+export const listPrice = (i: Pick<ListItem, "dutyFree" | "retail">, kind: PriceKind): Domestic | null => (kind === "dutyfree" ? i.dutyFree : i.retail);
 
-/** 목록에 크게 보이는 가격: 면세점을 고르면 면세점가, 아니면 국내 판매가. 일본 도시에서는 국내 판매가가 없으면 면세점가 */
-export const listPrice = (i: Pick<Prices, "dutyFree" | "retail">, place: Place): Domestic | null =>
-  place === "dutyfree" ? i.dutyFree : place === "korea" ? i.retail : (i.retail ?? i.dutyFree);
-
-/** 목록에 보이는 가격(원화)으로, 없으면 카탈로그 추정 가격대(A=10만 미만, B=10~20만, C=20~40만)로. 둘 다 없으면 null. */
-export function priceBand(item: Prices & Pick<ListItem, "priceBandEst">, place: Place = "fukuoka"): Band | null {
-  const krw = (listPrice(item, place) ?? item.domestic)?.krw;
-  if (krw != null) return krw < 100_000 ? 1 : krw < 200_000 ? 2 : krw < 400_000 ? 3 : 4;
-  if (!item.priceBandEst) return null;
-  return item.priceBandEst === "A" ? 1 : item.priceBandEst === "B" ? 2 : 3;
-}
+export const priceBand = (krw: number): Band => (krw < 100_000 ? 1 : krw < 200_000 ? 2 : krw < 400_000 ? 3 : 4);
 
 /** 가나다순 (가격순·일본 가격순에서 값이 같을 때). */
 const byName = (a: ListItem, b: ListItem) => a.nameKo.localeCompare(b.nameKo, "ko", { numeric: true }) || a.volumeMl - b.volumeMl;
-
-/** 국내나 일본 가격이 하나라도 있는 술. 가격이 없는 술은 목록에서 뺀다 (spec §3-0). */
-export const hasPrice = (i: Pick<ListItem, "domestic" | "japanCities">) => i.domestic != null || i.japanCities.length > 0;
 
 /** 일본에서 사면 국내보다 얼마나 싼가. 국내 판매가가 없으면 면세점가와 비교한다 (§8-⑫) */
 export function japanSaving(i: Pick<ListItem, "japan" | "retail" | "dutyFree">): number | null {
@@ -202,8 +198,8 @@ export function japanSaving(i: Pick<ListItem, "japan" | "retail" | "dutyFree">):
 }
 
 /** 가격순은 카드에 보이는 가격대로, 일본 싼 순은 확인된 매장 가격으로 줄 세운다. 가나다순은 src/web/ganada.ts의 groupByLetter가 맡는다. */
-export function sortItems(items: ListItem[], sort: Exclude<SortKey, "name">, place: Place = "fukuoka"): ListItem[] {
-  const shown = (i: ListItem) => (listPrice(i, place) ?? i.domestic)?.krw ?? -1;
+export function sortItems(items: ListItem[], sort: Exclude<SortKey, "name">, kind: PriceKind = "retail"): ListItem[] {
+  const shown = (i: ListItem) => listPrice(i, kind)?.krw ?? -1;
   // 일본 가격 있는 것 먼저(절약률 높은 순)
   const score = sort === "price" ? shown : (i: ListItem) => (i.japan ? (japanSaving(i) ?? -9) : -99);
   return [...items].sort((a, b) => score(b) - score(a) || byName(a, b));
@@ -216,11 +212,14 @@ export interface ListFilter {
 }
 
 /**
- * 목록에 보일 술. "전체"에는 와인을 넣지 않고 수만 알려 준다 — 와인은 브랜드가 많고 흩어져 있어
+ * 목록에 보일 술: 고른 종류의 가격이 있는 것만. "전체"에는 와인을 넣지 않고 수만 알려 준다 — 와인은 브랜드가 많고 흩어져 있어
  * 위스키를 찾는 데 방해가 된다 (4.5단계 설계).
  */
-export function filterItems(items: ListItem[], f: ListFilter, place: Place = "fukuoka"): { shown: ListItem[]; hiddenWines: number } {
-  const ok = items.filter((i) => hasPrice(i) && (!f.band || priceBand(i, place) === f.band));
+export function filterItems(items: ListItem[], f: ListFilter, kind: PriceKind = "retail"): { shown: ListItem[]; hiddenWines: number } {
+  const ok = items.filter((i) => {
+    const p = listPrice(i, kind);
+    return p != null && (!f.band || priceBand(p.krw) === f.band);
+  });
   if (f.category) return { shown: ok.filter((i) => i.category === f.category), hiddenWines: 0 };
   const shown = ok.filter((i) => i.category !== "wine");
   return { shown, hiddenWines: ok.length - shown.length };
@@ -252,9 +251,9 @@ export interface CardPrice {
   lines: string[]; // 참고 엔화, 매장 범위 등
 }
 
-export function cardPrice(i: Pick<CardItem, "dutyFree" | "retail">, place: Place, fxJpy: number | null): CardPrice {
-  const own = listPrice(i, place);
-  const other = place === "dutyfree" ? i.retail : place === "korea" ? i.dutyFree : null;
+export function cardPrice(i: Pick<CardItem, "dutyFree" | "retail">, place: Place, fxJpy: number | null, kind: PriceKind = defaultKind(place)): CardPrice {
+  const own = listPrice(i, kind);
+  const other = isCity(place) ? null : listPrice(i, kind === "retail" ? "dutyfree" : "retail");
   const lines: string[] = [];
   // 매대의 엔 가격과 바로 견줄 수 있게, 국내 가격을 오늘 환율로만 바꾼다 (세금·할인 계산 없음)
   if (own && isCity(place) && fxJpy) lines.push(`엔화로 약 ${fmtYen(own.krw / fxJpy)}`);

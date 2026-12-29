@@ -12,6 +12,9 @@ import { getProductDetail, type AreaSummary, type HistoryPoint, type StorePrice 
 import { withTax } from "@/web/stores";
 import {
   cardPrice,
+  kindQuery,
+  listPrice,
+  parseKind,
   CATEGORIES,
   CITIES,
   cityLabel,
@@ -47,7 +50,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: p ? `${p.nameKo} ${p.volumeMl}ml · 사도돼` : "사도돼" };
 }
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ city?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ city?: string; price?: string }> };
 
 export default function DetailPage(props: Props) {
   return (
@@ -74,16 +77,19 @@ async function DetailBody({ params, searchParams }: Props) {
   const cityArea = areas.find((a) => a.area === place);
   const cityStores = stores.filter((s) => s.area === place);
   const otherCities = !japan ? [] : areas.filter((a) => a.area !== place && a.area !== "all" && a.area !== "online" && a.best);
-  const p = cardPrice(item, place, fxJpy);
+  const kind = parseKind(q.price, place);
+  const other = kind === "retail" ? "dutyfree" : "retail";
+  // 추천이나 사진에서 바로 온 술은 고른 가격이 없을 수 있다. 그때는 다른 가격을 이름과 함께 보여 준다
+  const p = cardPrice(item, place, fxJpy, listPrice(item, kind) || !listPrice(item, other) ? kind : other);
   const about = describe(item);
-  const kind = item.subcategory ? SUBCATEGORY_LABEL[item.subcategory] : CATEGORIES.find((c) => c.id === item.category)!.label;
+  const typeLabel = item.subcategory ? SUBCATEGORY_LABEL[item.subcategory] : CATEGORIES.find((c) => c.id === item.category)!.label;
   const online = areas.find((a) => a.area === "online");
   const onlineStores = stores.filter((s) => s.area === "online");
 
   return (
     <>
       <header className="pt-3">
-        <BackLink href={`/?city=${place}`} />
+        <BackLink href={`/?city=${place}${kindQuery(kind, place)}`} />
         <div className="mt-1 flex gap-4 rounded-xl bg-card p-4">
           <div>
             <Thumb src={item.imageUrl} alt={item.nameKo} width={96} height={120} onCard />
@@ -94,7 +100,7 @@ async function DetailBody({ params, searchParams }: Props) {
             )}
           </div>
           <div className="min-w-0">
-            <p className="tag inline-block">{kind}</p>
+            <p className="tag inline-block">{typeLabel}</p>
             <h1 className="mt-1.5 text-xl font-extrabold leading-snug">
               {item.nameKo} <span className="text-sm font-normal text-muted">{item.volumeMl}ml</span>
             </h1>
@@ -107,7 +113,7 @@ async function DetailBody({ params, searchParams }: Props) {
                   <b className="text-2xl font-extrabold leading-tight">{p.main}</b> {p.note && <span className="text-xs text-muted">{p.note}</span>}
                 </>
               ) : (
-                <span className="text-sm text-muted">{place === "dutyfree" ? "면세점가" : "국내 판매가"} 모으는 중</span>
+                <span className="text-sm text-muted">가격 모으는 중</span>
               )}
             </p>
             <PriceLines lines={p.lines} />
@@ -117,7 +123,7 @@ async function DetailBody({ params, searchParams }: Props) {
       </header>
 
       <section className="mt-6">
-        <h2 className="section-title">{about.general ? `${kind}, 이런 술이에요` : "어떤 술인가요?"}</h2>
+        <h2 className="section-title">{about.general ? `${typeLabel}, 이런 술이에요` : "어떤 술인가요?"}</h2>
         {about.line && <p className="mt-1 font-bold">{about.line}</p>}
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-sm">
           <dt className="text-muted">맛과 향</dt>
@@ -194,7 +200,7 @@ async function DetailBody({ params, searchParams }: Props) {
           <h2 className="section-title">일본 매장 가격</h2>
           {japan && <div className="flex gap-1">
             {CITIES.map((c) => (
-              <Chip key={c.id} replace href={`/p/${item.id}?city=${c.id}`} active={c.id === place}>
+              <Chip key={c.id} replace href={`/p/${item.id}?city=${c.id}${kindQuery(kind, c.id)}`} active={c.id === place}>
                 {c.label}
               </Chip>
             ))}

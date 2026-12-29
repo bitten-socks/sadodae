@@ -2,14 +2,14 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { memo } from "react";
-import { cardPrice, type CardItem, type Place } from "@/web/pricing";
+import { cardPrice, kindQuery, type CardItem, type Place, type PriceKind } from "@/web/pricing";
 import { rememberListLink } from "./BackLink";
 import { PriceLines, Thumb } from "./ui";
 
-/** 목록 카드: 국내 가격과, 일본이면 참고 엔화. 누르면 설명·가격 입력·담기가 있는 술 화면으로 간다. */
-export const ProductCard = memo(function ProductCard({ item, fxJpy, place, anchor }: { item: CardItem; fxJpy: number | null; place: Place; anchor?: string }) {
-  const href = `/p/${item.id}?city=${place}`;
-  const p = cardPrice(item, place, fxJpy);
+/** 목록 카드: 고른 가격과, 일본이면 참고 엔화. 누르면 설명·가격 입력·담기가 있는 술 화면으로 간다. */
+export const ProductCard = memo(function ProductCard({ item, fxJpy, place, kind, anchor }: { item: CardItem; fxJpy: number | null; place: Place; kind: PriceKind; anchor?: string }) {
+  const href = `/p/${item.id}?city=${place}${kindQuery(kind, place)}`;
+  const p = cardPrice(item, place, fxJpy, kind);
   return (
     // 화면 밖 카드는 그리기를 미룬다 (content-visibility). 높이는 한 번 그린 뒤 기억한다
     <li id={anchor} className="scroll-mt-28 rounded-xl border border-line [contain-intrinsic-size:auto_112px] [content-visibility:auto]">
@@ -29,13 +29,7 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, place, ancho
             </p>
           )}
           <p className="mt-1.5">
-            {p.main ? (
-              <>
-                <b className="text-lg font-extrabold leading-tight">{p.main}</b> {p.note && <span className="text-xs text-muted">{p.note}</span>}
-              </>
-            ) : (
-              <span className="text-sm text-muted">{place === "dutyfree" ? "면세점가" : "국내 판매가"} 모으는 중</span>
-            )}
+            <b className="text-lg font-extrabold leading-tight">{p.main}</b> <span className="text-xs text-muted">{p.note}</span>
           </p>
           <PriceLines lines={p.lines} />
           {(item.isLimited || item.multiBottle) && (

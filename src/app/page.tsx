@@ -9,10 +9,10 @@ import { loadFailNotice, Notice, Tab } from "./_components/ui";
 import { brandLabeler, groupByLetter } from "@/web/ganada";
 import { resolvePlace } from "@/web/place";
 import { getListData } from "@/web/queries";
-import { BANDS, CATEGORIES, filterItems, isCity, parseFilter, placesFor, sortItems, SORTS, toCard, type ListFilter, type Place } from "@/web/pricing";
+import { BANDS, CATEGORIES, defaultKind, filterItems, isCity, parseFilter, parseKind, PLACES, PRICE_KINDS, sortItems, SORTS, toCard, type ListFilter, type Place, type PriceKind } from "@/web/pricing";
 
 // 메인: 눈앞의 술을 오른쪽 가나다 조절바로 찾는 가격표 (spec §3-0, 2026-12-22 사용자 결정)
-type Query = { c?: string; band?: string; sort?: string; city?: string };
+type Query = { c?: string; band?: string; sort?: string; city?: string; price?: string };
 
 export default function Home({ searchParams }: { searchParams: Promise<Query> }) {
   return (
@@ -25,12 +25,13 @@ export default function Home({ searchParams }: { searchParams: Promise<Query> })
   );
 }
 
-function hrefWith(f: ListFilter & { place: Place }, patch: Partial<Record<"c" | "band" | "sort" | "city", string | null>>): string {
+function hrefWith(f: ListFilter & { place: Place; kind: PriceKind }, patch: Partial<Record<"c" | "band" | "sort" | "city" | "price", string | null>>): string {
   const q: Record<string, string | null> = {
     c: f.category,
     band: f.band ? String(f.band) : null,
     sort: f.sort === "name" ? null : f.sort,
     city: f.place, // 기억해 둔 장소보다 주소가 우선이라 늘 적는다
+    price: f.kind === defaultKind(f.place) ? null : f.kind,
     ...patch,
   };
   const s = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1])).toString();
@@ -40,16 +41,18 @@ function hrefWith(f: ListFilter & { place: Place }, patch: Partial<Record<"c" | 
 async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
   const q = await searchParams;
   const place = await resolvePlace(q.city);
-  const f = { ...parseFilter(q), place };
+  const kind = parseKind(q.price, place);
+  const f = { ...parseFilter(q), place, kind };
+  const kindLabel = PRICE_KINDS.find((k) => k.id === kind)!.label;
   const korea = place === "korea";
   const res = await getListData(place);
   if (!res.ok) return loadFailNotice(res.reason);
   const { items, fxJpy, fxUsd, computedOn } = res.data;
-  const { shown, hiddenWines } = filterItems(items, f, place);
+  const { shown, hiddenWines } = filterItems(items, f, kind);
 
   return (
     <>
-      <ScrollTopOnChange watch={`${f.category}|${f.band}|${f.sort}`} />
+      <ScrollTopOnChange watch={`${f.category}|${f.band}|${f.sort}|${kind}`} />
       <nav aria-label="목록 고르기" className="sticky top-0 z-20 -mx-4 bg-paper">
         <div className="flex items-center border-b border-line pl-1 pr-3">
           <Tab href={hrefWith(f, { c: null })} active={!f.category}>
@@ -60,9 +63,11 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
               {c.label}
             </Tab>
           ))}
-          <NavSelect label="어느 가격으로 볼지" value={place} options={placesFor(items.filter((i) => i.retail).length).map((p) => ({ ...p, value: p.id, href: hrefWith(f, { city: p.id }) }))} className="ml-auto" />
+          {/* 사는 곳을 바꾸면 보일 가격은 그곳의 기본값으로 돌아간다 */}
+          <NavSelect label="어디서 사는지" pin value={place} options={PLACES.map((p) => ({ ...p, value: p.id, href: hrefWith(f, { city: p.id, price: null }) }))} className="ml-auto" />
         </div>
         <div className="flex gap-1.5 px-4 py-1.5">
+          <NavSelect label="표시할 가격" value={kind} options={PRICE_KINDS.map((k) => ({ value: k.id, label: k.label, href: hrefWith(f, { price: k.id === defaultKind(place) ? null : k.id }) }))} />
           <NavSelect label="정렬" value={f.sort} options={SORTS.map((s) => ({ value: s.id, label: s.label, href: hrefWith(f, { sort: s.id === "name" ? null : s.id }) }))} />
           <NavSelect
             label="가격대"
@@ -76,7 +81,9 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
       </nav>
 
       {!computedOn && <Notice title="아직 계산된 가격이 없어요" body="매일 새벽 3시에 가격을 모아 계산해요." />}
-      {computedOn && shown.length === 0 && <Notice title="조건에 맞는 술이 없어요" body="필터를 바꿔 보세요." />}
+      {computedOn && shown.length === 0 && (
+        <Notice title={f.band ? "조건에 맞는 술이 없어요" : `${kindLabel}가 확인된 술이 아직 없어요`} body="위에서 표시할 가격이나 가격대를 바꿔 보세요." />
+      )}
 
       {f.sort === "name" ? (
         <GanadaList
@@ -86,11 +93,12 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
           }))}
           fxJpy={fxJpy}
           place={place}
+          kind={kind}
         />
       ) : (
         <ul className="mt-2 flex flex-col gap-2">
-          {sortItems(shown, f.sort, place).map((i) => (
-            <ProductCard key={i.id} item={toCard(i)} fxJpy={fxJpy} place={place} />
+          {sortItems(shown, f.sort, kind).map((i) => (
+            <ProductCard key={i.id} item={toCard(i)} fxJpy={fxJpy} place={place} kind={kind} />
           ))}
         </ul>
       )}
