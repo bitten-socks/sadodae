@@ -30,5 +30,5 @@ async function CartBody({ searchParams }: { searchParams: Promise<Query> }) {
   if (!res.data) return <Notice title="아직 환율이 없어요" body="매일 새벽 3시에 환율을 받아 와요." />;
   const city = isCity(place) ? place : "fukuoka"; // 한국 가격을 보던 중이면 후쿠오카부터
   // 매장 가격을 못 읽어도 담은 술은 보여 준다
-  return <CartView key={city} {...res.data} prices={stores.ok ? stores.data : []} initialCity={city} />;
+  return <CartView key={place} {...res.data} prices={stores.ok ? stores.data : []} initialCity={city} place={place} />;
 }

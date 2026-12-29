@@ -106,6 +106,13 @@
       "when": 1797948063568,
       "tag": "0014_candidate_names",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798545004427,
+      "tag": "0015_promo_until",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { isDutyFree, isKorean, JAPAN_ENTRY, LIQUOR_ALLOWANCE, paidKrwOf, paidYen, summarizeCart, summarizeKorea, type CartLine } from "@/web/dutyFree";
-import { fmtKrw, fmtKrwShort, fmtPct, fmtUsd, fmtYen, type City } from "@/web/pricing";
+import { fmtKrw, fmtKrwShort, fmtPct, fmtUsd, fmtYen, type City, type Place } from "@/web/pricing";
 import type { CityStorePrice } from "@/web/stores";
 import { BottleGauge } from "../_components/BottleGauge";
 import { useCart } from "../_components/cart";
@@ -10,7 +10,7 @@ import { WishPlan } from "./WishPlan";
 
 const resultWord = (r: number) => (r >= 0 ? `${fmtPct(r)} 저렴` : `${fmtPct(-r)} 비쌈`);
 
-export function CartView({ fxJpy, fxUsd, computedOn, prices, initialCity }: { fxJpy: number; fxUsd: number; computedOn: string; prices: CityStorePrice[]; initialCity: City }) {
+export function CartView({ fxJpy, fxUsd, computedOn, prices, initialCity, place }: { fxJpy: number; fxUsd: number; computedOn: string; prices: CityStorePrice[]; initialCity: City; place: Place }) {
   const { lines, ready, clear, wish } = useCart();
   if (!ready) return <p className="py-10 text-center text-sm text-muted">불러오는 중…</p>;
   if (lines.length === 0 && wish.length === 0) {
@@ -26,14 +26,24 @@ export function CartView({ fxJpy, fxUsd, computedOn, prices, initialCity }: { fx
   }
   const trip = lines.filter((l) => !isKorean(l)); // 귀국할 때 들고 들어오는 술: 일본 + 한국 면세점
   const korea = lines.filter(isKorean);
-  const both = trip.length > 0 && korea.length > 0;
+  const titled = [wish, trip, korea].filter((l) => l.length > 0).length > 1; // 묶음이 하나뿐이면 제목을 달지 않는다
+  const wishPart = <WishPlan key="wish" prices={prices} initialCity={initialCity} fxJpy={fxJpy} fxUsd={fxUsd} today={computedOn} />;
+  const tripPart = trip.length > 0 && (
+    <div key="trip">
+      {titled && <h2 className="section-title mt-8">여행에서 담은 술</h2>}
+      <TripCart lines={trip} fxJpy={fxJpy} fxUsd={fxUsd} dutyFreeFirst={place === "dutyfree"} />
+    </div>
+  );
+  const koreaPart = korea.length > 0 && (
+    <div key="korea">
+      {titled && <h2 className="section-title mt-8">국내 주류매장에서 담은 술</h2>}
+      <KoreaCart lines={korea} />
+    </div>
+  );
   return (
     <>
-      <WishPlan prices={prices} initialCity={initialCity} fxJpy={fxJpy} fxUsd={fxUsd} today={computedOn} />
-      {trip.length > 0 && (both || wish.length > 0) && <h2 className="section-title mt-8">여행에서 담은 술</h2>}
-      {trip.length > 0 && <TripCart lines={trip} fxJpy={fxJpy} fxUsd={fxUsd} />}
-      {both && <h2 className="section-title mt-8">한국 매장에서 담은 술</h2>}
-      {korea.length > 0 && <KoreaCart lines={korea} />}
+      {/* 지금 사는 곳의 술이 맨 위 (docs/flow-4.9-place-ux.md) */}
+      {place === "korea" ? [koreaPart, tripPart, wishPart] : place === "dutyfree" ? [tripPart, wishPart, koreaPart] : [wishPart, tripPart, koreaPart]}
 
       <div className="mt-4 flex items-center justify-between text-xs text-muted">
         <span>
@@ -86,12 +96,13 @@ function Toggle({ on, onChange, labels }: { on: boolean; onChange: (v: boolean) 
   );
 }
 
-function TripCart({ lines, fxJpy, fxUsd }: { lines: CartLine[]; fxJpy: number; fxUsd: number }) {
+function TripCart({ lines, fxJpy, fxUsd, dutyFreeFirst }: { lines: CartLine[]; fxJpy: number; fxUsd: number; dutyFreeFirst: boolean }) {
   const s = summarizeCart(lines, fxJpy, fxUsd);
   const groups = [
     { label: "일본에서", lines: lines.filter((l) => !isDutyFree(l)) },
     { label: "한국 면세점에서", lines: lines.filter(isDutyFree) },
   ].filter((g) => g.lines.length > 0);
+  if (dutyFreeFirst) groups.reverse();
   const volPct = Math.min(100, (s.volumeMl / LIQUOR_ALLOWANCE.volumeMl) * 100);
   const usdPct = Math.min(100, (s.paidUsd / LIQUOR_ALLOWANCE.usd) * 100);
 

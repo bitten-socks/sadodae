@@ -26,6 +26,7 @@ export interface ManualRow {
   chain?: string | null;
   region?: string | null;
   promo?: boolean;
+  promoUntil?: string | null; // 행사 마지막 날
 }
 
 export const MANUAL_HEADER = "date,product_id,store_code,store_name,city,price,currency,tax_included,url,note";

@@ -2,25 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CartBar } from "../_components/CartBar";
-import { loadFailNotice, Tab, Thumb } from "../_components/ui";
+import { NavSelect } from "../_components/NavSelect";
+import { loadFailNotice, Notice, Thumb } from "../_components/ui";
 import { resolvePlace } from "@/web/place";
 import { describe, japanPicks } from "@/web/describe";
-import { getListData } from "@/web/queries";
-import { CITIES, daysAgo, isCity, domesticLabel, fmtKrwShort, fmtPct, fmtYen, suggestedYen, topDeals, type ListItem } from "@/web/pricing";
+import { dutyFreePicks, monthDay, promoPicks, type PromoPick } from "@/web/picks";
+import { getListData, getRetailRows } from "@/web/queries";
+import { CITIES, daysAgo, isCity, domesticLabel, fmtKrwShort, fmtPct, fmtSourcePrice, fmtYen, PLACES, suggestedYen, topDeals, type City, type ListItem, type Place } from "@/web/pricing";
 
-// 추천: 일본에서 살 만한 술 (spec §3-0, 2026-12-27 보완).
+// 추천: 사는 곳에 맞춘다 (docs/flow-4.9-place-ux.md). 국내 주류매장은 싸게 나온 술, 면세점은 면세점이 이득인 술.
+// 일본 도시는 일본에서 살 만한 술 (spec §3-0, 2026-12-27 보완).
 // ① 일본 매장 가격이 확인됐고 실제로 더 싼 술 ② 아직 매장 가격은 없지만 골라 둔 일본 술과 "이 가격 이하면" 기준
-export const metadata: Metadata = { title: "일본에서 살 만한 술 · 사도돼" };
+export const metadata: Metadata = { title: "추천 · 사도돼" };
 
 type Query = { city?: string };
 
 export default function DealsPage({ searchParams }: { searchParams: Promise<Query> }) {
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-32">
-      <header className="pt-6">
-        <h1 className="text-[22px] font-extrabold leading-tight">일본에서 살 만한 술</h1>
-        <p className="mt-1 text-sm text-muted">여행 중에 어떤 술을 얼마에 사면 좋은지 골랐어요.</p>
-      </header>
       <Suspense fallback={<p className="py-10 text-center text-sm text-muted">불러오는 중…</p>}>
         <Body searchParams={searchParams} />
       </Suspense>
@@ -30,7 +29,112 @@ export default function DealsPage({ searchParams }: { searchParams: Promise<Quer
 
 async function Body({ searchParams }: { searchParams: Promise<Query> }) {
   const place = await resolvePlace((await searchParams).city);
-  const city = isCity(place) ? place : "fukuoka"; // 추천은 일본 도시만. 한국 가격을 보던 중이면 후쿠오카
+  return (
+    <>
+      <Head place={place} />
+      {isCity(place) ? <JapanPicks city={place} /> : place === "korea" ? <KoreaPromos /> : <DutyFreePicks />}
+    </>
+  );
+}
+
+const HEAD: Record<"japan" | "korea" | "dutyfree", { title: string; body: string }> = {
+  japan: { title: "일본에서 살 만한 술", body: "여행 중에 어떤 술을 얼마에 사면 좋은지 골랐어요." },
+  korea: { title: "국내에서 싸게 나온 술", body: "최근 30일 안에 국내 매장에서 확인한 행사가예요." },
+  dutyfree: { title: "면세점이 이득인 술", body: "국내 판매가보다 싼 순서예요. 출국할 때만 살 수 있고 2L·$400까지 면세예요." },
+};
+
+function Head({ place }: { place: Place }) {
+  const h = HEAD[isCity(place) ? "japan" : place];
+  return (
+    <header className="pt-4">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-[20px] font-extrabold leading-tight">{h.title}</h1>
+        <NavSelect label="어디서 사는지" pin value={place} options={PLACES.map((p) => ({ ...p, value: p.id, href: `/deals?city=${p.id}` }))} />
+      </div>
+      <p className="mt-1 text-sm text-muted">{h.body}</p>
+    </header>
+  );
+}
+
+const FOOT = <p className="mt-4 text-xs text-muted">가격은 바뀔 수 있으니 매장에서 다시 확인하세요.</p>;
+
+async function KoreaPromos() {
+  const [res, retail] = await Promise.all([getListData("korea"), getRetailRows()]);
+  if (!res.ok) return loadFailNotice(res.reason);
+  if (!retail.ok) return loadFailNotice(retail.reason);
+  const { items, fxJpy, fxUsd, computedOn } = res.data;
+  const picks = computedOn ? promoPicks(items, retail.data, computedOn) : [];
+  return (
+    <>
+      {picks.length === 0 && <Notice title="행사가를 모으는 중이에요" body="매장에서 본 행사가를 사진 탭에서 알려 주시면 확인한 뒤 여기에 보여 드려요." />}
+      <ul className="mt-4 flex flex-col gap-2">
+        {picks.map((p) => (
+          <Promo key={p.item.id} p={p} today={computedOn!} />
+        ))}
+      </ul>
+      {FOOT}
+      {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} korea />}
+    </>
+  );
+}
+
+function Promo({ p, today }: { p: PromoPick; today: string }) {
+  const base = p.regularKrw ? `정상가 ${fmtKrwShort(p.regularKrw)}` : p.item.retail ? `국내 판매가 ${fmtKrwShort(p.item.retail.krw)}` : null;
+  return (
+    <Row item={p.item} href={`/p/${p.item.id}?city=korea`} rate={p.rate}>
+      <p className="mt-1">
+        <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(p.krw)}</b> <span className="text-xs text-muted">행사가{base && ` · ${base}`}</span>
+      </p>
+      <p className="mt-0.5 text-xs text-muted">
+        {daysAgo(p.on, today)} 확인 · {p.until ? `${monthDay(p.until)}까지` : "마감일은 몰라요"}
+      </p>
+    </Row>
+  );
+}
+
+async function DutyFreePicks() {
+  const res = await getListData("dutyfree");
+  if (!res.ok) return loadFailNotice(res.reason);
+  const { items, fxJpy, fxUsd } = res.data;
+  const picks = dutyFreePicks(items);
+  return (
+    <>
+      {picks.length === 0 && <Notice title="비교할 가격을 모으는 중이에요" body="국내 판매가가 더 모이면 면세점이 이득인 술을 보여 드려요." />}
+      <ul className="mt-4 flex flex-col gap-2">
+        {picks.map(({ item, rate }) => (
+          <Row key={item.id} item={item} href={`/p/${item.id}?city=dutyfree`} rate={rate}>
+            <p className="mt-1">
+              <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(item.dutyFree!.krw)}</b>{" "}
+              <span className="text-xs text-muted">면세점가 {fmtSourcePrice(item.dutyFree!.price, item.dutyFree!.currency)}</span>
+            </p>
+            <p className="mt-0.5 text-xs text-muted">국내 판매가 {fmtKrwShort(item.retail!.krw)}</p>
+          </Row>
+        ))}
+      </ul>
+      {FOOT}
+      {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />}
+    </>
+  );
+}
+
+function Row({ item, href, rate, children }: { item: ListItem; href: string; rate: number | null; children: React.ReactNode }) {
+  return (
+    <li className="rounded-xl border border-line">
+      <Link href={href} prefetch={false} className="flex items-center gap-3 p-3">
+        <Thumb src={item.imageUrl} alt={item.nameKo} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-bold leading-snug">
+            {item.nameKo} <span className="text-[13px] font-normal text-muted">{item.volumeMl}ml</span>
+          </p>
+          {children}
+        </div>
+        {rate != null && <span className="shrink-0 text-xl font-extrabold text-accent">{fmtPct(rate)}↓</span>}
+      </Link>
+    </li>
+  );
+}
+
+async function JapanPicks({ city }: { city: City }) {
   const res = await getListData(city);
   if (!res.ok) return loadFailNotice(res.reason);
   const { items, fxJpy, fxUsd, computedOn } = res.data;
@@ -41,14 +145,6 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
 
   return (
     <>
-      <nav aria-label="도시 고르기" className="sticky top-0 z-20 -mx-4 mt-2 flex border-b border-line bg-paper px-1">
-        {CITIES.map((c) => (
-          <Tab key={c.id} href={`/deals?city=${c.id}`} active={c.id === city}>
-            {c.label}
-          </Tab>
-        ))}
-      </nav>
-
       {deals.length > 0 && (
         <section className="mt-5">
           <h2 className="section-title">{cityName}에서 지금 싼 술</h2>
@@ -86,7 +182,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
           </Link>
         </div>
       )}
-      <p className="mt-4 text-xs text-muted">가격은 바뀔 수 있으니 매장에서 다시 확인하세요.</p>
+      {FOOT}
       {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />}
     </>
   );

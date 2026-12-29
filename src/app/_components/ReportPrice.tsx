@@ -34,9 +34,10 @@ function toStore(p: Pick) {
   return checkStore(p.sel === "other" ? { chain: null, name: p.name, region: p.region } : { chain: p.sel, branch: p.branch });
 }
 
-export function ReportPrice({ productId, priceKrw }: { productId: string; priceKrw: number }) {
-  const [open, setOpen] = useState(false);
-  const [pick, setPick] = useState<Pick>(EMPTY);
+/** startOpen은 누른 뒤에만 그리는 화면에서 쓴다 (이 기기에 기억한 매장을 바로 읽는다) */
+export function ReportPrice({ productId, priceKrw, startOpen = false }: { productId: string; priceKrw: number; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  const [pick, setPick] = useState<Pick>(() => (startOpen ? remembered() : EMPTY));
   const [shops, setShops] = useState<Shop[]>([]);
   const [promo, setPromo] = useState(false);
   const [state, setState] = useState<"idle" | "sending" | "error">("idle");

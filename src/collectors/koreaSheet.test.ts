@@ -7,11 +7,11 @@ const parse = (body: string, date = "2026-12-20", head = HEAD) => parseKoreaShee
 
 describe("국내 판매가 조사 양식", () => {
   it("가격 칸 읽기", () => {
-    assert.deepEqual(parseWonCell("79,800"), { won: 79800, promo: false });
-    assert.deepEqual(parseWonCell("79800원 행사"), { won: 79800, promo: true });
-    assert.deepEqual(parseWonCell("117,900 행사 (정가 146,900원)"), { won: 117900, promo: true, regular: 146900 });
-    for (const bad of ["99800 행사 (정가 79800)", "79800 (정가 99800)", "79800 행사 (정가)"]) assert.equal(parseWonCell(bad), null, bad);
-    for (const bad of ["7.9만", "79,80", "798", "없음"]) assert.equal(parseWonCell(bad), null);
+    assert.deepEqual(parseWonCell("79,800", "2026-12-26"), { won: 79800, promo: false });
+    assert.deepEqual(parseWonCell("79800원 행사", "2026-12-26"), { won: 79800, promo: true });
+    assert.deepEqual(parseWonCell("117,900 행사 (정가 146,900원)", "2026-12-26"), { won: 117900, promo: true, regular: 146900 });
+    for (const bad of ["99800 행사 (정가 79800)", "79800 (정가 99800)", "79800 행사 (정가)"]) assert.equal(parseWonCell(bad, "2026-12-26"), null, bad);
+    for (const bad of ["7.9만", "79,80", "798", "없음"]) assert.equal(parseWonCell(bad, "2026-12-26"), null);
   });
   it("빈 칸은 건너뛰고 매장마다 한 행", () => {
     const { rows, errors } = parse('a,발베니,700,,"119,000",99800 행사,\r\nb,글렌,700,120000,,,\r\n,,,,,,');
@@ -50,5 +50,12 @@ describe("국내 판매가 조사 양식", () => {
       [69990, true, "시험 12년", "코스트코 세종점"],
       [94990, false, "시험 12년", "코스트코 세종점"],
     ]);
+  });
+  it("행사 마지막 날: 연도가 없으면 조사 날짜 뒤에 처음 오는 날", () => {
+    const until = (c: string) => parseWonCell(c, "2026-12-26")?.until;
+    assert.deepEqual([until("93900 행사 ~12/31"), until("117900 행사 (정가 146900) ~1/3"), until("117900 행사 ~2027-01-24")], ["2026-12-31", "2027-01-03", "2027-01-24"]);
+    for (const bad of ["93900 ~12/31", "93900 행사 ~13/1", "93900 행사 ~2/30", "93900 행사 ~2026-12-25"]) assert.equal(parseWonCell(bad, "2026-12-26"), null, bad);
+    const { rows } = parseKoreaSheet("조사 날짜,2026-12-26\nproduct_id,술 이름,용량,면세점가(참고),이마트\na,,,,117900 행사 (정가 146900) ~1/3", new Set(["a"]), "2026-12-29");
+    assert.deepEqual(rows.map((r) => [r.price, r.promoUntil]), [[117900, "2027-01-03"], [146900, undefined]]);
   });
 });

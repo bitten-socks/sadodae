@@ -4,7 +4,7 @@
 //   product_id,술 이름,용량,면세점가(참고),이마트,트레이더스,이마트 성수점,한강주류(서울 마포)
 //   balvenie-12-doublewood-700,발베니 12년 더블우드,700,,119000,99800 행사,,
 //
-// 빈 칸은 건너뛴다. 행사가는 숫자 뒤에 "행사"를 붙인다. 가격표에 정상가도 있으면 "117900 행사 (정가 146900)" — 둘 다 넣는다. 매장 칸은 제목을 고치거나 오른쪽에 더하면 된다.
+// 빈 칸은 건너뛴다. 행사가는 숫자 뒤에 "행사"를 붙인다. 가격표에 정상가도 있으면 "117900 행사 (정가 146900)" — 둘 다 넣는다. 행사 마지막 날은 끝에 "~1/3" 또는 "~2027-01-03". 매장 칸은 제목을 고치거나 오른쪽에 더하면 된다.
 import { storeRow, parseStoreHeader } from "../korea/stores";
 import { parseNewProduct, splitCsvLine, type ManualRow } from "./manual";
 
@@ -22,16 +22,28 @@ export function decodeCsv(bytes: Uint8Array): string {
 
 export const isKoreaSheet = (text: string) => text.replace(/^\uFEFF/, "").trimStart().startsWith(KOREA_DATE_LABEL);
 
-/** "79,800", "79800원", "79800 행사", "79800 행사 (정가 99800)" → 가격. 숫자로 읽을 수 없으면 null */
-export function parseWonCell(cell: string): { won: number; promo: boolean; regular?: number } | null {
+const realDate = (d: string) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
+
+/** 행사 마지막 날. 연도가 없으면 조사 날짜 뒤에 처음 오는 그 날짜. 없는 날짜이거나 조사 날짜보다 앞이면 null */
+function promoEnd(y: string | undefined, m: string, d: string, surveyedOn: string): string | null {
+  const at = (year: number) => `${year}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  const year = Number(surveyedOn.slice(0, 4));
+  const end = y ? at(Number(y)) : at(year) >= surveyedOn ? at(year) : at(year + 1);
+  return realDate(end) && end >= surveyedOn ? end : null;
+}
+
+/** "79,800", "79800원", "79800 행사", "79800 행사 (정가 99800) ~1/3" → 가격. 읽을 수 없으면 null */
+export function parseWonCell(cell: string, surveyedOn: string): { won: number; promo: boolean; regular?: number; until?: string } | null {
   const num = String.raw`(\d{1,3}(?:,\d{3})+|\d+)\s*원?`;
-  const m = new RegExp(String.raw`^₩?\s*${num}\s*(?:(행사)\s*(?:\(\s*정가\s*${num}\s*\))?)?$`).exec(cell.normalize("NFKC").trim());
+  const m = new RegExp(String.raw`^₩?\s*${num}\s*(?:(행사)\s*(?:\(\s*정가\s*${num}\s*\))?\s*(?:~\s*(?:(\d{4})[-./])?(\d{1,2})[-./](\d{1,2}))?)?$`).exec(cell.normalize("NFKC").trim());
   if (!m) return null;
   const won = Number(m[1].replaceAll(",", ""));
   const regular = m[3] ? Number(m[3].replaceAll(",", "")) : null;
   // 천 원 미만이나 1억 원 이상은 자릿수를 잘못 적은 것으로 본다. 정가는 행사가보다 비싸야 한다
   if (won < 1000 || won >= 100_000_000 || (regular != null && (regular <= won || regular >= 100_000_000))) return null;
-  return { won, promo: Boolean(m[2]), ...(regular != null ? { regular } : {}) };
+  const until = m[5] ? promoEnd(m[4], m[5], m[6], surveyedOn) : undefined;
+  if (until === null) return null;
+  return { won, promo: Boolean(m[2]), ...(regular != null ? { regular } : {}), ...(until ? { until } : {}) };
 }
 
 export function parseKoreaSheet(text: string, productIds: Set<string>, today: string): { rows: ManualRow[]; errors: string[] } {
@@ -41,8 +53,7 @@ export function parseKoreaSheet(text: string, productIds: Set<string>, today: st
   const first = lines.findIndex((l) => l.trim());
   const dm = /^(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})\.?$/.exec(splitCsvLine(lines[first] ?? "")[1] ?? "");
   const date = dm ? `${dm[1]}-${dm[2].padStart(2, "0")}-${dm[3].padStart(2, "0")}` : "";
-  const real = date && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date);
-  if (!real) return { rows, errors: [`첫 줄에 조사 날짜를 적으세요 (예: ${KOREA_DATE_LABEL},2026-12-26)`] };
+  if (!date || !realDate(date)) return { rows, errors: [`첫 줄에 조사 날짜를 적으세요 (예: ${KOREA_DATE_LABEL},2026-12-26)`] };
   if (date > today) return { rows, errors: [`조사 날짜 ${date}가 오늘(${today})보다 뒤입니다`] };
 
   const headAt = lines.findIndex((l) => splitCsvLine(l)[0] === "product_id");
@@ -78,8 +89,8 @@ export function parseKoreaSheet(text: string, productIds: Set<string>, today: st
     if (usedProducts.has(productId)) return void errors.push(`${n}행: 같은 술이 두 줄입니다 ${productId}`);
     usedProducts.add(productId);
     for (const { c, i } of filled) {
-      const p = parseWonCell(c);
-      if (!p) errors.push(`${n}행 ${head[i] || `${i + 1}번째 칸`}: 가격 "${c}" (예: 79800, 79800 행사, 79800 행사 (정가 99800))`);
+      const p = parseWonCell(c, date);
+      if (!p) errors.push(`${n}행 ${head[i] || `${i + 1}번째 칸`}: 가격 "${c}" (예: 79800, 79800 행사, 79800 행사 (정가 99800) ~1/3)`);
       else if (!head[i]) errors.push(`${n}행 ${i + 1}번째 칸: 매장 이름이 없는 칸에 가격이 있습니다`);
       else if (storeAt.has(i)) {
         const s = storeAt.get(i)!;
@@ -97,7 +108,7 @@ export function parseKoreaSheet(text: string, productIds: Set<string>, today: st
           url: null,
           note: null,
         };
-        rows.push({ ...row, price: p.won, promo: p.promo });
+        rows.push({ ...row, price: p.won, promo: p.promo, ...(p.until ? { promoUntil: p.until } : {}) });
         if (p.regular != null) rows.push({ ...row, ...(fresh ? { newProduct: { ...fresh } } : {}), price: p.regular, promo: false });
       }
     }

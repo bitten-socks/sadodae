@@ -125,6 +125,7 @@ async function main() {
               kind: "manual" as const,
               taxIncluded: r.taxIncluded,
               promo: r.promo ?? false,
+              promoUntil: r.promoUntil ?? null,
               // 행사가와 정상가를 같은 날 함께 남긴다 (src/korea/review.ts와 같은 표기)
               sourceSku: r.promo ? `${r.productId}:promo` : r.productId,
               sourceName: r.note ? `직접 조사: ${r.note}` : "직접 조사",

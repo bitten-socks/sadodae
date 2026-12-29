@@ -1,10 +1,11 @@
 // 3단계 화면이 읽는 데이터. 데이터는 하루 1회(03:00 KST 수집·계산) 바뀌므로 1시간 캐시한다.
 // 직접 조사 후 `npm run compute`를 돌리면 1시간 안에 화면에 반영된다.
-import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { cacheLife } from "next/cache";
 import { getDb } from "@/db/client";
-import { fairPrices, fairStorePrices, products } from "@/db/schema";
+import { fairPrices, fairStorePrices, prices, products } from "@/db/schema";
 import { loadKnown } from "@/shelf/known";
+import type { RetailRow } from "./picks";
 import type { CityStorePrice } from "./stores";
 import { isCity, type City, type Place, type Domestic, type JapanBest, type ListItem } from "./pricing";
 
@@ -23,6 +24,7 @@ export const getListData = (place: Place) => uncachedError(cachedListData(place)
 export const getProductDetail = (id: string, place: Place) => uncachedError(cachedProductDetail(id, place));
 export const getLatestFx = () => uncachedError(cachedLatestFx());
 export const getStorePrices = () => uncachedError(cachedStorePrices());
+export const getRetailRows = () => uncachedError(cachedRetailRows());
 export const getKnownProducts = () => uncachedError(cachedKnownProducts());
 
 /** 사진에서 읽은 이름을 견줄 술 목록 (src/shelf/known.ts) */
@@ -328,6 +330,25 @@ async function cachedStorePrices(): Promise<LoadResult<CityStorePrice[]>> {
     return { ok: true, data: rows.map((r) => ({ ...r, area: r.area as City })) };
   } catch (err) {
     console.error("getStorePrices failed", err);
+    throw err;
+  }
+}
+
+/** 추천의 "국내에서 싸게 나온 술"용: 90일 안에 국내 매장에서 확인한 정상가와 행사가 */
+async function cachedRetailRows(): Promise<LoadResult<RetailRow[]>> {
+  "use cache";
+  cacheLife("hours");
+  const db = getDb();
+  if (!db) return { ok: false, reason: "no_db" };
+  try {
+    const since = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10);
+    const rows = await db
+      .select({ productId: prices.productId, storeId: prices.storeId, price: prices.price, promo: prices.promo, promoUntil: prices.promoUntil, on: prices.collectedOn })
+      .from(prices)
+      .where(and(eq(prices.currency, "KRW"), isNull(prices.voidedAt), gte(prices.collectedOn, since)));
+    return { ok: true, data: rows };
+  } catch (err) {
+    console.error("getRetailRows failed", err);
     throw err;
   }
 }

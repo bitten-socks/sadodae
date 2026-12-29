@@ -3,8 +3,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import type { ShelfMode } from "@/shelf/recognize";
 import { resolvePlace } from "@/web/place";
-import { CITIES, isCity } from "@/web/pricing";
-import { Notice } from "../_components/ui";
+import { CITIES, fmtKrwShort, isCity, retailNote } from "@/web/pricing";
+import { getListData } from "@/web/queries";
+import { loadFailNotice } from "../_components/ui";
+import { ReportDrink } from "./ReportDrink";
 import { ShelfApp } from "./ShelfApp";
 
 // 4단계: 매대 사진으로 바로 판정 (spec §4). 사진 원본은 저장하지 않는다.
@@ -15,10 +17,6 @@ type Query = { city?: string; mode?: string };
 export default function ShelfPage({ searchParams }: { searchParams: Promise<Query> }) {
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 pb-24">
-      <header className="pt-6 pb-1">
-        <h1 className="text-[22px] font-extrabold leading-tight">사진으로 확인</h1>
-        <p className="mt-1 text-sm text-muted">찍으면 한국에서 살 때보다 얼마나 싼지 바로 알려 드려요.</p>
-      </header>
       <Suspense fallback={<p className="py-10 text-center text-sm text-muted">불러오는 중…</p>}>
         <Body searchParams={searchParams} />
       </Suspense>
@@ -30,21 +28,61 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
   const q = await searchParams;
   const place = await resolvePlace(q.city);
   // 한국 가격표(원) 인식은 4.6단계. 지금 찍으면 원을 엔으로 읽을 수 있어 막는다
+  if (place === "korea") {
+    const res = await getListData(place);
+    return (
+      <>
+        <Head title="본 가격 알려주기" body="국내 매장에서 본 가격을 알려 주세요. 확인한 뒤 국내 판매가에 넣어요. 가격표 사진은 아직 준비 중이에요." />
+        {res.ok ? (
+          <ReportDrink items={res.data.items.map((i) => ({ id: i.id, name: i.nameKo, ml: i.volumeMl, note: i.retail && `국내 판매가 ${fmtKrwShort(i.retail.krw)}${i.retail.stores ? ` · ${retailNote(i.retail.stores)}` : ""}` }))} />
+        ) : (
+          loadFailNotice(res.reason)
+        )}
+        <JapanCities />
+      </>
+    );
+  }
   if (!isCity(place)) {
     return (
       <>
-        <Notice title="어느 도시에서 찍으세요?" body="도시를 고르면 카메라를 열 수 있어요. 한국 가격표(원) 사진은 아직 준비 중이에요." />
-        <div className="mt-3 flex flex-col gap-2">
-          {CITIES.map((c) => (
-            <Link key={c.id} href={`/shelf?city=${c.id}`} replace className="btn-outline">
-              {c.label}
-            </Link>
-          ))}
-        </div>
+        <Head title="사진 없이 담으세요" body="면세점 술은 가격을 이미 알고 있어서 찍지 않아도 돼요. 목록에서 술을 누르면 달러 가격이 채워져 있어요." />
+        <Link href="/?city=dutyfree" className="btn-primary mt-4">
+          면세점 목록 보기
+        </Link>
+        <JapanCities />
       </>
     );
   }
   const mode: ShelfMode = q.mode === "shelf" ? "shelf" : "single";
   // Next.js는 탭을 옮겨도 화면 상태를 보존한다. 도시를 바꾸고 돌아오면 이전 도시·매장이 남지 않게 새로 시작한다
-  return <ShelfApp key={place} initialCity={place} initialMode={mode} />;
+  return (
+    <>
+      <Head title="사진으로 확인" body="찍으면 한국에서 살 때보다 얼마나 싼지 바로 알려 드려요." />
+      <ShelfApp key={place} initialCity={place} initialMode={mode} />
+    </>
+  );
+}
+
+function Head({ title, body }: { title: string; body: string }) {
+  return (
+    <header className="pt-6 pb-1">
+      <h1 className="text-[22px] font-extrabold leading-tight">{title}</h1>
+      <p className="mt-1 text-sm text-muted">{body}</p>
+    </header>
+  );
+}
+
+function JapanCities() {
+  return (
+    <section className="mt-10">
+      <h2 className="text-sm font-bold">일본 매장에 계신가요? 도시를 고르면 카메라를 열 수 있어요</h2>
+      <div className="mt-2 flex gap-2">
+        {CITIES.map((c) => (
+          <Link key={c.id} href={`/shelf?city=${c.id}`} replace className="btn-outline">
+            {c.label}
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
 }

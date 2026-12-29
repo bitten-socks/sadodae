@@ -190,6 +190,7 @@ export const prices = pgTable(
     kind: priceKindEnum("kind").notNull(),
     taxIncluded: boolean("tax_included"),
     promo: boolean("promo").notNull().default(false), // 국내 행사가. 대표가에 정상가와 함께 넣는다 (spec §8-⑪)
+    promoUntil: date("promo_until", { mode: "string" }), // 행사 마지막 날. 모르면 비움. 지난 행사는 추천에서 뺀다
     sourceSku: text("source_sku").notNull(),
     sourceName: text("source_name").notNull(), // 출처의 원래 표기
     url: text("url"),
