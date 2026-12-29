@@ -4,7 +4,7 @@
 //   product_id,술 이름,용량,면세점가(참고),이마트,트레이더스,이마트 성수점,한강주류(서울 마포)
 //   balvenie-12-doublewood-700,발베니 12년 더블우드,700,,119000,99800 행사,,
 //
-// 빈 칸은 건너뛴다. 행사가는 숫자 뒤에 "행사"를 붙인다. 매장 칸은 제목을 고치거나 오른쪽에 더하면 된다.
+// 빈 칸은 건너뛴다. 행사가는 숫자 뒤에 "행사"를 붙인다. 가격표에 정상가도 있으면 "117900 행사 (정가 146900)" — 둘 다 넣는다. 매장 칸은 제목을 고치거나 오른쪽에 더하면 된다.
 import { storeRow, parseStoreHeader } from "../korea/stores";
 import { parseNewProduct, splitCsvLine, type ManualRow } from "./manual";
 
@@ -22,13 +22,16 @@ export function decodeCsv(bytes: Uint8Array): string {
 
 export const isKoreaSheet = (text: string) => text.replace(/^\uFEFF/, "").trimStart().startsWith(KOREA_DATE_LABEL);
 
-/** "79,800", "79800원", "79800 행사" → 가격. 숫자로 읽을 수 없으면 null */
-export function parseWonCell(cell: string): { won: number; promo: boolean } | null {
-  const m = /^₩?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*원?\s*(행사)?$/.exec(cell.normalize("NFKC").trim());
+/** "79,800", "79800원", "79800 행사", "79800 행사 (정가 99800)" → 가격. 숫자로 읽을 수 없으면 null */
+export function parseWonCell(cell: string): { won: number; promo: boolean; regular?: number } | null {
+  const num = String.raw`(\d{1,3}(?:,\d{3})+|\d+)\s*원?`;
+  const m = new RegExp(String.raw`^₩?\s*${num}\s*(?:(행사)\s*(?:\(\s*정가\s*${num}\s*\))?)?$`).exec(cell.normalize("NFKC").trim());
   if (!m) return null;
   const won = Number(m[1].replaceAll(",", ""));
-  // 천 원 미만이나 1억 원 이상은 자릿수를 잘못 적은 것으로 본다
-  return won >= 1000 && won < 100_000_000 ? { won, promo: Boolean(m[2]) } : null;
+  const regular = m[3] ? Number(m[3].replaceAll(",", "")) : null;
+  // 천 원 미만이나 1억 원 이상은 자릿수를 잘못 적은 것으로 본다. 정가는 행사가보다 비싸야 한다
+  if (won < 1000 || won >= 100_000_000 || (regular != null && (regular <= won || regular >= 100_000_000))) return null;
+  return { won, promo: Boolean(m[2]), ...(regular != null ? { regular } : {}) };
 }
 
 export function parseKoreaSheet(text: string, productIds: Set<string>, today: string): { rows: ManualRow[]; errors: string[] } {
@@ -76,11 +79,11 @@ export function parseKoreaSheet(text: string, productIds: Set<string>, today: st
     usedProducts.add(productId);
     for (const { c, i } of filled) {
       const p = parseWonCell(c);
-      if (!p) errors.push(`${n}행 ${head[i] || `${i + 1}번째 칸`}: 가격 "${c}" (예: 79800 또는 79800 행사)`);
+      if (!p) errors.push(`${n}행 ${head[i] || `${i + 1}번째 칸`}: 가격 "${c}" (예: 79800, 79800 행사, 79800 행사 (정가 99800))`);
       else if (!head[i]) errors.push(`${n}행 ${i + 1}번째 칸: 매장 이름이 없는 칸에 가격이 있습니다`);
       else if (storeAt.has(i)) {
         const s = storeAt.get(i)!;
-        rows.push({
+        const row = {
           date,
           productId: fresh ? "" : productId,
           ...(fresh ? { newProduct: { ...fresh } } : {}),
@@ -89,13 +92,13 @@ export function parseKoreaSheet(text: string, productIds: Set<string>, today: st
           chain: s?.chain ?? null,
           region: s?.region ?? null,
           city: null,
-          price: p.won,
-          promo: p.promo,
-          currency: "KRW",
+          currency: "KRW" as const,
           taxIncluded: null,
           url: null,
           note: null,
-        });
+        };
+        rows.push({ ...row, price: p.won, promo: p.promo });
+        if (p.regular != null) rows.push({ ...row, ...(fresh ? { newProduct: { ...fresh } } : {}), price: p.regular, promo: false });
       }
     }
   });

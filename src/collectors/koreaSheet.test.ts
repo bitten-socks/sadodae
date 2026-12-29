@@ -9,6 +9,8 @@ describe("국내 판매가 조사 양식", () => {
   it("가격 칸 읽기", () => {
     assert.deepEqual(parseWonCell("79,800"), { won: 79800, promo: false });
     assert.deepEqual(parseWonCell("79800원 행사"), { won: 79800, promo: true });
+    assert.deepEqual(parseWonCell("117,900 행사 (정가 146,900원)"), { won: 117900, promo: true, regular: 146900 });
+    for (const bad of ["99800 행사 (정가 79800)", "79800 (정가 99800)", "79800 행사 (정가)"]) assert.equal(parseWonCell(bad), null, bad);
     for (const bad of ["7.9만", "79,80", "798", "없음"]) assert.equal(parseWonCell(bad), null);
   });
   it("빈 칸은 건너뛰고 매장마다 한 행", () => {
@@ -39,5 +41,14 @@ describe("국내 판매가 조사 양식", () => {
     assert.equal(decodeCsv(new Uint8Array([0xb0, 0xa1])), "가");
     assert.equal(isKoreaSheet("\uFEFF조사 날짜,"), true);
     assert.equal(isKoreaSheet("date,product_id"), false);
+  });
+  it("행사 가격표에 정상가가 있으면 두 줄로 넣는다", () => {
+    const text = "조사 날짜,2026-12-26\nproduct_id,술 이름,용량,면세점가(참고),코스트코 세종점\nnew|위스키|시험 12년|700,,,,69990 행사 (정가 94990)";
+    const { rows, errors } = parseKoreaSheet(text, new Set(), "2026-12-29");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(rows.map((r) => [r.price, r.promo, r.newProduct?.nameKo, r.storeName]), [
+      [69990, true, "시험 12년", "코스트코 세종점"],
+      [94990, false, "시험 12년", "코스트코 세종점"],
+    ]);
   });
 });
