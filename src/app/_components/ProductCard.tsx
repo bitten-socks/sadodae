@@ -6,7 +6,7 @@ import { cardPrice, type CardItem, type Place } from "@/web/pricing";
 import { rememberListLink } from "./BackLink";
 import { PriceLines, Thumb } from "./ui";
 
-/** 목록 카드: 고른 가격 하나와 비교 한 줄. 누르면 설명·가격 입력·담기가 있는 술 화면으로 간다. */
+/** 목록 카드: 국내 가격과, 일본이면 참고 엔화. 누르면 설명·가격 입력·담기가 있는 술 화면으로 간다. */
 export const ProductCard = memo(function ProductCard({ item, fxJpy, place, anchor }: { item: CardItem; fxJpy: number | null; place: Place; anchor?: string }) {
   const href = `/p/${item.id}?city=${place}`;
   const p = cardPrice(item, place, fxJpy);
@@ -32,10 +32,9 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, place, ancho
             {p.main ? (
               <>
                 <b className="text-lg font-extrabold leading-tight">{p.main}</b> {p.note && <span className="text-xs text-muted">{p.note}</span>}
-                {p.fair && <span className="badge-fair ml-1.5 align-[2px]">적정가 ✓</span>}
               </>
             ) : (
-              <span className="text-sm text-muted">{place === "korea" ? "국내 판매가" : "가격"} 모으는 중</span>
+              <span className="text-sm text-muted">{place === "dutyfree" ? "면세점가" : "국내 판매가"} 모으는 중</span>
             )}
           </p>
           <PriceLines lines={p.lines} />

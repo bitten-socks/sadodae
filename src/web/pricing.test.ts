@@ -133,7 +133,7 @@ describe("목록·추천", () => {
   it("국내 비싼 순: 국내 가격 없는 것은 뒤", () => {
     assert.deepEqual(sortItems(items, "price").map((i) => i.id), ["dassai", "lagavulin", "wine", "none", "hibiki"]);
   });
-  it("일본 싼 순: 카드에 적히는 비교(국내 판매가, 없으면 면세점가)대로, 나머지는 가나다순", () => {
+  it("일본 싼 순: 국내 판매가(없으면 면세점가)와 비교해, 나머지는 가나다순", () => {
     const j = (krw: number) => ({ ...jp(null), krw });
     const free = dom(100_000);
     const more = [
@@ -230,39 +230,24 @@ describe("표기", () => {
   });
 });
 
-describe("카드 가격 하나 (시세 고르기)", () => {
-  const free = { krw: 100_000, sourceName: "신라면세점", price: 70, currency: "USD", observedOn: "2026-12-27", url: null };
-  const retail = { ...free, krw: 120_000, sourceName: "국내 판매가", price: 120_000, currency: "KRW" };
-  const japan = { status: "fair" as const, savingsRate: 0.3, storeName: "매장", priceYen: 7_700, taxFreeYen: 7_000, krw: 70_000, observedOn: "2026-12-27" };
-  const base = { dutyFree: free, retail: null, japan: null, japanCities: [] };
-
-  const text = (p: ReturnType<typeof cardPrice>) => p.lines.map((l) => l.text);
-
-  it("장소를 바꿔도 첫 줄은 국내 판매가와 비교한다", () => {
-    const all = { ...base, retail, japan };
-    const jp = cardPrice(all, "fukuoka", FX);
-    assert.deepEqual([jp.main, text(jp), jp.lines[0].good, jp.fair], ["¥7,700", ["면세 받으면 국내보다 42% 저렴"], true, true]);
-    const df = cardPrice(all, "dutyfree", FX);
-    assert.deepEqual([df.main, df.note, text(df)], ["10만 원", "$70", ["국내보다 17% 저렴", "일본이 3만 원 더 싸요"]]);
-    const kr = cardPrice({ ...all, retail: { ...retail, stores: { count: 3, min: 110_000, max: 130_000 } } }, "korea", FX);
-    assert.deepEqual([kr.main, text(kr)], ["12만 원", ["매장 3곳 (11만 원~13만 원)", "일본에서는 7만 원"]]);
+describe("카드 가격", () => {
+  const free = { ...dom(100_000), price: 70 };
+  const retail = { ...dom(120_000), price: 120_000, currency: "KRW", stores: { count: 3, min: 110_000, max: 130_000 } };
+  it("일본: 국내 가격과 오늘 환율로 바꾼 엔화만. 국내 판매가가 없으면 면세점가라고 밝힌다", () => {
+    assert.deepEqual(cardPrice({ retail, dutyFree: free }, "fukuoka", FX), { main: "12만 원", note: "국내 판매가", lines: ["엔화로 약 ¥12,000"] });
+    assert.deepEqual(cardPrice({ retail: null, dutyFree: free }, "tokyo", FX), { main: "10만 원", note: "면세점가", lines: ["엔화로 약 ¥10,000"] });
+    assert.deepEqual(cardPrice({ retail: null, dutyFree: free }, "tokyo", null).lines, []);
+    assert.deepEqual(cardPrice({ retail: null, dutyFree: null }, "osaka", FX), { main: null, note: null, lines: [] });
   });
-  it("국내 판매가가 없으면 비교한 곳의 이름을 밝히고, 그것도 없으면 모으는 중", () => {
-    assert.deepEqual(text(cardPrice({ ...base, japan }, "fukuoka", FX)), ["면세 받으면 면세점보다 30% 저렴"]);
-    assert.deepEqual(text(cardPrice({ ...base, japan: { ...japan, krw: 80_000 } }, "dutyfree", FX)), ["일본보다 25% 비쌈"]);
-    assert.deepEqual(text(cardPrice(base, "dutyfree", FX)), ["국내 판매가 모으는 중"]);
-    assert.deepEqual(text(cardPrice({ ...base, dutyFree: null, japan }, "fukuoka", FX)), ["국내 판매가 모으는 중"]);
-    assert.deepEqual([cardPrice(base, "korea", FX).main, text(cardPrice(base, "korea", FX))], [null, ["참고: 면세점가 10만 원"]]);
+  it("면세점·국내: 고른 가격이 크게, 다른 가격은 이름과 함께 참고로", () => {
+    assert.deepEqual(cardPrice({ retail, dutyFree: free }, "dutyfree", FX), { main: "10만 원", note: "면세점가 $70", lines: ["국내 판매가 12만 원"] });
+    assert.deepEqual(cardPrice({ retail, dutyFree: free }, "korea", FX), { main: "12만 원", note: "국내 판매가", lines: ["매장 3곳 (11만 원~13만 원)", "면세점가 10만 원"] });
+    assert.deepEqual(cardPrice({ retail: null, dutyFree: free }, "korea", FX), { main: null, note: null, lines: ["면세점가 10만 원"] });
   });
-  it("일본: 면세점이 더 싸면 둘째 줄, 매장이 두 곳 이상이면 제일 싼 곳", () => {
-    const p = cardPrice({ ...base, retail: { ...retail, krw: 150_000 }, japan: { ...japan, krw: 120_000, storeCount: 2, status: "not_fair" } }, "osaka", FX);
-    assert.deepEqual([p.note, text(p), p.fair], ["확인된 2곳 중 제일 싼 매장", ["면세 받으면 국내보다 20% 저렴", "면세점이 2만 원 더 싸요"], false]);
-    assert.deepEqual(text(cardPrice({ ...base, japan: { ...japan, krw: 100_100 } }, "osaka", FX)), ["면세 받으면 면세점과 비슷"]);
-  });
-  it("일본: 매장 가격이 없으면 추천 가격(둘 중 싼 쪽 기준), 그것도 안 되면 다른 도시", () => {
-    const no = cardPrice({ ...base, retail: { ...retail, krw: 90_000 } }, "fukuoka", FX);
-    assert.deepEqual([no.main, no.note, text(no)], ["¥7,920", "이하면 추천", ["국내 판매가 9만 원"]]);
-    assert.deepEqual(text(cardPrice({ ...base, dutyFree: null, japanCities: ["tokyo"] }, "fukuoka", FX)), ["도쿄에는 가격이 있어요"]);
-    assert.equal(cardPrice(base, "fukuoka", null).main, null);
+  it("가격대와 비싼 순은 카드에 보이는 가격대로", () => {
+    const a = item({ id: "a", retail, dutyFree: { ...free, krw: 90_000 }, domestic: dom(90_000) });
+    assert.deepEqual([priceBand(a, "fukuoka"), priceBand(a, "dutyfree")], [2, 1]);
+    const b = item({ id: "b", dutyFree: dom(110_000), domestic: dom(110_000) });
+    assert.deepEqual([sortItems([b, a], "price", "fukuoka")[0].id, sortItems([a, b], "price", "dutyfree")[0].id], ["a", "b"]);
   });
 });

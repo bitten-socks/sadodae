@@ -107,7 +107,7 @@ async function DetailBody({ params, searchParams }: Props) {
                   <b className="text-2xl font-extrabold leading-tight">{p.main}</b> {p.note && <span className="text-xs text-muted">{p.note}</span>}
                 </>
               ) : (
-                <span className="text-sm text-muted">가격 모으는 중</span>
+                <span className="text-sm text-muted">{place === "dutyfree" ? "면세점가" : "국내 판매가"} 모으는 중</span>
               )}
             </p>
             <PriceLines lines={p.lines} />

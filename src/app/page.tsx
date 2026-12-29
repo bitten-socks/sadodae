@@ -45,7 +45,7 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
   const res = await getListData(place);
   if (!res.ok) return loadFailNotice(res.reason);
   const { items, fxJpy, fxUsd, computedOn } = res.data;
-  const { shown, hiddenWines } = filterItems(items, f);
+  const { shown, hiddenWines } = filterItems(items, f, place);
 
   return (
     <>
@@ -110,9 +110,7 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
         <p>면세점가: 신라면세점 온라인몰(비회원가) / 국내 판매가: 직접 조사 / 일본 가격: 직접 조사·매대 사진 / 환율: 유럽중앙은행(Frankfurter)</p>
         <p>
           면세점가는 출국할 때 면세점에서 사는 가격이라 마트·주류점 판매가보다 싼 편이에요. 저희가 확인한 가격이고, 더 싼 곳이 있을 수 있어요.{" "}
-          {!isCity(place)
-            ? "일본 면세가는 후쿠오카·오사카·도쿄에서 확인된 가격 중 가장 싼 것을 원화로 바꾼 값이에요. "
-            : "추천 가격은 면세점가(국내 판매가가 더 싸면 그 가격)보다 20% 싼 가격이에요(일본 면세가 기준, 매대 표시는 세금 포함으로 환산). "}
+          {isCity(place) && "엔화는 한국 가격을 위 환율로 바꾼 참고 값이고, 일본 매장 가격이 아니에요. "}
           가격은 바뀔 수 있으니 매장에서 다시 확인하세요.
         </p>
       </footer>

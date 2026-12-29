@@ -48,11 +48,11 @@ export function Tab({ href, active, children }: { href: string; active: boolean;
   );
 }
 
-/** 큰 가격 아래의 비교 줄 (cardPrice) */
+/** 큰 가격 아래의 참고 줄 (cardPrice) */
 export function PriceLines({ lines }: { lines: CardPrice["lines"] }) {
   return lines.map((l) => (
-    <p key={l.text} className={`text-[13px] ${l.good ? "font-semibold text-accent" : "text-muted"}`}>
-      {l.text}
+    <p key={l} className="text-[13px] text-muted">
+      {l}
     </p>
   ));
 }
