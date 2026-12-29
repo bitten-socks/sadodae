@@ -1,8 +1,8 @@
 import { checkShelfPrice, fmtKrwShort, fmtYen } from "@/web/pricing";
 
-/** 엔 가격을 원화로 바꿔 면세점가(또는 국내 판매가)와 나란히 보여 준다. 모든 줄이 원화라 바로 비교된다. */
-export function PriceCompare({ yen, taxIncluded = true, domesticKrw, domesticLabel, fxJpy }: { yen: number; taxIncluded?: boolean; domesticKrw: number | null; domesticLabel: string; fxJpy: number }) {
-  const c = checkShelfPrice(yen, taxIncluded, domesticKrw, fxJpy);
+/** 엔 가격을 원화로 바꿔 국내 판매가·면세점가와 나란히 보여 준다. 모든 줄이 원화라 바로 비교된다. */
+export function PriceCompare({ yen, taxIncluded = true, retailKrw, dutyFreeKrw, fxJpy }: { yen: number; taxIncluded?: boolean; retailKrw: number | null; dutyFreeKrw: number | null; fxJpy: number }) {
+  const c = checkShelfPrice(yen, taxIncluded, null, fxJpy);
   const rows = [
     { label: "면세 받으면", krw: c.krwTaxFree, sub: fmtYen(c.taxFreeYen), strong: true },
     { label: "세금 포함", krw: c.krwWithTax, sub: fmtYen(c.krwWithTax / fxJpy), strong: false },
@@ -18,9 +18,16 @@ export function PriceCompare({ yen, taxIncluded = true, domesticKrw, domesticLab
             <dd className={`tabular-nums ${r.strong ? "text-base font-extrabold" : ""}`}>{fmtKrwShort(r.krw)}</dd>
           </div>
         ))}
-        <div className="flex items-baseline gap-2 border-t border-line pt-1">
-          <dt className="flex-1 text-muted">{domesticLabel}</dt>
-          <dd className={`tabular-nums ${domesticKrw != null ? "text-base font-extrabold" : "text-muted"}`}>{domesticKrw != null ? fmtKrwShort(domesticKrw) : "확인 중"}</dd>
+        <div className="space-y-1 border-t border-line pt-1">
+          {[
+            { label: "국내 판매가", krw: retailKrw },
+            { label: "면세점가", krw: dutyFreeKrw },
+          ].map((r) => (
+            <div key={r.label} className="flex items-baseline gap-2">
+              <dt className="flex-1 text-muted">{r.label}</dt>
+              <dd className={`tabular-nums ${r.krw != null ? "text-base font-extrabold" : "text-muted"}`}>{r.krw != null ? fmtKrwShort(r.krw) : "모으는 중"}</dd>
+            </div>
+          ))}
         </div>
       </dl>
       <p className="mt-1 text-right text-[11px] text-muted">1엔 {fxJpy.toFixed(2)}원 기준</p>

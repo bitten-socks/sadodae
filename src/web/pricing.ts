@@ -25,6 +25,9 @@ export const PLACES: { id: Place; label: string; group: string }[] = [
   { id: "dutyfree", label: "면세점 가격", group: "한국 ($·₩)" },
   { id: "korea", label: "국내 가격", group: "한국 ($·₩)" },
 ];
+/** 국내 판매가가 이만큼 모이기 전에는 "국내 가격" 메뉴를 숨긴다 (§8-⑫, 2026-12-29 사용자 결정) */
+export const RETAIL_MENU_MIN = 50;
+export const placesFor = (retailCount: number) => PLACES.filter((p) => p.id !== "korea" || retailCount >= RETAIL_MENU_MIN);
 export const PLACE_COOKIE = "sadodae_place";
 export const isPlace = (v: string | null | undefined): v is Place => v === "korea" || v === "dutyfree" || isCity(v);
 export const cityLabel = (area: string) => CITIES.find((c) => c.id === area)?.label ?? (area === "online" ? "일본 온라인" : area);
@@ -87,6 +90,7 @@ export interface JapanBest {
   taxFreeYen: number;
   krw: number;
   observedOn: string;
+  storeCount?: number; // 이 도시에서 가격이 확인된 매장 수
 }
 
 export interface ListItem {
@@ -185,11 +189,18 @@ const byName = (a: ListItem, b: ListItem) => a.nameKo.localeCompare(b.nameKo, "k
 /** 국내나 일본 가격이 하나라도 있는 술. 가격이 없는 술은 목록에서 뺀다 (spec §3-0). */
 export const hasPrice = (i: Pick<ListItem, "domestic" | "japanCities">) => i.domestic != null || i.japanCities.length > 0;
 
-/** 가격순·일본 싼 순. 가나다순은 src/web/ganada.ts의 groupByLetter가 맡는다. */
-export function sortItems(items: ListItem[], sort: Exclude<SortKey, "name">): ListItem[] {
-  if (sort === "price") return [...items].sort((a, b) => (b.domestic?.krw ?? -1) - (a.domestic?.krw ?? -1) || byName(a, b));
+/** 일본에서 사면 국내보다 얼마나 싼가. 국내 판매가가 없으면 면세점가와 비교한다. 카드의 첫 비교 줄과 같은 값 (§8-⑫) */
+export function japanSaving(i: Pick<ListItem, "japan" | "retail" | "dutyFree">): number | null {
+  const base = i.retail ?? i.dutyFree;
+  return i.japan && base ? 1 - i.japan.krw / base.krw : null;
+}
+
+/** 가격순·일본 싼 순. 카드에 보이는 가격·비교와 같은 값으로 줄 세운다. 가나다순은 src/web/ganada.ts의 groupByLetter가 맡는다. */
+export function sortItems(items: ListItem[], sort: Exclude<SortKey, "name">, place: Place = "fukuoka"): ListItem[] {
+  const shown = (i: ListItem) =>
+    (place === "dutyfree" ? i.dutyFree?.krw : place === "korea" ? i.retail?.krw : (i.japan?.krw ?? (i.domestic && i.domestic.krw * (1 - FAIR_SAVINGS_RATE)))) ?? i.domestic?.krw ?? -1;
   // 일본 가격 있는 것 먼저(절약률 높은 순)
-  const score = (i: ListItem) => (i.japan ? (i.japan.savingsRate ?? -9) : -99);
+  const score = sort === "price" ? shown : (i: ListItem) => (i.japan ? (japanSaving(i) ?? -9) : -99);
   return [...items].sort((a, b) => score(b) - score(a) || byName(a, b));
 }
 
@@ -229,59 +240,72 @@ export function toCard(i: ListItem): CardItem {
   return { id, nameKo, nameJa, volumeMl, isLimited, imageUrl, multiBottle, dutyFree: slim(i.dutyFree), retail: slim(i.retail), japan, japanCities };
 }
 
-/** 카드에 크게 보일 가격 하나와 비교 한 줄. 출처·날짜·세금은 카드를 펼쳤을 때만 보여 준다. */
+/** 카드에 크게 보일 가격 하나와 비교 줄(최대 두 줄). 출처·날짜·세금은 술 화면에서 보여 준다. */
 export interface CardPrice {
-  main: string | null; // 없으면 "가격 모으는 중"
+  main: string | null; // 없으면 "모으는 중"
   note: string | null; // 가격 옆 작은 글씨
-  line: string | null; // 비교 한 줄
-  good: boolean; // 강조색으로 보일지
+  lines: { text: string; good: boolean }[]; // good = 강조색
   fair: boolean; // 적정가 표시
 }
 
-/** 고른 시세(일본 도시·면세점·국내)에 맞는 가격 하나만 고른다 (2026-12-27 사용자 결정, spec §3-0). */
+const MIN_GAP_KRW = 1000; // 이보다 작은 차이는 "더 싸요"라고 하지 않는다
+
+/** "보다 12% 저렴" / "과 비슷" */
+const savingWord = (name: string, r: number) =>
+  Math.round(r * 100) === 0 ? `${name}${josa(name)} 비슷` : r > 0 ? `${name}보다 ${fmtPct(r)} 저렴` : `${name}보다 ${fmtPct(-r)} 비쌈`;
+
+/**
+ * 고른 장소(일본 도시·면세점·국내)는 큰 가격만 바꾸고, 첫 비교 줄은 늘 국내 판매가와 견준다 (§8-⑫).
+ * 국내 판매가가 없으면 할인율을 추정하지 않고, 다른 장소의 가격과 그 이름을 밝혀 견준다.
+ */
 export function cardPrice(i: Pick<CardItem, "dutyFree" | "retail" | "japan" | "japanCities">, place: Place, fxJpy: number | null): CardPrice {
-  const none: CardPrice = { main: null, note: null, line: null, good: false, fair: false };
-  const word = (r: number) => (Math.round(r * 100) === 0 ? "과 비슷" : r > 0 ? `보다 ${fmtPct(r)} 저렴` : `보다 ${fmtPct(-r)} 비쌈`);
   const j = i.japan;
+  const wait = { text: "국내 판매가 모으는 중", good: false };
+  const none: CardPrice = { main: null, note: null, lines: [], fair: false };
 
   if (isCity(place)) {
-    const basis = basisOf(i);
-    const name = basis?.currency === "KRW" ? "국내 판매가" : "면세점";
     if (j) {
-      return {
-        main: fmtYen(j.priceYen),
-        note: `${cityLabel(place)} 최근가`,
-        // 절약률은 관광객 면세를 받은 값 기준이다 (§8-② ⓑ)
-        line: j.savingsRate == null ? "비교할 국내 가격이 아직 없어요" : `면세 받으면 ${name}${josa(name, word(j.savingsRate))}`,
-        good: (j.savingsRate ?? 0) > 0,
-        fair: j.status === "fair",
-      };
+      const saving = japanSaving(i);
+      const lines = saving == null ? [wait] : [{ text: `면세 받으면 ${savingWord(i.retail ? "국내" : "면세점", saving)}`, good: saving > 0 }];
+      if (i.retail && i.dutyFree && j.krw - i.dutyFree.krw >= MIN_GAP_KRW) lines.push({ text: `면세점이 ${fmtKrwShort(j.krw - i.dutyFree.krw)} 더 싸요`, good: false });
+      const many = (j.storeCount ?? 0) >= 2;
+      return { main: fmtYen(j.priceYen), note: many ? `확인된 ${j.storeCount}곳 중 제일 싼 ${j.storeName}` : `${cityLabel(place)} 최근가`, lines, fair: j.status === "fair" };
     }
+    const basis = basisOf(i);
     if (basis && fxJpy) {
-      return { ...none, main: fmtYen(suggestedYen(basis.krw, fxJpy).taxIncluded), note: "이하면 추천", line: `${name} ${fmtKrwShort(basis.krw)}` };
+      return { ...none, main: fmtYen(suggestedYen(basis.krw, fxJpy).taxIncluded), note: "이하면 추천", lines: [{ text: `${domesticLabel(basis)} ${fmtKrwShort(basis.krw)}`, good: false }] };
     }
     const others = i.japanCities.filter((c) => c !== place);
-    return { ...none, line: others.length > 0 ? `${others.map(cityLabel).join("·")}에는 가격이 있어요` : null };
+    return { ...none, lines: others.length > 0 ? [{ text: `${others.map(cityLabel).join("·")}에는 가격이 있어요`, good: false }] : [] };
   }
 
-  const own = place === "dutyfree" ? i.dutyFree : i.retail;
-  if (!own) {
-    // 면세점가는 참고로만 적고 싸다·비싸다를 판정하지 않는다
-    const ref = place === "dutyfree" ? i.retail : i.dutyFree;
-    return { ...none, line: ref && `참고: ${domesticLabel(ref)} ${fmtKrwShort(ref.krw)}` };
+  if (place === "dutyfree") {
+    const own = i.dutyFree;
+    if (!own) return { ...none, lines: i.retail ? [{ text: `참고: 국내 판매가 ${fmtKrwShort(i.retail.krw)}`, good: false }] : [] };
+    const base = i.retail ? { name: "국내", krw: i.retail.krw } : j ? { name: "일본", krw: j.krw } : null;
+    const saving = base && 1 - own.krw / base.krw;
+    const lines = base && saving != null ? [{ text: savingWord(base.name, saving), good: saving > 0 }] : [wait];
+    if (i.retail && j && own.krw - j.krw >= MIN_GAP_KRW) lines.push({ text: `일본이 ${fmtKrwShort(own.krw - j.krw)} 더 싸요`, good: false });
+    return { ...none, main: fmtKrwShort(own.krw), note: own.currency === "KRW" ? null : fmtSourcePrice(own.price, own.currency), lines };
   }
-  const other = j ? { name: "일본 면세가", krw: j.krw } : place === "dutyfree" && i.retail ? { name: "국내 판매가", krw: i.retail.krw } : null;
-  const saving = other ? 1 - own.krw / other.krw : null;
+
+  if (!i.retail) return { ...none, lines: i.dutyFree ? [{ text: `참고: 면세점가 ${fmtKrwShort(i.dutyFree.krw)}`, good: false }] : [] };
+  const own = i.retail;
+  const cheaper = [i.dutyFree && { name: "면세점", krw: i.dutyFree.krw }, j && { name: "일본", krw: j.krw }]
+    .filter((x) => x != null)
+    .filter((x) => own.krw - x.krw >= MIN_GAP_KRW)
+    .sort((a, b) => a.krw - b.krw)[0];
   return {
+    ...none,
     main: fmtKrwShort(own.krw),
-    note: own.currency === "KRW" ? null : fmtSourcePrice(own.price, own.currency),
-    line: other && saving != null ? `${other.name}${josa(other.name, word(saving))}` : null,
-    good: (saving ?? 0) > 0,
-    fair: false,
+    lines: [
+      ...(own.stores ? [{ text: retailNote(own.stores), good: false }] : []),
+      ...(cheaper ? [{ text: `${cheaper.name}에서는 ${fmtKrwShort(cheaper.krw)}`, good: false }] : []),
+    ],
   };
 }
-/** "과 비슷"을 받침 없는 말 뒤에서 "와 비슷"으로 */
-const josa = (name: string, s: string) => (s.startsWith("과") && (name.charCodeAt(name.length - 1) - 0xac00) % 28 === 0 ? `와${s.slice(1)}` : s);
+/** 받침이 있으면 "과", 없으면 "와" */
+const josa = (name: string) => ((name.charCodeAt(name.length - 1) - 0xac00) % 28 === 0 ? "와" : "과");
 
 export function parseFilter(q: { c?: string; band?: string; sort?: string }): ListFilter {
   const category = CATEGORIES.some((c) => c.id === q.c) ? (q.c as Category) : null;

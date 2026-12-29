@@ -159,7 +159,7 @@ function Line({ line: l, picked, fxJpy, state, onState, onPick }: LineProps) {
           </span>
         )}
       </p>
-      {yen != null && p && <PriceCompare yen={yen} domesticKrw={p.domesticKrw} domesticLabel={p.domesticLabel} fxJpy={fxJpy} />}
+      {yen != null && p && <PriceCompare yen={yen} retailKrw={p.retailKrw} dutyFreeKrw={p.dutyFreeKrw} fxJpy={fxJpy} />}
       {krw && (
         <p className="mt-1 text-sm tabular-nums">
           면세 받으면 {fmtKrwShort(krw.krwTaxFree)} <span className="text-muted">· 세금 포함 {fmtKrwShort(krw.krwWithTax)}</span>
@@ -230,7 +230,7 @@ function Line({ line: l, picked, fxJpy, state, onState, onPick }: LineProps) {
         <button
           type="button"
           onClick={() => {
-            add({ productId: p.productId, nameKo: p.nameKo, volumeMl: p.volumeMl, yen, taxIncluded: true, taxRefund: true, domesticKrw: p.domesticKrw, domesticLabel: p.domesticLabel, dutyFreeKrw: p.dutyFreeKrw });
+            add({ productId: p.productId, nameKo: p.nameKo, volumeMl: p.volumeMl, yen, taxIncluded: true, taxRefund: true, domesticKrw: p.retailKrw, domesticLabel: "국내 판매가", dutyFreeKrw: p.dutyFreeKrw });
             setAdded(true);
           }}
           className="btn-small mt-2"

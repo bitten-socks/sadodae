@@ -1,10 +1,11 @@
 // 3단계 화면이 읽는 데이터. 데이터는 하루 1회(03:00 KST 수집·계산) 바뀌므로 1시간 캐시한다.
 // 직접 조사 후 `npm run compute`를 돌리면 1시간 안에 화면에 반영된다.
-import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
 import { cacheLife } from "next/cache";
 import { getDb } from "@/db/client";
 import { fairPrices, fairStorePrices, products } from "@/db/schema";
 import { loadKnown } from "@/shelf/known";
+import type { CityStorePrice } from "./stores";
 import { isCity, type City, type Place, type Domestic, type JapanBest, type ListItem } from "./pricing";
 
 const CITY_IDS: City[] = ["fukuoka", "osaka", "tokyo"];
@@ -21,6 +22,8 @@ async function uncachedError<T>(p: Promise<LoadResult<T>>): Promise<LoadResult<T
 export const getListData = (place: Place) => uncachedError(cachedListData(place));
 export const getProductDetail = (id: string, place: Place) => uncachedError(cachedProductDetail(id, place));
 export const getLatestFx = () => uncachedError(cachedLatestFx());
+export const getRetailCount = () => uncachedError(cachedRetailCount());
+export const getStorePrices = () => uncachedError(cachedStorePrices());
 export const getKnownProducts = () => uncachedError(cachedKnownProducts());
 
 /** 사진에서 읽은 이름을 견줄 술 목록 (src/shelf/known.ts) */
@@ -100,6 +103,7 @@ function toJapan(r: FairRow | undefined): JapanBest | null {
     taxFreeYen: r.bestTaxFreeYen ?? 0,
     krw: r.bestKrw,
     observedOn: r.bestOn ?? "",
+    storeCount: r.storeCount,
   };
 }
 
@@ -298,6 +302,53 @@ async function cachedProductDetail(id: string, place: Place): Promise<LoadResult
   } catch (err) {
     // 실패를 값으로 돌려주면 그대로 몇 시간 캐시된다. 던지면 캐시에 남지 않는다
     console.error("getProductDetail failed", err);
+    throw err;
+  }
+}
+
+/** 국내 판매가가 확인된 술의 수 */
+async function cachedRetailCount(): Promise<LoadResult<number>> {
+  "use cache";
+  cacheLife("hours");
+  const db = getDb();
+  if (!db) return { ok: false, reason: "no_db" };
+  try {
+    const computedOn = await latestComputedOn(db);
+    if (!computedOn) return { ok: true, data: 0 };
+    const [row] = await db
+      .select({ n: count() })
+      .from(fairPrices)
+      .where(and(eq(fairPrices.computedOn, computedOn), eq(fairPrices.area, "all"), isNotNull(fairPrices.retailKrw)));
+    return { ok: true, data: row?.n ?? 0 };
+  } catch (err) {
+    console.error("getRetailCount failed", err);
+    throw err;
+  }
+}
+
+/** 담기의 매장 비교용: 일본 세 도시 매장별 가격 (최근 계산, 30일 안에 확인한 것) */
+async function cachedStorePrices(): Promise<LoadResult<CityStorePrice[]>> {
+  "use cache";
+  cacheLife("hours");
+  const db = getDb();
+  if (!db) return { ok: false, reason: "no_db" };
+  try {
+    const computedOn = await latestComputedOn(db);
+    if (!computedOn) return { ok: true, data: [] };
+    const rows = await db
+      .select({
+        area: fairStorePrices.area,
+        storeKey: fairStorePrices.storeKey,
+        storeName: fairStorePrices.storeName,
+        productId: fairStorePrices.productId,
+        taxFreeYen: fairStorePrices.taxFreeYen,
+        observedOn: fairStorePrices.observedOn,
+      })
+      .from(fairStorePrices)
+      .where(and(eq(fairStorePrices.computedOn, computedOn), inArray(fairStorePrices.area, CITY_IDS)));
+    return { ok: true, data: rows.map((r) => ({ ...r, area: r.area as City })) };
+  } catch (err) {
+    console.error("getStorePrices failed", err);
     throw err;
   }
 }

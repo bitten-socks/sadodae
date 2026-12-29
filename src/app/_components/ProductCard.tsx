@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { memo } from "react";
 import { cardPrice, type CardItem, type Place } from "@/web/pricing";
 import { rememberListLink } from "./BackLink";
-import { Thumb } from "./ui";
+import { PriceLines, Thumb } from "./ui";
 
 /** 목록 카드: 고른 가격 하나와 비교 한 줄. 누르면 설명·가격 입력·담기가 있는 술 화면으로 간다. */
 export const ProductCard = memo(function ProductCard({ item, fxJpy, place, anchor }: { item: CardItem; fxJpy: number | null; place: Place; anchor?: string }) {
@@ -35,10 +35,10 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, place, ancho
                 {p.fair && <span className="badge-fair ml-1.5 align-[2px]">적정가 ✓</span>}
               </>
             ) : (
-              <span className="text-sm text-muted">가격 모으는 중</span>
+              <span className="text-sm text-muted">{place === "korea" ? "국내 판매가" : "가격"} 모으는 중</span>
             )}
           </p>
-          {p.line && <p className={`text-[13px] ${p.good ? "font-semibold text-accent" : "text-muted"}`}>{p.line}</p>}
+          <PriceLines lines={p.lines} />
           {(item.isLimited || item.multiBottle) && (
             <div className="mt-1.5 flex flex-wrap gap-1">
               {item.isLimited && <span className="tag-warm">한정·인기</span>}

@@ -13,6 +13,7 @@ import {
   fmtKrwShort,
   isPlace,
   parseFilter,
+  placesFor,
   priceBand,
   sortItems,
   suggestedYen,
@@ -132,9 +133,25 @@ describe("목록·추천", () => {
   it("국내 비싼 순: 국내 가격 없는 것은 뒤", () => {
     assert.deepEqual(sortItems(items, "price").map((i) => i.id), ["dassai", "lagavulin", "wine", "none", "hibiki"]);
   });
-  it("일본 싼 순: 절약률 높은 순, 나머지는 가나다순", () => {
-    const more = [...items, item({ id: "j1", japan: jp(0.1) }), item({ id: "j2", japan: jp(0.3) })];
-    assert.deepEqual(sortItems(more, "japan").map((i) => i.id).slice(0, 3), ["j2", "j1", "dassai"]);
+  it("일본 싼 순: 카드에 적히는 비교(국내 판매가, 없으면 면세점가)대로, 나머지는 가나다순", () => {
+    const j = (krw: number) => ({ ...jp(null), krw });
+    const free = dom(100_000);
+    const more = [
+      ...items,
+      item({ id: "면세점보다 10%", dutyFree: free, japan: j(90_000) }),
+      item({ id: "국내보다 40%", dutyFree: free, retail: dom(200_000), japan: j(120_000) }),
+      item({ id: "비교 없음", japan: j(1) }),
+    ];
+    assert.deepEqual(sortItems(more, "japan").map((i) => i.id).slice(0, 4), ["국내보다 40%", "면세점보다 10%", "비교 없음", "dassai"]);
+  });
+  it("비싼 순: 면세점을 고르면 면세점가로", () => {
+    const a = item({ id: "a", dutyFree: dom(300_000), retail: dom(100_000), domestic: dom(100_000) });
+    const b = item({ id: "b", dutyFree: dom(200_000), domestic: dom(200_000) });
+    assert.deepEqual([sortItems([b, a], "price", "dutyfree")[0].id, sortItems([b, a], "price", "korea")[0].id], ["a", "b"]);
+  });
+  it("국내 가격 메뉴는 국내 판매가 50종부터", () => {
+    assert.equal(placesFor(49).some((p) => p.id === "korea"), false);
+    assert.equal(placesFor(50).some((p) => p.id === "korea"), true);
   });
   it("추천: 국내·일본 가격이 모두 있고 더 싼 술만, 싼 비율 순", () => {
     const d = dom(100_000);
@@ -219,32 +236,33 @@ describe("카드 가격 하나 (시세 고르기)", () => {
   const japan = { status: "fair" as const, savingsRate: 0.3, storeName: "매장", priceYen: 7_700, taxFreeYen: 7_000, krw: 70_000, observedOn: "2026-12-27" };
   const base = { dutyFree: free, retail: null, japan: null, japanCities: [] };
 
-  it("일본: 매장 가격이 있으면 그 가격, 없으면 추천 가격", () => {
-    const has = cardPrice({ ...base, japan }, "fukuoka", FX);
-    assert.deepEqual([has.main, has.line, has.good, has.fair], ["¥7,700", "면세 받으면 면세점보다 30% 저렴", true, true]);
-    const no = cardPrice(base, "fukuoka", FX);
-    assert.deepEqual([no.main, no.note, no.line], ["¥8,800", "이하면 추천", "면세점 10만 원"]);
+  const text = (p: ReturnType<typeof cardPrice>) => p.lines.map((l) => l.text);
+
+  it("장소를 바꿔도 첫 줄은 국내 판매가와 비교한다", () => {
+    const all = { ...base, retail, japan };
+    const jp = cardPrice(all, "fukuoka", FX);
+    assert.deepEqual([jp.main, text(jp), jp.lines[0].good, jp.fair], ["¥7,700", ["면세 받으면 국내보다 42% 저렴"], true, true]);
+    const df = cardPrice(all, "dutyfree", FX);
+    assert.deepEqual([df.main, df.note, text(df)], ["10만 원", "$70", ["국내보다 17% 저렴", "일본이 3만 원 더 싸요"]]);
+    const kr = cardPrice({ ...all, retail: { ...retail, stores: { count: 3, min: 110_000, max: 130_000 } } }, "korea", FX);
+    assert.deepEqual([kr.main, text(kr)], ["12만 원", ["매장 3곳 (11만 원~13만 원)", "일본에서는 7만 원"]]);
   });
-  it("일본: 비교 기준은 면세점가와 국내 판매가 중 싼 쪽 이름으로", () => {
-    const p = cardPrice({ ...base, retail: { ...retail, krw: 90_000 }, japan: { ...japan, status: "not_fair", savingsRate: -0.1 } }, "osaka", FX);
-    assert.deepEqual([p.line, p.good, p.fair], ["면세 받으면 국내 판매가보다 10% 비쌈", false, false]);
-    assert.equal(cardPrice({ ...base, japan: { ...japan, savingsRate: 0.001 } }, "osaka", FX).line, "면세 받으면 면세점과 비슷");
+  it("국내 판매가가 없으면 비교한 곳의 이름을 밝히고, 그것도 없으면 모으는 중", () => {
+    assert.deepEqual(text(cardPrice({ ...base, japan }, "fukuoka", FX)), ["면세 받으면 면세점보다 30% 저렴"]);
+    assert.deepEqual(text(cardPrice({ ...base, japan: { ...japan, krw: 80_000 } }, "dutyfree", FX)), ["일본보다 25% 비쌈"]);
+    assert.deepEqual(text(cardPrice(base, "dutyfree", FX)), ["국내 판매가 모으는 중"]);
+    assert.deepEqual(text(cardPrice({ ...base, dutyFree: null, japan }, "fukuoka", FX)), ["국내 판매가 모으는 중"]);
+    assert.deepEqual([cardPrice(base, "korea", FX).main, text(cardPrice(base, "korea", FX))], [null, ["참고: 면세점가 10만 원"]]);
   });
-  it("일본: 국내 가격도 환율도 없으면 다른 도시를 알려 준다", () => {
-    assert.deepEqual(cardPrice({ ...base, dutyFree: null, japanCities: ["tokyo"] }, "fukuoka", FX).line, "도쿄에는 가격이 있어요");
+  it("일본: 면세점이 더 싸면 둘째 줄, 매장이 두 곳 이상이면 제일 싼 곳", () => {
+    const p = cardPrice({ ...base, retail: { ...retail, krw: 150_000 }, japan: { ...japan, krw: 120_000, storeCount: 2, status: "not_fair" } }, "osaka", FX);
+    assert.deepEqual([p.note, text(p), p.fair], ["확인된 2곳 중 제일 싼 매장", ["면세 받으면 국내보다 20% 저렴", "면세점이 2만 원 더 싸요"], false]);
+    assert.deepEqual(text(cardPrice({ ...base, japan: { ...japan, krw: 100_100 } }, "osaka", FX)), ["면세 받으면 면세점과 비슷"]);
+  });
+  it("일본: 매장 가격이 없으면 추천 가격(둘 중 싼 쪽 기준), 그것도 안 되면 다른 도시", () => {
+    const no = cardPrice({ ...base, retail: { ...retail, krw: 90_000 } }, "fukuoka", FX);
+    assert.deepEqual([no.main, no.note, text(no)], ["¥7,920", "이하면 추천", ["국내 판매가 9만 원"]]);
+    assert.deepEqual(text(cardPrice({ ...base, dutyFree: null, japanCities: ["tokyo"] }, "fukuoka", FX)), ["도쿄에는 가격이 있어요"]);
     assert.equal(cardPrice(base, "fukuoka", null).main, null);
-    assert.equal(cardPrice({ ...base, dutyFree: null, japan: { ...japan, savingsRate: null } }, "fukuoka", FX).line, "비교할 국내 가격이 아직 없어요");
-  });
-  it("면세점: 원화와 달러, 일본 가격이 있으면 일본과 비교", () => {
-    const p = cardPrice(base, "dutyfree", FX);
-    assert.deepEqual([p.main, p.note, p.line], ["10만 원", "$70", null]);
-    assert.equal(cardPrice({ ...base, japan: { ...japan, krw: 80_000 } }, "dutyfree", FX).line, "일본 면세가보다 25% 비쌈");
-    assert.equal(cardPrice({ ...base, retail: { ...retail, krw: 125_000 } }, "dutyfree", FX).line, "국내 판매가보다 20% 저렴");
-  });
-  it("국내: 판매가가 없으면 모으는 중이고, 면세점가는 참고로만", () => {
-    assert.deepEqual([cardPrice(base, "korea", FX).main, cardPrice(base, "korea", FX).line], [null, "참고: 면세점가 10만 원"]);
-    const p = cardPrice({ ...base, retail }, "korea", FX);
-    assert.deepEqual([p.main, p.line, p.good], ["12만 원", null, false]);
-    assert.equal(cardPrice({ ...base, retail, japan: { ...japan, krw: 120_000 } }, "korea", FX).line, "일본 면세가와 비슷");
   });
 });

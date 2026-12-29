@@ -16,6 +16,7 @@ function line(p: Partial<CartLine>): CartLine {
     taxIncluded: true,
     taxRefund: true,
     domesticKrw: 150_000,
+    domesticLabel: "국내 판매가",
     ...p,
   };
 }
@@ -74,6 +75,12 @@ describe("면세 한도", () => {
     assert.equal(Math.round(s.paidKrw), 350_000);
   });
 
+  it("절약 기준은 국내 판매가만: 면세점가로 담았던 술은 빼고 면세점가와 따로 견준다", () => {
+    const s = summarizeCart([line({ dutyFreeKrw: 125_000 }), line({ domesticKrw: 200_000, domesticLabel: "면세점가" }), line({ domesticLabel: undefined })], FX_JPY, FX_USD);
+    assert.deepEqual([s.savings.domesticKrw, s.savings.excluded], [150_000, 2]);
+    assert.deepEqual([s.vsDutyFree?.baseKrw, Math.round(s.vsDutyFree!.paidKrw), s.vsDutyFree?.count], [325_000, 200_000, 2]);
+  });
+
   it("한국에서 담은 술은 면세 한도에 넣지 않고 따로 합계를 낸다", () => {
     const base = { productId: "p", nameKo: "술", volumeMl: 700, taxIncluded: true, taxRefund: true };
     const lines = [
@@ -95,7 +102,7 @@ describe("면세 한도", () => {
     const base = { productId: "p", nameKo: "술", taxIncluded: true, taxRefund: true };
     const lines = [
       { ...base, key: "jp", volumeMl: 700, yen: 11_000, domesticKrw: null },
-      { ...base, key: "df", volumeMl: 1000, yen: 0, usd: 100, domesticKrw: 200_000 },
+      { ...base, key: "df", volumeMl: 1000, yen: 0, usd: 100, domesticKrw: 200_000, domesticLabel: "국내 판매가" },
     ];
     const s = summarizeCart(lines, FX_JPY, FX_USD);
     assert.deepEqual([s.count, s.dutyFreeCount, s.volumeMl, s.over], [2, 1, 1700, false]);

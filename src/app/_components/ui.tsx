@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { chartPoints, type Point } from "@/web/pricing";
+import { chartPoints, type CardPrice, type Point } from "@/web/pricing";
 
 export function Notice({ title, body }: { title: string; body: string }) {
   return (
@@ -46,6 +46,15 @@ export function Tab({ href, active, children }: { href: string; active: boolean;
       {children}
     </Link>
   );
+}
+
+/** 큰 가격 아래의 비교 줄 (cardPrice) */
+export function PriceLines({ lines }: { lines: CardPrice["lines"] }) {
+  return lines.map((l) => (
+    <p key={l.text} className={`text-[13px] ${l.good ? "font-semibold text-accent" : "text-muted"}`}>
+      {l.text}
+    </p>
+  ));
 }
 
 /** 제품 이미지 (출처 사이트 이미지, Vercel이 캐시). 없으면 빈 상자. */

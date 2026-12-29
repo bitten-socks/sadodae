@@ -52,7 +52,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
       {deals.length > 0 && (
         <section className="mt-5">
           <h2 className="section-title">{cityName}에서 지금 싼 술</h2>
-          <p className="text-xs text-muted">최근 30일 안에 매장에서 확인한 가격이에요. 국내보다 많이 싼 순서예요.</p>
+          <p className="text-xs text-muted">최근 30일 안에 매장에서 확인한 가격이에요. 면세점가와 국내 판매가 중 싼 쪽보다 많이 싼 순서예요.</p>
           <ol className="mt-2 flex flex-col gap-2">
             {deals.map((d, i) => (
               <Deal key={d.id} item={d} rank={i + 1} today={computedOn ?? ""} href={`/p/${d.id}${q}`} />
@@ -65,7 +65,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
         <section className="mt-5">
           <h2 className="section-title">이 가격 이하면 살 만해요</h2>
           <p className="text-xs text-muted">
-            일본에서 만들거나 블렌딩한 술이에요. {cityName} 매장 가격은 아직 확인 전이라, 매대 가격(세금 포함)을 아래 가격과 비교해 보세요. 면세를 받으면 국내보다 20% 이상 싼 가격이에요.
+            일본에서 만들거나 블렌딩한 술이에요. {cityName} 매장 가격은 아직 확인 전이라, 매대 가격(세금 포함)을 아래 가격과 비교해 보세요. 면세를 받으면 옆에 적힌 면세점가나 국내 판매가보다 20% 이상 싼 가격이에요.
           </p>
           <ul className="mt-2 flex flex-col gap-2">
             {picks.map((i) => (
@@ -79,7 +79,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
         <div className="mt-6 rounded-xl bg-card p-5 text-sm">
           <p className="text-base font-bold">{cityName} 가격을 모으는 중이에요</p>
           <p className="mt-1 text-muted">
-            매장 가격이 등록되면 국내보다 싼 술부터 보여 드려요. 매장에 계시면 술과 가격표를 찍어 바로 비교해 보세요.
+            매장 가격이 등록되면 한국에서 살 때보다 싼 술부터 보여 드려요. 매장에 계시면 술과 가격표를 찍어 바로 비교해 보세요.
           </p>
           <Link href={`/shelf${q}`} className="btn-primary mt-4">
             사진으로 확인하기

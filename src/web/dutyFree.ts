@@ -36,7 +36,7 @@ export interface CartLine {
   taxIncluded: boolean; // 매대 가격이 세금 포함인가
   taxRefund: boolean; // 일본 면세(소비세 환급)를 받는가
   domesticKrw: number | null; // 담을 때의 국내 기준가 (한국에서 담으면 국내 판매가)
-  domesticLabel?: string; // 기준가의 이름 (면세점가 / 국내 판매가)
+  domesticLabel?: string; // 기준가의 이름. 2026-12-29부터는 늘 국내 판매가이고, 전에 담은 술에는 면세점가도 있다
   // 한국에서 담은 술: 낸 돈(원). 있으면 yen은 0이고 면세 한도 계산에 넣지 않는다
   won?: number;
   // 한국 면세점에서 담은 술: 낸 돈(달러). 있으면 yen은 0이고, 일본에서 산 술과 한 한도로 합친다
@@ -96,13 +96,20 @@ export interface CartSummary {
   overUsd: boolean;
   over: boolean; // 둘 중 하나라도 넘으면 면세 범위 밖
   savings: {
-    domesticKrw: number; // 국내 가격이 있는 병만의 국내 기준가 합계
+    domesticKrw: number; // 국내 판매가가 있는 병만의 국내 판매가 합계
     paidKrw: number; // 같은 병들의 낸 돈
     amount: number;
     rate: number | null;
-    excluded: number; // 국내 가격이 없어 절약 합계에서 뺀 병 수
+    excluded: number; // 국내 판매가가 없어 절약 합계에서 뺀 병 수
   };
+  /** 일본에서 산 술을 면세점가와 견준 합계 (면세점가를 아는 병만). 국내 판매가가 없을 때 보여 준다 */
+  vsDutyFree: { baseKrw: number; paidKrw: number; count: number } | null;
 }
+
+/** 저장된 기준가가 국내 판매가인 것만. 전에 면세점가를 기준으로 담은 술은 절약 합계에서 뺀다 (§8-⑫) */
+export const retailOf = (l: CartLine): number | null => (l.domesticLabel === "국내 판매가" ? l.domesticKrw : null);
+/** 담을 때의 면세점가 */
+export const dutyFreeOf = (l: CartLine): number | null => l.dutyFreeKrw ?? (l.domesticLabel === "면세점가" ? l.domesticKrw : null);
 
 /** 한국에 들고 들어오는 술(일본 + 한국 면세점)을 합쳐 센다. 한국 매장에서 산 술은 면세 한도와 상관없다. */
 export function summarizeCart(all: CartLine[], fxJpy: number, fxUsd: number): CartSummary {
@@ -112,12 +119,20 @@ export function summarizeCart(all: CartLine[], fxJpy: number, fxUsd: number): Ca
   let domesticKrw = 0;
   let comparablePaid = 0;
   let excluded = 0;
+  const vs = { baseKrw: 0, paidKrw: 0, count: 0 };
   for (const l of lines) {
     const krw = paidKrwOf(l, fxJpy, fxUsd);
     volumeMl += l.volumeMl;
     paidKrw += krw;
-    if (l.domesticKrw != null && l.domesticKrw > 0) {
-      domesticKrw += l.domesticKrw;
+    const retail = retailOf(l);
+    const free = isDutyFree(l) ? null : dutyFreeOf(l);
+    if (free) {
+      vs.baseKrw += free;
+      vs.paidKrw += krw;
+      vs.count++;
+    }
+    if (retail) {
+      domesticKrw += retail;
       comparablePaid += krw;
     } else excluded++;
   }
@@ -142,5 +157,6 @@ export function summarizeCart(all: CartLine[], fxJpy: number, fxUsd: number): Ca
       rate: domesticKrw > 0 ? 1 - comparablePaid / domesticKrw : null,
       excluded,
     },
+    vsDutyFree: vs.count > 0 ? vs : null,
   };
 }

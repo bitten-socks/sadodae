@@ -1,11 +1,12 @@
 "use client";
 
-// 매대 가격을 입력하면 국내 대비 몇 % 싼지 바로 보여 주고 담을 수 있게 한다 (관점 ①).
+// 매대 가격을 입력하면 국내 판매가보다 몇 % 싼지 바로 보여 주고 담을 수 있게 한다 (관점 ①).
 // 한국 매장에서 살 때(korea)는 원으로 적은 가격을 국내 판매가·일본 면세가와 비교한다 (spec §3-0).
 // 그때 면세점가는 출국할 때만 살 수 있어 "비쌈"으로 판정하지 않고 참고로만 보여 준다.
 // 한국 면세점에서 살 때(dutyfree)는 확인된 달러 가격을 미리 채운다. 쿠폰·적립금으로 달라지면 고쳐 담는다.
+import Link from "next/link";
 import { useId, useState } from "react";
-import { basisOf, checkKrwPrice, checkShelfPrice, domesticLabel, fmtKrwShort, fmtPct, fmtUsd, type Domestic, type Place } from "@/web/pricing";
+import { basisOf, checkKrwPrice, checkShelfPrice, fmtKrwShort, fmtPct, fmtUsd, type Domestic, type Place } from "@/web/pricing";
 import { useCart } from "./cart";
 import { PriceCompare } from "./PriceCompare";
 import { ReportPrice } from "./ReportPrice";
@@ -27,9 +28,9 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
   const won = place === "korea";
   const usd = place === "dutyfree";
   const freeUsd = dutyFree?.currency === "USD" ? dutyFree.price : null;
-  const basis = basisOf({ retail, dutyFree });
-  const domesticKrw = basis?.krw ?? null;
-  const { add } = useCart();
+  const refKrw = (retail ?? dutyFree)?.krw ?? null; // 첫 줄은 국내 판매가와. 없으면 면세점가와 이름을 밝혀 (§8-⑫)
+  const { add, wish, toggleWish } = useCart();
+  const wished = wish.some((w) => w.productId === productId);
   const [raw, setRaw] = useState(usd && freeUsd ? String(freeUsd) : "");
   const [taxIncluded, setTaxIncluded] = useState(true);
   const [added, setAdded] = useState(false);
@@ -38,14 +39,16 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
   const valid = amount > 0 && amount < (won ? 100_000_000 : usd ? 100_000 : 10_000_000);
   const krw = usd ? amount * fxUsd : amount;
   const k = valid && (won || usd) ? checkKrwPrice(krw, retail?.krw ?? null, japanKrw) : null;
-  const c = valid && !won && !usd ? checkShelfPrice(yen, taxIncluded, domesticKrw, fxJpy) : null;
+  const c = valid && !won && !usd ? checkShelfPrice(yen, taxIncluded, refKrw, fxJpy) : null;
+  // 강조색은 적정가 기준(면세점가와 국내 판매가 중 싼 쪽, §8-②)을 넘을 때만
+  const fair = c != null && checkShelfPrice(yen, taxIncluded, basisOf({ retail, dutyFree })?.krw ?? null, fxJpy).fairTaxFree;
 
   const onAdd = () => {
     if (!valid) return;
     const common = { productId, nameKo, volumeMl, taxIncluded, taxRefund: true };
     if (usd) add({ ...common, yen: 0, usd: amount, domesticKrw: retail?.krw ?? null, domesticLabel: "국내 판매가", japanKrw });
     else if (won) add({ ...common, yen: 0, won: amount, domesticKrw: retail?.krw ?? null, dutyFreeKrw: dutyFree?.krw ?? null, japanKrw });
-    else add({ ...common, yen, domesticKrw, domesticLabel: domesticLabel(basis), dutyFreeKrw: dutyFree?.krw ?? null });
+    else add({ ...common, yen, domesticKrw: retail?.krw ?? null, domesticLabel: "국내 판매가", dutyFreeKrw: dutyFree?.krw ?? null });
     setAdded(true);
     if (!usd) setRaw("");
   };
@@ -98,7 +101,11 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
           )}
           {k.vsRetail != null ? (
             <p className={k.vsRetail >= 0 ? "font-bold text-accent" : "font-semibold"}>
-              국내 판매가보다 {resultWord(k.vsRetail)} <span className="text-xs font-normal text-muted">({fmtKrwShort(retail!.krw)})</span>
+              국내 판매가보다 {resultWord(k.vsRetail)}{" "}
+              <span className="text-xs font-normal text-muted">
+                ({fmtKrwShort(retail!.krw)}
+                {(retail!.stores?.count ?? 0) > 1 && `, 매장 ${retail!.stores!.count}곳의 가운데 값`})
+              </span>
             </p>
           ) : (
             <p className="text-muted">국내 판매가는 아직 모으는 중이라 비교는 못 해요</p>
@@ -121,22 +128,19 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
 
       {c && (
         <div className="mt-2 text-sm" aria-live="polite">
-          {c.savingsTaxFree != null && c.savingsWithTax != null ? (
-            <>
-              <p>
-                <span className={c.fairTaxFree ? "font-bold text-accent" : "font-semibold"}>
-                  {domesticLabel(basis)}보다 면세 시 {resultWord(c.savingsTaxFree)}
-                </span>
-                <span className="text-muted"> · 면세 없이 {resultWord(c.savingsWithTax)}</span>
-              </p>
-            </>
-          ) : (
-            <p className="text-muted">국내 가격이 아직 없어 비교는 못 해요</p>
+          {!retail && <p className="text-muted">국내 판매가는 아직 모으는 중이에요</p>}
+          {c.savingsTaxFree != null && c.savingsWithTax != null && (
+            <p>
+              <span className={fair ? "font-bold text-accent" : "font-semibold"}>
+                {retail ? "국내 판매가" : "면세점가"}보다 면세 시 {resultWord(c.savingsTaxFree)}
+              </span>
+              <span className="text-muted"> · 면세 없이 {resultWord(c.savingsWithTax)}</span>
+            </p>
           )}
           {dutyFree && dutyFree.krw < c.krwTaxFree && (
             <p className="text-muted">한국 면세점이 {fmtKrwShort(c.krwTaxFree - dutyFree.krw)} 더 싸요</p>
           )}
-          <PriceCompare yen={yen} taxIncluded={taxIncluded} domesticKrw={domesticKrw} domesticLabel={domesticLabel(basis)} fxJpy={fxJpy} />
+          <PriceCompare yen={yen} taxIncluded={taxIncluded} retailKrw={retail?.krw ?? null} dutyFreeKrw={dutyFree?.krw ?? null} fxJpy={fxJpy} />
         </div>
       )}
 
@@ -153,6 +157,18 @@ export function PriceCheck({ productId, nameKo, volumeMl, retail, dutyFree, japa
         <button type="button" onClick={() => setAdded(false)} className="mt-1 w-full py-2 text-sm text-muted underline">
           한 병 더 담기
         </button>
+      )}
+      {!won && !usd && (
+        <>
+          <button type="button" aria-pressed={wished} onClick={() => toggleWish({ productId, nameKo, volumeMl })} className="btn-outline mt-2">
+            {wished ? "살 술로 골랐어요 ✓" : "가격 없이 살 술로 고르기"}
+          </button>
+          {wished && (
+            <Link href="/cart" className="block py-2 text-center text-sm text-muted underline">
+              담기에서 매장별로 비교하기
+            </Link>
+          )}
+        </>
       )}
       {won && amount >= 1000 && valid && <ReportPrice productId={productId} priceKrw={amount} />}
     </div>

@@ -2,20 +2,24 @@
 
 import Link from "next/link";
 import { isDutyFree, isKorean, JAPAN_ENTRY, LIQUOR_ALLOWANCE, paidKrwOf, paidYen, summarizeCart, summarizeKorea, type CartLine } from "@/web/dutyFree";
-import { fmtKrw, fmtKrwShort, fmtPct, fmtUsd, fmtYen } from "@/web/pricing";
+import { fmtKrw, fmtKrwShort, fmtPct, fmtUsd, fmtYen, type City } from "@/web/pricing";
+import type { CityStorePrice } from "@/web/stores";
 import { BottleGauge } from "../_components/BottleGauge";
 import { useCart } from "../_components/cart";
+import { WishPlan } from "./WishPlan";
 
-export function CartView({ fxJpy, fxUsd, computedOn }: { fxJpy: number; fxUsd: number; computedOn: string }) {
-  const { lines, ready, clear } = useCart();
+const resultWord = (r: number) => (r >= 0 ? `${fmtPct(r)} 저렴` : `${fmtPct(-r)} 비쌈`);
+
+export function CartView({ fxJpy, fxUsd, computedOn, prices, initialCity }: { fxJpy: number; fxUsd: number; computedOn: string; prices: CityStorePrice[]; initialCity: City }) {
+  const { lines, ready, clear, wish } = useCart();
   if (!ready) return <p className="py-10 text-center text-sm text-muted">불러오는 중…</p>;
-  if (lines.length === 0) {
+  if (lines.length === 0 && wish.length === 0) {
     return (
       <div className="mt-6 rounded-xl bg-card p-5 text-sm">
         <p className="text-base font-bold">아직 담은 술이 없어요</p>
-        <p className="mt-1 text-muted">리스트에서 카드를 누르고 매장 가격을 넣어 담아 보세요.</p>
+        <p className="mt-1 text-muted">목록에서 술을 누르고 매장 가격을 넣어 담거나, 가격 없이 살 술로 골라 보세요.</p>
         <Link href="/" className="btn-primary mt-4">
-          리스트로
+          목록으로
         </Link>
       </div>
     );
@@ -25,7 +29,8 @@ export function CartView({ fxJpy, fxUsd, computedOn }: { fxJpy: number; fxUsd: n
   const both = trip.length > 0 && korea.length > 0;
   return (
     <>
-      {both && <h2 className="section-title mt-5">여행에서 살 술</h2>}
+      <WishPlan prices={prices} initialCity={initialCity} fxJpy={fxJpy} fxUsd={fxUsd} today={computedOn} />
+      {trip.length > 0 && (both || wish.length > 0) && <h2 className="section-title mt-8">여행에서 담은 술</h2>}
       {trip.length > 0 && <TripCart lines={trip} fxJpy={fxJpy} fxUsd={fxUsd} />}
       {both && <h2 className="section-title mt-8">한국 매장에서 담은 술</h2>}
       {korea.length > 0 && <KoreaCart lines={korea} />}
@@ -34,15 +39,17 @@ export function CartView({ fxJpy, fxUsd, computedOn }: { fxJpy: number; fxUsd: n
         <span>
           {computedOn} 환율 · 이 기기에만 저장돼요
         </span>
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm("담은 술을 모두 뺄까요?")) clear();
-          }}
-          className="underline"
-        >
-          모두 빼기
-        </button>
+        {lines.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm("담은 술을 모두 뺄까요?")) clear();
+            }}
+            className="underline"
+          >
+            모두 빼기
+          </button>
+        )}
       </div>
     </>
   );
@@ -136,16 +143,7 @@ function TripCart({ lines, fxJpy, fxUsd }: { lines: CartLine[]; fxJpy: number; f
       </section>
 
       <section className="mt-3 rounded-xl bg-card p-4">
-        <h2 className="font-bold">한국에서 살 때보다</h2>
-        <p className="text-xs text-muted">
-          비교 기준:{" "}
-          {[
-            s.dutyFreeCount < s.count && "일본 술은 면세점가·국내 판매가 중 싼 쪽",
-            s.dutyFreeCount > 0 && "면세점 술은 국내 판매가",
-          ]
-            .filter(Boolean)
-            .join(", ")}
-        </p>
+        <h2 className="font-bold">국내 판매가보다</h2>
         {s.savings.rate != null ? (
           <p className="mt-1">
             <b className={`text-xl font-extrabold ${s.savings.amount >= 0 ? "text-accent" : ""}`}>
@@ -157,9 +155,17 @@ function TripCart({ lines, fxJpy, fxUsd }: { lines: CartLine[]; fxJpy: number; f
             </span>
           </p>
         ) : (
-          <p className="mt-1 text-sm text-muted">국내 가격이 있는 술을 담으면 계산돼요.</p>
+          <p className="mt-1 text-sm text-muted">담은 술의 국내 판매가는 아직 모으는 중이에요.</p>
         )}
-        {s.savings.excluded > 0 && <p className="mt-1 text-xs text-muted">국내 가격이 없는 {s.savings.excluded}병은 절약 합계에서 뺐어요.</p>}
+        {s.savings.rate == null && s.vsDutyFree && (
+          <p className="mt-1 text-sm">
+            한국 면세점에서 살 때보다 <b>{resultWord(1 - s.vsDutyFree.paidKrw / s.vsDutyFree.baseKrw)}</b>{" "}
+            <span className="text-muted">
+              ({fmtKrwShort(s.vsDutyFree.baseKrw)} → {fmtKrwShort(s.vsDutyFree.paidKrw)})
+            </span>
+          </p>
+        )}
+        {s.savings.rate != null && s.savings.excluded > 0 && <p className="mt-1 text-xs text-muted">국내 판매가가 없는 {s.savings.excluded}병은 절약 합계에서 뺐어요.</p>}
       </section>
 
       {groups.map((g) => (
@@ -219,7 +225,8 @@ function TripLine({ l, fxJpy, fxUsd }: { l: CartLine; fxJpy: number; fxUsd: numb
       </div>
       <p className="mt-1.5 text-xs text-muted">
         낸 돈 {free ? fmtUsd(l.usd) : fmtYen(paidYen(l))} = {fmtKrwShort(krw)}
-        {l.domesticKrw != null && ` · ${l.domesticLabel ?? "국내 가격"} ${fmtKrwShort(l.domesticKrw)}`}
+        {l.domesticKrw != null && ` · ${l.domesticLabel ?? "담을 때 기준가"} ${fmtKrwShort(l.domesticKrw)}`}
+        {l.dutyFreeKrw != null && l.domesticLabel !== "면세점가" && ` · 면세점가 ${fmtKrwShort(l.dutyFreeKrw)}`}
       </p>
       {other.krw != null && other.krw < krw && (
         <p className="mt-0.5 text-xs font-medium">

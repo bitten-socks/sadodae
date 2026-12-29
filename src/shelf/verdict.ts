@@ -16,6 +16,7 @@ export interface LineProduct {
   volumeMl: number;
   domesticKrw: number | null;
   domesticLabel: string; // 면세점가 / 국내 판매가
+  retailKrw: number | null; // 국내 판매가 (담기의 절약 기준)
   dutyFreeKrw: number | null; // 면세점가 (담기에서 "한국 면세점이 더 싸요"를 알려 줄 때)
   japan: JapanBest | null; // 이 도시 최저 매장가(있으면)
 }
@@ -60,6 +61,7 @@ const toProduct = (p: ListItem): LineProduct => ({
   volumeMl: p.volumeMl,
   domesticKrw: p.domestic?.krw ?? null,
   domesticLabel: p.domestic ? domesticLabel(p.domestic) : "국내 가격",
+  retailKrw: p.retail?.krw ?? null,
   dutyFreeKrw: p.dutyFree?.krw ?? null,
   japan: p.japan,
 });

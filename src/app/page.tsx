@@ -9,9 +9,9 @@ import { loadFailNotice, Notice, Tab } from "./_components/ui";
 import { brandLabeler, groupByLetter } from "@/web/ganada";
 import { resolvePlace } from "@/web/place";
 import { getListData } from "@/web/queries";
-import { BANDS, CATEGORIES, filterItems, isCity, parseFilter, PLACES, sortItems, SORTS, toCard, type ListFilter, type Place } from "@/web/pricing";
+import { BANDS, CATEGORIES, filterItems, isCity, parseFilter, placesFor, sortItems, SORTS, toCard, type ListFilter, type Place } from "@/web/pricing";
 
-// 메인: 눈앞의 술을 오른쪽 가나다 조절바로 찾는 국내 가격표 (spec §3-0, 2026-12-22 사용자 결정)
+// 메인: 눈앞의 술을 오른쪽 가나다 조절바로 찾는 가격표 (spec §3-0, 2026-12-22 사용자 결정)
 type Query = { c?: string; band?: string; sort?: string; city?: string };
 
 export default function Home({ searchParams }: { searchParams: Promise<Query> }) {
@@ -60,7 +60,7 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
               {c.label}
             </Tab>
           ))}
-          <NavSelect label="어느 가격으로 볼지" value={place} options={PLACES.map((p) => ({ ...p, value: p.id, href: hrefWith(f, { city: p.id }) }))} className="ml-auto" />
+          <NavSelect label="어느 가격으로 볼지" value={place} options={placesFor(items.filter((i) => i.retail).length).map((p) => ({ ...p, value: p.id, href: hrefWith(f, { city: p.id }) }))} className="ml-auto" />
         </div>
         <div className="flex gap-1.5 px-4 py-1.5">
           <NavSelect label="정렬" value={f.sort} options={SORTS.map((s) => ({ value: s.id, label: s.label, href: hrefWith(f, { sort: s.id === "name" ? null : s.id }) }))} />
@@ -89,7 +89,7 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
         />
       ) : (
         <ul className="mt-2 flex flex-col gap-2">
-          {sortItems(shown, f.sort).map((i) => (
+          {sortItems(shown, f.sort, place).map((i) => (
             <ProductCard key={i.id} item={toCard(i)} fxJpy={fxJpy} place={place} />
           ))}
         </ul>
@@ -107,7 +107,7 @@ async function ListBody({ searchParams }: { searchParams: Promise<Query> }) {
             {computedOn} 기준 · 1엔 {fxJpy.toFixed(2)}원 · 1달러 {Math.round(fxUsd).toLocaleString("ko-KR")}원
           </p>
         )}
-        <p>국내 가격: 신라면세점 온라인몰(비회원가)·직접 조사 / 일본 가격: 직접 조사·매대 사진 / 환율: 유럽중앙은행(Frankfurter)</p>
+        <p>면세점가: 신라면세점 온라인몰(비회원가) / 국내 판매가: 직접 조사 / 일본 가격: 직접 조사·매대 사진 / 환율: 유럽중앙은행(Frankfurter)</p>
         <p>
           면세점가는 출국할 때 면세점에서 사는 가격이라 마트·주류점 판매가보다 싼 편이에요. 저희가 확인한 가격이고, 더 싼 곳이 있을 수 있어요.{" "}
           {!isCity(place)
