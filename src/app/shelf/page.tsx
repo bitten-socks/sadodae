@@ -27,18 +27,23 @@ export default function ShelfPage({ searchParams }: { searchParams: Promise<Quer
 async function Body({ searchParams }: { searchParams: Promise<Query> }) {
   const q = await searchParams;
   const place = await resolvePlace(q.city);
-  // 한국 가격표(원) 인식은 4.6단계. 지금 찍으면 원을 엔으로 읽을 수 있어 막는다
+  const mode: ShelfMode = q.mode === "shelf" ? "shelf" : "single";
   if (place === "korea") {
     const res = await getListData(place);
     return (
       <>
-        <Head title="본 가격 알려주기" body="국내 매장에서 본 가격을 알려 주세요. 확인한 뒤 국내 판매가에 넣어요. 가격표 사진은 아직 준비 중이에요." />
-        {res.ok ? (
-          <ReportDrink items={res.data.items.map((i) => ({ id: i.id, name: i.nameKo, ml: i.volumeMl, note: i.retail && `국내 판매가 ${fmtKrwShort(i.retail.krw)}${i.retail.stores ? ` · ${retailNote(i.retail.stores)}` : ""}` }))} />
-        ) : (
-          loadFailNotice(res.reason)
-        )}
-        <JapanCities />
+        <Head title="사진으로 확인" body="국내 매장의 가격표를 찍으면 국내 판매가보다 싼지 바로 알려 드려요." />
+        <ShelfApp key="korea" korea initialCity="fukuoka" initialMode={mode}>
+          <section className="mt-10">
+            <h2 className="text-sm font-bold">사진을 못 찍는 매장이면 본 가격만 적어 주세요</h2>
+            {res.ok ? (
+              <ReportDrink items={res.data.items.map((i) => ({ id: i.id, name: i.nameKo, ml: i.volumeMl, note: i.retail && `국내 판매가 ${fmtKrwShort(i.retail.krw)}${i.retail.stores ? ` · ${retailNote(i.retail.stores)}` : ""}` }))} />
+            ) : (
+              loadFailNotice(res.reason)
+            )}
+          </section>
+          <JapanCities />
+        </ShelfApp>
       </>
     );
   }
@@ -53,7 +58,6 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
       </>
     );
   }
-  const mode: ShelfMode = q.mode === "shelf" ? "shelf" : "single";
   // Next.js는 탭을 옮겨도 화면 상태를 보존한다. 도시를 바꾸고 돌아오면 이전 도시·매장이 남지 않게 새로 시작한다
   return (
     <>
@@ -75,7 +79,7 @@ function Head({ title, body }: { title: string; body: string }) {
 function JapanCities() {
   return (
     <section className="mt-10">
-      <h2 className="text-sm font-bold">일본 매장에 계신가요? 도시를 고르면 카메라를 열 수 있어요</h2>
+      <h2 className="text-sm font-bold">일본 매장에 계신가요? 도시를 고르면 엔화 가격표를 찍을 수 있어요</h2>
       <div className="mt-2 flex gap-2">
         {CITIES.map((c) => (
           <Link key={c.id} href={`/shelf?city=${c.id}`} replace className="btn-outline">

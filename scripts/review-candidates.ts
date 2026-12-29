@@ -34,7 +34,7 @@ async function main() {
             c.id,
             `${c.nameKo ?? "(한국어 이름 없음)"} / ${c.labelText}${c.nameEn ? ` / ${c.nameEn}` : ""}`,
             `${c.category ?? "품목 모름"} ${c.volumeMl ? `${c.volumeMl}ml` : "용량 모름"}`,
-            c.priceYen != null ? `¥${c.priceYen.toLocaleString()}` : "가격 없음",
+            c.priceKrw != null ? `${c.priceKrw.toLocaleString()}원${c.promo ? ` 행사${c.regularKrw ? ` (정상가 ${c.regularKrw.toLocaleString()}원)` : ""}${c.promoUntil ? ` ~${c.promoUntil}` : ""}` : ""}` : c.priceYen != null ? `¥${c.priceYen.toLocaleString()}` : "가격 없음",
             `${(c.storeId && storeNames.get(c.storeId)) || "매장 모름"} · ${c.observedOn}`,
           ].join("\t") + (near ? `\n\t↳ 비슷한 술: ${near.name} (${near.id})` : ""),
         );

@@ -1,6 +1,6 @@
 "use client";
 
-// 국내 주류매장의 사진 탭: 원화 가격표 인식 전까지 본 가격을 글자로 알려 준다 (docs/flow-4.9-place-ux.md C).
+// 국내 주류매장의 사진 탭 아래: 찍을 수 없는 매장에서 본 가격을 글자로 알려 준다 (docs/flow-4.9-place-ux.md C).
 import Link from "next/link";
 import { useState } from "react";
 import { ReportPrice } from "../_components/ReportPrice";

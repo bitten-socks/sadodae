@@ -2,10 +2,13 @@
 import { createHash, createHmac } from "node:crypto";
 import { and, asc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
 import type { getDb } from "../db/client";
-import { prices, productCandidates, shelfSubmissions, stores } from "../db/schema";
+import { priceReports, prices, productCandidates, shelfSubmissions, stores } from "../db/schema";
+import { storeRow, type KoreaStore } from "../korea/stores";
 import { checkConfirmLines, type ConfirmLine } from "./confirmLines";
 import { limitHit, type Capture, type City, type LimitHit, type UsageToday } from "./reward";
 import type { ShelfMode } from "./recognize";
+import type { StoredItem } from "./confirmLines";
+import { checkWonLines, wonRows, type WonConfirm, type WonStored } from "./won";
 
 type Db = NonNullable<ReturnType<typeof getDb>>;
 /** 트랜잭션 안팎 어디서나 */
@@ -97,8 +100,9 @@ export async function openSubmission(
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shelf_submissions_limit'))`);
     const hit = limitHit(v.mode, await usageToday(tx, v));
     if (hit) return { ok: false, reason: "limit", hit };
-    const storeId = await resolveStore(tx, v.city, v.store);
-    if (v.mode === "shelf" && !storeId) return { ok: false, reason: "no_store" };
+    // 국내 사진은 가격을 보낼 때 매장을 고른다
+    const storeId = v.city && (await resolveStore(tx, v.city, v.store));
+    if (v.city && v.mode === "shelf" && !storeId) return { ok: false, reason: "no_store" };
     return { ok: true, id: await createSubmission(tx, { ...v, storeId }), storeId };
   });
 }
@@ -124,7 +128,7 @@ interface NewSubmission {
   mode: ShelfMode;
   deviceId: string;
   ipHash: string;
-  city: City;
+  city: City | null; // null = 국내 매장
   storeId: number | null;
   capture: Capture;
   inCity: boolean | null;
@@ -158,12 +162,12 @@ export async function confirmPrices(db: Db, q: { submissionId: string; deviceId:
       .from(shelfSubmissions)
       .where(and(eq(shelfSubmissions.id, q.submissionId), eq(shelfSubmissions.deviceId, q.deviceId), eq(shelfSubmissions.status, "ok")))
       .for("update");
-    if (!sub) return { ok: false, reason: "not_found" };
+    if (!sub?.city) return { ok: false, reason: "not_found" };
     if (sub.confirmedAt) return { ok: false, reason: "already" };
     if (!sub.storeId) return { ok: false, reason: "no_store" };
     // 앨범 사진은 언제 찍었는지 알 수 없어 판정만 한다 (spec §4-4)
     if (sub.capture !== "live") return { ok: false, reason: "not_live" };
-    const checked = checkConfirmLines(sub.items ?? [], q.lines);
+    const checked = checkConfirmLines((sub.items ?? []) as StoredItem[], q.lines);
     if (!checked) return { ok: false, reason: "bad_lines" };
     const { prices: lines, candidates } = checked;
     if (candidates.length) {
@@ -209,5 +213,69 @@ export async function confirmPrices(db: Db, q: { submissionId: string; deviceId:
     }
     await tx.update(shelfSubmissions).set({ confirmedAt: new Date() }).where(eq(shelfSubmissions.id, sub.id));
     return { ok: true, saved: lines.length + candidates.length };
+  });
+}
+
+/**
+ * 국내 사진에서 확인된 가격을 확인 대기로 넣는다 (spec §8-⑪: 운영자가 확인한 뒤 국내 판매가에 반영).
+ * 목록의 술은 price_reports, 없는 술은 product_candidates. 행사가와 정상가는 각각 한 줄. 접수당 한 번만
+ */
+export async function confirmWonPrices(db: Db, q: { submissionId: string; deviceId: string; store: KoreaStore | null; lines: WonConfirm[] }): Promise<ConfirmResult> {
+  return db.transaction(async (tx) => {
+    const [sub] = await tx
+      .select()
+      .from(shelfSubmissions)
+      .where(and(eq(shelfSubmissions.id, q.submissionId), eq(shelfSubmissions.deviceId, q.deviceId), eq(shelfSubmissions.status, "ok"), isNull(shelfSubmissions.city)))
+      .for("update");
+    if (!sub) return { ok: false, reason: "not_found" };
+    if (sub.confirmedAt) return { ok: false, reason: "already" };
+    if (sub.capture !== "live") return { ok: false, reason: "not_live" };
+    const checked = checkWonLines((sub.items ?? []) as WonStored[], q.lines);
+    if (!checked || checked.prices.length + checked.candidates.length === 0) return { ok: false, reason: "bad_lines" };
+    const { store } = q;
+    if (checked.prices.length) {
+      await tx.insert(priceReports).values(
+        checked.prices.flatMap((p) =>
+          wonRows(p).map((r) => ({
+            createdOn: sub.createdOn,
+            productId: p.productId,
+            priceKrw: r.krw,
+            promo: r.promo,
+            promoUntil: r.promoUntil,
+            submissionId: sub.id,
+            chain: store?.chain ?? null,
+            storeName: store ? (store.chain === null ? store.name : store.branch) : null,
+            region: store && store.chain === null ? store.region : null,
+            deviceId: sub.deviceId,
+            ipHash: sub.ipHash,
+          })),
+        ),
+      );
+    }
+    if (checked.candidates.length) {
+      // 매장은 유효한 가격이 생기기 전에는 다른 사람의 목록에 보이지 않는다 (/api/price-reports)
+      const row = store && storeRow(store);
+      if (row) await tx.insert(stores).values({ sourceId: "manual_survey", ...row }).onConflictDoNothing();
+      const [saved] = row ? await tx.select({ id: stores.id }).from(stores).where(and(eq(stores.sourceId, "manual_survey"), eq(stores.code, row.code))) : [];
+      await tx.insert(productCandidates).values(
+        checked.candidates.map(({ read, krw, regularKrw, promo, promoUntil }) => ({
+          submissionId: sub.id,
+          labelText: read.label,
+          nameKo: read.nameKo || null,
+          nameEn: read.nameEn || null,
+          category: read.category,
+          volumeMl: read.volumeMl,
+          ageYears: read.ageYears,
+          priceKrw: krw,
+          regularKrw,
+          promo,
+          promoUntil,
+          storeId: saved?.id ?? null,
+          observedOn: sub.createdOn,
+        })),
+      );
+    }
+    await tx.update(shelfSubmissions).set({ confirmedAt: new Date() }).where(eq(shelfSubmissions.id, sub.id));
+    return { ok: true, saved: checked.prices.length + checked.candidates.length };
   });
 }

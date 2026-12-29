@@ -14,6 +14,16 @@ export function storeOf(r: Report): ReturnType<typeof storeRow> | null {
   return s && storeRow(s);
 }
 
+/** 알려준 가격의 출처가 없으면 만든다 */
+export async function ensureReportSource(tx: Pick<PostgresJsDatabase, "insert">): Promise<string> {
+  const src = sourcesJson.find((s) => s.id === SOURCE_ID)!;
+  await tx
+    .insert(sources)
+    .values({ id: src.id, name: src.name, country: "KR", currency: src.currency, url: src.url, termsNote: src.termsNote })
+    .onConflictDoNothing();
+  return SOURCE_ID;
+}
+
 /** 하나라도 대기 중이 아니면 오류를 던져 전부 되돌린다. 돌려주는 값은 알림 문구 */
 export async function applyReview(tx: Pick<PostgresJsDatabase, "select" | "insert" | "update">, { approve, reject }: { approve: number[]; reject: number[] }): Promise<string[]> {
   const notes: string[] = [];
@@ -27,13 +37,7 @@ export async function applyReview(tx: Pick<PostgresJsDatabase, "select" | "inser
     return r;
   };
   for (const id of reject) await take(id, "rejected");
-  if (approve.length > 0) {
-    const src = sourcesJson.find((s) => s.id === SOURCE_ID)!;
-    await tx
-      .insert(sources)
-      .values({ id: src.id, name: src.name, country: "KR", currency: src.currency, url: src.url, termsNote: src.termsNote })
-      .onConflictDoNothing();
-  }
+  if (approve.length > 0) await ensureReportSource(tx);
   for (const id of approve) {
     const r = await take(id, "approved");
     const s = storeOf(r);
@@ -58,9 +62,10 @@ export async function applyReview(tx: Pick<PostgresJsDatabase, "select" | "inser
         price: r.priceKrw,
         kind: "manual",
         promo: r.promo,
+        promoUntil: r.promoUntil,
         // 행사가와 평소 가격은 같은 날 함께 있을 수 있다
         sourceSku: r.promo ? `${r.productId}:promo` : r.productId,
-        sourceName: "사용자가 알려준 가격",
+        sourceName: r.submissionId ? "국내 매장 사진" : "사용자가 알려준 가격",
       })
       .onConflictDoNothing()
       .returning({ id: prices.id });

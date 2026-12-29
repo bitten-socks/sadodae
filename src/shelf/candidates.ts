@@ -5,7 +5,9 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { extractAgeYears } from "../catalog/normalize";
 import { displayName, findSimilar, productKey, type ExistingProduct } from "../catalog/register";
 import { prices, productCandidates, products } from "../db/schema";
+import { ensureReportSource } from "../korea/review";
 import { SHELF_SOURCE_ID } from "./store";
+import { wonRows } from "./won";
 
 export type Candidate = typeof productCandidates.$inferSelect;
 type Tx = Pick<PostgresJsDatabase, "select" | "insert" | "update">;
@@ -138,6 +140,28 @@ export async function applyCandidates(tx: Tx, decisions: Map<number, Decision>):
   if (plan.created.length) await tx.insert(products).values(plan.created);
   for (const { candidate: c, productId } of plan.prices) {
     await tx.update(productCandidates).set({ productId }).where(eq(productCandidates.id, c.id));
+    if (c.priceKrw != null) {
+      const sourceId = await ensureReportSource(tx);
+      await tx
+        .insert(prices)
+        .values(
+          wonRows({ krw: c.priceKrw, regularKrw: c.regularKrw, promo: c.promo, promoUntil: c.promoUntil }).map((r) => ({
+            productId,
+            sourceId,
+            storeId: c.storeId, // 모름이면 비움
+            collectedOn: c.observedOn,
+            currency: "KRW",
+            price: r.krw,
+            kind: "manual" as const,
+            promo: r.promo,
+            promoUntil: r.promoUntil,
+            sourceSku: r.promo ? `${productId}:promo` : productId,
+            sourceName: "국내 매장 사진(확인 후 등록)",
+          })),
+        )
+        .onConflictDoNothing();
+      continue;
+    }
     if (c.priceYen == null || c.storeId == null) continue;
     await tx
       .insert(prices)

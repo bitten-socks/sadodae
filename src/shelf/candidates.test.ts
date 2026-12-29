@@ -4,7 +4,7 @@ import { parseDecisions, planCandidates, type Candidate } from "./candidates";
 
 const c = (id: number, x: Partial<Candidate> = {}): Candidate => ({
   id, submissionId: null, labelText: "アラン 10年", nameKo: "아란 10년", nameEn: "Arran 10", category: "whisky", volumeMl: 700, ageYears: 10,
-  priceYen: 5000, city: "fukuoka", storeId: 1, observedOn: "2026-12-22", status: "pending", productId: null, reviewedAt: null, createdAt: new Date(0), ...x,
+  priceYen: 5000, priceKrw: null, regularKrw: null, promo: false, promoUntil: null, city: "fukuoka", storeId: 1, observedOn: "2026-12-22", status: "pending", productId: null, reviewedAt: null, createdAt: new Date(0), ...x,
 });
 const existing = [{ id: "yamazaki-12-700", volumeMl: 700, names: ["산토리 야마자키 12년"] }];
 const plan = (rows: Candidate[], args: string[]) => planCandidates(rows, parseDecisions(args), existing);

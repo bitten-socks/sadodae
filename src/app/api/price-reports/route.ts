@@ -64,7 +64,8 @@ export async function POST(req: NextRequest) {
         total: sql<number>`count(*)::int`,
       })
       .from(priceReports)
-      .where(eq(priceReports.createdOn, day));
+      // 사진 한 장에서 여러 줄이 들어온다. 사진은 촬영 횟수로 따로 제한한다
+      .where(and(eq(priceReports.createdOn, day), isNull(priceReports.submissionId)));
     if (used.device >= DAILY.device || used.ip >= DAILY.ip || used.total >= DAILY.total) return "limit";
     const [product] = await tx.select({ id: products.id }).from(products).where(eq(products.id, values.productId));
     if (!product) return "no_product";

@@ -4,11 +4,12 @@
 //  - 이 술 확인(single): 병 하나+가격표. 무료, 리워드 없음
 //  - 매대 찍고 이용권 받기(shelf): 매대 전체, 매장 필수, 리워드 자격만 기록(지급은 로그인 구현 때)
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ShelfResponse } from "@/app/api/shelf/route";
+import type { ShelfResponse, WonResponse } from "@/app/api/shelf/route";
 import { captureFrame, deviceId, preparePhoto, toBitmap, type PreparedPhoto } from "@/shelf/browserImage";
 import type { ShelfMode } from "@/shelf/recognize";
 import { inCity, type City } from "@/shelf/reward";
 import { CITIES } from "@/web/pricing";
+import { KoreaResult } from "./KoreaResult";
 import { ShelfResult } from "./ShelfResult";
 
 type Stage = "setup" | "camera" | "working" | "result";
@@ -24,14 +25,15 @@ function loadStore(city: City): StorePick {
   return null;
 }
 
-export function ShelfApp({ initialCity, initialMode }: { initialCity: City; initialMode: ShelfMode }) {
+/** korea = 국내 매장. 원화로 읽고, 매장은 결과에서 가격을 보낼 때 고른다. children은 찍기 전 화면의 아래에 붙는다 */
+export function ShelfApp({ initialCity, initialMode, korea = false, children }: { initialCity: City; initialMode: ShelfMode; korea?: boolean; children?: React.ReactNode }) {
   const [mode, setMode] = useState<ShelfMode>(initialMode);
   const [city, setCity] = useState<City>(initialCity);
   const [stores, setStores] = useState<{ id: number; name: string }[]>([]);
   const [store, setStore] = useState<StorePick>(null);
   const [stage, setStage] = useState<Stage>("setup");
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<ShelfResponse | null>(null);
+  const [result, setResult] = useState<ShelfResponse | WonResponse | null>(null);
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   const [camError, setCamError] = useState(false);
   const [shooting, setShooting] = useState(false);
@@ -44,6 +46,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
 
   // 도시가 바뀌면 그 도시 매장 목록과 기억해 둔 매장
   useEffect(() => {
+    if (korea) return;
     let alive = true;
     fetch(`/api/shelf/stores?city=${city}`)
       .then((r) => r.json())
@@ -59,7 +62,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
     return () => {
       alive = false;
     };
-  }, [city]);
+  }, [city, korea]);
 
   /** 새 도시의 목록이 올 때까지 이전 도시 매장이 남아 있지 않게 비운다 */
   const changeCity = (c: City) => {
@@ -83,6 +86,8 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
   }, []);
   useEffect(() => stopCamera, [stopCamera]);
 
+  /** 위치는 일본 매대 사진의 적립 자격에만 쓴다 */
+  const needPlace = mode === "shelf" && !korea;
   const askLocation = () => {
     posRef.current = undefined;
     if (!("geolocation" in navigator)) return void (posRef.current = null);
@@ -96,7 +101,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
   const openCamera = async () => {
     setError(null);
     setCamError(false);
-    if (mode === "shelf") askLocation();
+    if (needPlace) askLocation();
     setStage("camera");
     const seq = ++camSeq.current;
     try {
@@ -127,14 +132,14 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
         return p;
       });
       // 위치 응답을 잠깐 기다린다 (매대 모드만, 최대 5초)
-      if (mode === "shelf") for (let i = 0; i < 25 && posRef.current === undefined; i++) await new Promise((r) => setTimeout(r, 200));
+      if (needPlace) for (let i = 0; i < 25 && posRef.current === undefined; i++) await new Promise((r) => setTimeout(r, 200));
       const fd = new FormData();
       fd.set("mode", mode);
-      fd.set("city", city);
+      fd.set("city", korea ? "korea" : city);
       fd.set("deviceId", deviceId());
       fd.set("capture", capture);
       fd.set("hash", p.hash);
-      fd.set("inCity", mode === "shelf" && posRef.current ? String(inCity(city, posRef.current)) : "");
+      fd.set("inCity", needPlace && posRef.current ? String(inCity(city, posRef.current)) : "");
       if (store && "id" in store) fd.set("storeId", String(store.id));
       if (store && "name" in store) fd.set("storeName", store.name);
       p.images.forEach((b, i) => {
@@ -144,7 +149,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
       const res = await fetch("/api/shelf", { method: "POST", body: fd });
       const j = await res.json().catch(() => ({ error: "응답을 읽지 못했어요" }));
       if (!res.ok) throw new Error(j.error ?? "사진을 읽지 못했어요");
-      setResult(j as ShelfResponse);
+      setResult(j as ShelfResponse | WonResponse);
       setStage("result");
     } catch (e) {
       setError(e instanceof Error ? e.message : "사진을 읽지 못했어요");
@@ -175,7 +180,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
 
   const onFile = async (f: File | undefined) => {
     if (!f) return;
-    if (mode === "shelf") askLocation();
+    if (needPlace) askLocation();
     try {
       await send(await toBitmap(f), "file");
     } catch {
@@ -191,7 +196,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
     void onFile(f);
   };
 
-  const needStore = mode === "shelf" && (!store || ("name" in store && store.name.trim().length < 2));
+  const needStore = needPlace && (!store || ("name" in store && store.name.trim().length < 2));
   const again = () => {
     setResult(null);
     setStage("setup");
@@ -204,7 +209,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
           {(
             [
               ["single", "이 술 확인"],
-              ["shelf", "매대 찍고 이용권 받기"],
+              ["shelf", korea ? "매대 한 번에" : "매대 찍고 이용권 받기"],
             ] as const
           ).map(([m, label]) => (
             <button
@@ -230,11 +235,11 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
             {mode === "single" ? (
               <li>🍶 궁금한 병을 가운데에, 가격표가 함께 나오게</li>
             ) : (
-              <li>🗄️ 선반 한 칸 전체를, 가격표가 보이게 (서로 다른 술 5병 이상의 가격이 보이면 이용권 적립 대상)</li>
+              <li>🗄️ 선반 한 칸 전체를, 가격표가 보이게{!korea && " (서로 다른 술 5병 이상의 가격이 보이면 이용권 적립 대상)"}</li>
             )}
           </ul>
 
-          <div className="mt-4 space-y-3 text-sm">
+          {!korea && <div className="mt-4 space-y-3 text-sm">
             <div className="flex items-center gap-2">
               <span className="w-12 shrink-0 text-muted">도시</span>
               <div className="flex gap-1">
@@ -252,7 +257,7 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
               </div>
             </div>
             <StoreField stores={stores} value={store} onChange={pickStore} required={mode === "shelf"} />
-          </div>
+          </div>}
 
           {error && <p className="mt-3 rounded-lg bg-danger-tint p-3 text-sm text-danger">{error}</p>}
 
@@ -269,7 +274,8 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
           <button type="button" onClick={() => fileRef.current?.click()} disabled={needStore} className="btn-outline mt-2">
             앨범에서 고르기
           </button>
-          <p className="mt-2 text-center text-xs text-muted">앨범 사진은 판정만 해요{mode === "shelf" ? " (이용권 적립 제외)" : ""}</p>
+          <p className="mt-2 text-center text-xs text-muted">앨범 사진은 {korea ? "비교만 하고 가격을 보내지 않아요" : `판정만 해요${mode === "shelf" ? " (이용권 적립 제외)" : ""}`}</p>
+          {children}
         </>
       )}
 
@@ -313,11 +319,12 @@ export function ShelfApp({ initialCity, initialMode }: { initialCity: City; init
             // eslint-disable-next-line @next/next/no-img-element -- 이 기기에서 만든 blob 주소
             <img src={photo.previewUrl} alt="찍은 사진" className="mx-auto max-h-64 rounded-lg opacity-60" />
           )}
-          <p className="mt-4 text-sm text-muted">{mode === "single" ? "술과 가격표를 읽는 중… (5초쯤)" : "매대를 읽는 중… (병이 많으면 1분쯤 걸려요)"}</p>
+          <p className="mt-4 text-sm text-muted">{mode === "single" ? "술과 가격표를 읽는 중… (10초쯤)" : `매대를 읽는 중… (${korea ? "20~30초쯤" : "병이 많으면 1분쯤"} 걸려요)`}</p>
         </div>
       )}
 
-      {stage === "result" && result && <ShelfResult result={result} previewUrl={photo?.previewUrl ?? null} onAgain={again} />}
+      {stage === "result" && result && "won" in result && <KoreaResult result={result} previewUrl={photo?.previewUrl ?? null} onAgain={again} />}
+      {stage === "result" && result && "lines" in result && <ShelfResult result={result} previewUrl={photo?.previewUrl ?? null} onAgain={again} />}
     </div>
   );
 }

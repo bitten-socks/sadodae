@@ -46,7 +46,7 @@ async function main() {
           .where(and(eq(prices.productId, r.productId), eq(prices.currency, "KRW"), isNull(prices.voidedAt)));
         const s = storeOf(r);
         const known = k?.lo != null ? ` · 지금까지 ${Number(k.lo).toLocaleString()}~${Number(k.hi).toLocaleString()}원` : "";
-        console.log(`${r.id}\t${nameKo} ${volumeMl}ml\t${r.priceKrw.toLocaleString()}원${r.promo ? " 행사" : ""}\t${s ? s.name + (s.region ? ` (${s.region})` : "") : "매장 모름"}\t${r.createdOn} · 기기 ${r.deviceId.slice(0, 4)}${known}`);
+        console.log(`${r.id}\t${nameKo} ${volumeMl}ml\t${r.priceKrw.toLocaleString()}원${r.promo ? ` 행사${r.promoUntil ? ` ~${r.promoUntil}` : ""}` : ""}${r.submissionId ? " · 사진" : ""}\t${s ? s.name + (s.region ? ` (${s.region})` : "") : "매장 모름"}\t${r.createdOn} · 기기 ${r.deviceId.slice(0, 4)}${known}`);
       }
       return;
     }

@@ -146,8 +146,8 @@ const SHELF_ASK = "이 매대 사진에서 위스키·사케·와인의 이름�
 /** 병이 33개인 사진이 생각까지 13,600~16,000토큰을 넘게 쓴다 (2026-12-22 실측·미리보기) */
 const MAX_TOKENS = 32_000;
 
-export interface RecognizeOutput {
-  result: ShelfResult | null;
+export interface PhotoRead<T> {
+  result: T | null;
   stopReason: string | null;
   servedBy: string;
   usage: Anthropic.Usage;
@@ -173,14 +173,19 @@ export function userContent(images: RecognizeInput["images"], mode: ShelfMode = 
   return blocks;
 }
 
-export async function recognizeShelf(client: Anthropic, input: RecognizeInput): Promise<RecognizeOutput> {
+export async function recognizeShelf(client: Anthropic, input: RecognizeInput): Promise<PhotoRead<ShelfResult>> {
+  const r = await readPhoto<ShelfResult>(client, input, systemPrompt(input.brands), SHELF_SCHEMA);
+  return { ...r, result: r.result && { ...r.result, items: alignTax(r.result.items) } };
+}
+
+/** 사진을 보내고 형식에 맞는 답을 받는다. 일본(위)과 국내(recognizeWon.ts)는 지시문과 형식만 다르다 */
+export async function readPhoto<T>(client: Anthropic, input: RecognizeInput, system: string, schema: object): Promise<PhotoRead<T>> {
   const started = Date.now();
-  const format = jsonSchemaOutputFormat(SHELF_SCHEMA);
   const message = await client.messages.create({
     model: input.model,
     max_tokens: MAX_TOKENS,
-    output_config: { effort: input.effort, format: { type: format.type, schema: format.schema } },
-    system: [{ type: "text", text: systemPrompt(input.brands), cache_control: { type: "ephemeral" } }],
+    output_config: { effort: input.effort, format: { type: "json_schema", schema: jsonSchemaOutputFormat(schema as typeof SHELF_SCHEMA).schema } },
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
     messages: [
       {
         role: "user",
@@ -190,9 +195,9 @@ export async function recognizeShelf(client: Anthropic, input: RecognizeInput): 
   }, { signal: input.signal, timeout: 120_000 });
   // 답이 중간에 잘렸으면(max_tokens) 읽지 않는다. 비용은 그대로 돌려준다
   const text = message.content.find((b) => b.type === "text")?.text;
-  const result = message.stop_reason === "end_turn" && text ? (JSON.parse(text) as ShelfResult) : null;
+  const result = message.stop_reason === "end_turn" && text ? (JSON.parse(text) as T) : null;
   return {
-    result: result && { ...result, items: alignTax(result.items) },
+    result,
     stopReason: message.stop_reason,
     servedBy: message.model,
     usage: message.usage,

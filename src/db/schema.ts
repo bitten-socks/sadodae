@@ -1,4 +1,5 @@
 import type { StoredItem } from "../shelf/confirmLines";
+import type { WonStored } from "../shelf/won";
 import {
   bigserial,
   boolean,
@@ -340,7 +341,7 @@ export const shelfSubmissions = pgTable(
     mode: shelfModeEnum("mode").notNull(),
     deviceId: text("device_id").notNull(), // 기기 브라우저의 무작위 UUID (로그인 전)
     ipHash: text("ip_hash").notNull(),
-    city: cityEnum("city").notNull(),
+    city: cityEnum("city"), // 비어 있으면 국내 매장 사진
     storeId: integer("store_id").references(() => stores.id, { onDelete: "restrict" }),
     capture: shelfCaptureEnum("capture").notNull(),
     inCity: boolean("in_city"),
@@ -350,7 +351,7 @@ export const shelfSubmissions = pgTable(
     recognizedCount: integer("recognized_count").notNull().default(0), // 읽은 서로 다른 술 수
     pricedCount: integer("priced_count").notNull().default(0), // 가격까지 읽힌 제품 수
     // 읽은 술과 세금 포함가 (사진 없음. 하나로 정하지 못한 술은 읽은 이름과 후보도). 가격 보내기에서 이 줄들만 받는다
-    items: jsonb("items").$type<StoredItem[]>(),
+    items: jsonb("items").$type<StoredItem[] | WonStored[]>(), // 국내 사진(city 없음)은 WonStored
     usd: numeric("usd", { precision: 10, scale: 6, mode: "number" }),
     rewardEligible: boolean("reward_eligible").notNull().default(false),
     rewardReason: text("reward_reason"),
@@ -376,6 +377,11 @@ export const productCandidates = pgTable(
     volumeMl: integer("volume_ml"),
     ageYears: integer("age_years"),
     priceYen: integer("price_yen"), // 세금 포함가
+    // 국내 매장 사진이면 엔 대신 원. 행사가면 표에 적힌 정상가와 마감일도
+    priceKrw: integer("price_krw"),
+    regularKrw: integer("regular_krw"),
+    promo: boolean("promo").notNull().default(false),
+    promoUntil: date("promo_until", { mode: "string" }),
     city: cityEnum("city"),
     storeId: integer("store_id").references(() => stores.id),
     observedOn: date("observed_on", { mode: "string" }).notNull(),
@@ -399,6 +405,8 @@ export const priceReports = pgTable(
       .references(() => products.id, { onDelete: "cascade" }),
     priceKrw: integer("price_krw").notNull(),
     promo: boolean("promo").notNull().default(false),
+    promoUntil: date("promo_until", { mode: "string" }),
+    submissionId: uuid("submission_id").references(() => shelfSubmissions.id, { onDelete: "set null" }), // 사진에서 읽은 가격이면
     // 매장: 셋 다 비어 있으면 "모름"
     chain: text("chain"),
     storeName: text("store_name"), // 체인이면 지점(선택), 아니면 매장 이름
