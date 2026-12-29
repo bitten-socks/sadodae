@@ -9,7 +9,12 @@ const nextConfig: NextConfig = {
     // 목록이 약 1,000종이라 크기 종류를 줄이고 한 달 캐시한다 (Vercel 이미지 변환 한도·신라 서버 요청 절약)
     imageSizes: [128, 192, 320],
     minimumCacheTTL: 60 * 60 * 24 * 31,
-    remotePatterns: [{ protocol: "https", hostname: "*.shilladfs.com", pathname: "/files/**" }],
+    remotePatterns: [
+      { protocol: "https", hostname: "*.shilladfs.com", pathname: "/files/**" },
+      // 공개 라이선스 사진 (data/product-images.json)
+      { protocol: "https", hostname: "thumb.wikimedia.org", pathname: "/wikipedia/commons/**" },
+      { protocol: "https", hostname: "images.openfoodfacts.org", pathname: "/images/products/**" },
+    ],
   },
   turbopack: {
     rules: {

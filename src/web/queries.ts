@@ -8,6 +8,7 @@ import { loadKnown } from "@/shelf/known";
 import type { RetailRow } from "./picks";
 import type { CityStorePrice } from "./stores";
 import { isCity, type City, type Place, type Domestic, type JapanBest, type ListItem } from "./pricing";
+import { imageDonor, productImage } from "./images";
 
 const CITY_IDS: City[] = ["fukuoka", "osaka", "tokyo"];
 
@@ -116,7 +117,7 @@ function japanRow(rows: FairRow[], place: Place): FairRow | undefined {
     .sort((a, b) => a.bestKrw! - b.bestKrw!)[0];
 }
 
-function toItem(p: ProductRow, rows: FairRow[], place: Place): ListItem {
+function toItem(p: ProductRow, rows: FairRow[], place: Place, donor?: ProductRow): ListItem {
   const all = rows.find((r) => r.area === "all");
   return {
     id: p.id,
@@ -129,8 +130,7 @@ function toItem(p: ProductRow, rows: FairRow[], place: Place): ListItem {
     volumeMl: p.volumeMl,
     isLimited: p.isLimited,
     priceBandEst: p.priceBandEst,
-    imageUrl: p.imageUrl,
-    imageSource: p.imageSource,
+    ...productImage(p, donor),
     multiBottle: all?.multiBottle ?? false,
     domestic: toDomestic(all),
     dutyFree: toDutyFree(all),
@@ -162,6 +162,7 @@ async function cachedListData(place: Place): Promise<LoadResult<ListData>> {
       latestComputedOn(db),
     ]);
     const rows = computedOn ? await db.select().from(fairPrices).where(eq(fairPrices.computedOn, computedOn)) : [];
+    const productById = new Map(productRows.map((p) => [p.id, p]));
     const byProduct = new Map<string, FairRow[]>();
     for (const r of rows) byProduct.set(r.productId, [...(byProduct.get(r.productId) ?? []), r]);
     return {
@@ -170,7 +171,7 @@ async function cachedListData(place: Place): Promise<LoadResult<ListData>> {
         computedOn,
         fxJpy: rows[0]?.fxJpy ?? null,
         fxUsd: rows[0]?.fxUsd ?? null,
-        items: productRows.map((p) => toItem(p, byProduct.get(p.id) ?? [], place)),
+        items: productRows.map((p) => toItem(p, byProduct.get(p.id) ?? [], place, productById.get(imageDonor(p) ?? ""))),
       },
     };
   } catch (err) {
@@ -230,9 +231,11 @@ async function cachedProductDetail(id: string, place: Place): Promise<LoadResult
   try {
     const [product] = await db.select().from(products).where(eq(products.id, id));
     if (!product) return { ok: true, data: null };
+    const donorId = imageDonor(product);
+    const [donor] = donorId ? await db.select().from(products).where(eq(products.id, donorId)) : [];
     const computedOn = await latestComputedOn(db);
     if (!computedOn) {
-      return { ok: true, data: { computedOn, fxJpy: null, fxUsd: null, item: toItem(product, [], place), areas: [], stores: [], history: [] } };
+      return { ok: true, data: { computedOn, fxJpy: null, fxUsd: null, item: toItem(product, [], place, donor), areas: [], stores: [], history: [] } };
     }
     const from = new Date(`${computedOn}T00:00:00Z`);
     from.setUTCDate(from.getUTCDate() - 90);
@@ -271,7 +274,7 @@ async function cachedProductDetail(id: string, place: Place): Promise<LoadResult
         computedOn,
         fxJpy: fx?.fxJpy ?? null,
         fxUsd: fx?.fxUsd ?? null,
-        item: toItem(product, rows, place),
+        item: toItem(product, rows, place, donor),
         areas: rows.map((r) => ({
           area: r.area,
           status: r.status,
