@@ -110,7 +110,7 @@ export interface ListItem {
   domestic: Domestic | null; // 판정 기준 (아래 둘 중 싼 것)
   dutyFree: Domestic | null; // 면세점가
   retail: Domestic | null; // 국내 판매가
-  retailPromo: { krw: number; observedOn: string } | null; // 최근 30일 행사가 (대표가에는 넣지 않음)
+  retailPromo: { krw: number; observedOn: string } | null; // 최근 30일 가장 싼 행사가 (대표가에도 들어 있다)
   domestic90d: { minKrw: number; maxKrw: number; days: number } | null;
   japan: JapanBest | null; // 고른 도시의 최저가 매장
   japanCities: City[]; // 일본 매장 가격이 있는 도시

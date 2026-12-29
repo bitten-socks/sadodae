@@ -189,7 +189,7 @@ export const prices = pgTable(
     memberPrice: numeric("member_price", { precision: 12, scale: 2, mode: "number" }),
     kind: priceKindEnum("kind").notNull(),
     taxIncluded: boolean("tax_included"),
-    promo: boolean("promo").notNull().default(false), // 국내 행사가. 대표가에서 뺀다 (spec §8-⑪)
+    promo: boolean("promo").notNull().default(false), // 국내 행사가. 대표가에 정상가와 함께 넣는다 (spec §8-⑪)
     sourceSku: text("source_sku").notNull(),
     sourceName: text("source_name").notNull(), // 출처의 원래 표기
     url: text("url"),

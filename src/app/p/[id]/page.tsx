@@ -176,7 +176,7 @@ async function DetailBody({ params, searchParams }: Props) {
         </dl>
         {item.retailPromo && (
           <p className="mt-2 text-xs text-muted">
-            국내 행사가 {fmtKrw(item.retailPromo.krw)}도 있었어요 · {daysAgo(item.retailPromo.observedOn, today)} 확인
+            국내 판매가는 행사가까지 넣은 가운데 값이에요. 가장 싼 행사가 {fmtKrw(item.retailPromo.krw)} · {daysAgo(item.retailPromo.observedOn, today)} 확인
           </p>
         )}
         <p className="mt-2 text-xs text-muted">면세점가는 출국할 때만 살 수 있는 가격이에요.</p>

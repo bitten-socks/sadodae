@@ -131,13 +131,16 @@ describe("국내 판매가 대표가 (§8-⑪)", () => {
     assert.equal(r.retail?.storeCount, 2);
     assert.equal(r.retail?.krw, 85_000);
   });
-  it("행사가는 대표가에서 빼고 따로 낸다", () => {
+  it("행사가도 가격 하나로 세고, 가장 싼 행사가는 따로도 낸다", () => {
     const r = retail([krw(1, 89_000, { date: "2026-12-01" }), krw(1, 59_000, { promo: true, sku: "p1:promo" })]);
     assert.equal(r.multiBottle, false);
-    assert.equal(r.retail?.krw, 89_000);
+    assert.deepEqual([r.retail?.krw, r.retail?.storeCount, r.retail?.minKrw, r.retail?.maxKrw], [74_000, 1, 59_000, 89_000]);
     assert.deepEqual(r.retailPromo, { krw: 59_000, observedOn: ASOF });
-    assert.equal(r.domestic90d?.minKrw, 89_000);
-    assert.equal(retail([krw(1, 59_000, { promo: true })]).retail, null);
+    assert.equal(r.domestic90d?.minKrw, 59_000);
+    assert.equal(retail([krw(1, 59_000, { promo: true })]).retail?.krw, 59_000);
+    // 정상가 146,900·행사가 117,900인 매장과 행사가 93,900인 매장 → 가운데 117,900, 매장은 2곳
+    const two = retail([krw(1, 146_900), krw(1, 117_900, { promo: true, sku: "p1:promo" }), krw(2, 93_900, { promo: true, sku: "p1:promo" })]);
+    assert.deepEqual([two.retail?.krw, two.retail?.storeCount], [117_900, 2]);
   });
   it("90일까지 쓴다", () => {
     assert.equal(retail([krw(1, 89_000, { date: "2026-09-20" })]).retail?.krw, 89_000);

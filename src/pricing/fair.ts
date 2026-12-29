@@ -9,7 +9,8 @@
 //   ⓔ 병이 여러 개인 제품은 국내·일본 각각 최저가끼리 비교, "여러 병 묶음" 표시
 //   ⓕ 국내 가격이 없으면 판정 보류
 //
-// §8-⑪ 결정 (2026-12-22): 국내 판매가(원)는 90일 안 매장별 최근 가격의 가운데 값. 행사가는 뺀다.
+// §8-⑪ 결정 (2026-12-22): 국내 판매가(원)는 90일 안 매장별 최근 가격의 가운데 값.
+//   행사가도 시세라 넣는다 (2026-12-29 바꿈). 같은 매장의 정상가와 행사가는 각각 가격 하나로 센다.
 //   국내 기준가는 면세점가(달러, 최저)와 국내 판매가(가운데 값) 중 싼 쪽
 //
 // 원화 환산은 오늘(asOf) 환율을 쓴다 — 여행자가 지금 사면 내는 돈.
@@ -39,7 +40,7 @@ export interface Offer {
   taxIncluded: boolean | null;
   url: string | null;
   daily: boolean; // 매일 자동 수집하는 가격 (prices.kind = online)
-  promo?: boolean; // 행사가 (국내 판매가 대표가에서 뺀다)
+  promo?: boolean; // 행사가
 }
 
 /** 날짜 → 1단위당 원화. 그 날짜에 값이 없으면 직전 날짜 값을 쓴다. */
@@ -173,12 +174,12 @@ export function median(values: number[]): number {
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
 }
 
-/** 국내 판매가 대표가 (§8-⑪). 매장마다 90일 안 가장 최근 가격 하나씩, 매장을 모르는 가격은 모두 한 곳으로 센다. */
+/** 국내 판매가 대표가 (§8-⑪). 매장마다 90일 안 가장 최근 정상가와 행사가 하나씩, 매장을 모르는 가격은 모두 한 곳으로 센다. */
 function retailOf(history: Offer[]): RetailPrice | null {
   const perStore = new Map<string, Offer>();
   for (const o of history) {
-    if (o.currency !== "KRW" || o.promo) continue;
-    const key = o.storeId != null ? `store:${o.storeId}` : "unknown";
+    if (o.currency !== "KRW") continue;
+    const key = `${o.storeId ?? "unknown"}:${o.promo ? "promo" : "regular"}`;
     const prev = perStore.get(key);
     // 같은 날 두 가격이면 싼 것
     if (!prev || o.date > prev.date || (o.date === prev.date && o.price < prev.price)) perStore.set(key, o);
@@ -195,7 +196,7 @@ function retailOf(history: Offer[]): RetailPrice | null {
     currency: "KRW",
     observedOn: used.reduce((d, o) => (o.date > d ? o.date : d), used[0].date),
     url: null,
-    storeCount: used.length,
+    storeCount: new Set(used.map((o) => o.storeId)).size,
     minKrw: Math.min(...won),
     maxKrw: Math.max(...won),
   };
@@ -285,7 +286,7 @@ export function computeFairPrices(input: FairInput): FairOutput {
     // 국내 가격 범위(최근 90일): 날짜별 국내 최저가를 그날 환율로
     const dailyMin = new Map<string, number>();
     for (const o of history) {
-      if (isJapan(o) || o.promo) continue;
+      if (isJapan(o)) continue;
       const rate = fxAt(o.currency, o.date);
       if (rate == null) continue;
       const krw = o.price * rate;
