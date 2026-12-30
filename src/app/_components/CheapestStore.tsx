@@ -1,12 +1,13 @@
 import Image from "next/image";
+import type { City } from "@/market/city";
 import type { Market } from "@/market/market";
-import { fmtKrwShort, fmtYen } from "@/web/pricing";
 import { googleDirectionsUrl, googleMapUrl, storePlace } from "@/web/storePlaces";
+import { Money } from "./Money";
 
-/** 오사카에서 이 술이 가장 싼 매장 한 곳과 그 위치 */
-export function CheapestStore({ market, fxJpy }: { market: Market; fxJpy: number }) {
+/** 이 지역에서 이 술이 가장 싼 매장 한 곳과 그 위치 */
+export function CheapestStore({ city, market, fxJpy }: { city: City; market: Market; fxJpy: number }) {
   const s = market.shops[0];
-  const place = storePlace("osaka", s.storeName);
+  const place = storePlace(city, s.storeName);
   return (
     <section className="mt-3 overflow-hidden rounded-xl border border-line">
       <div className="flex items-start justify-between gap-3 px-4 py-3">
@@ -20,8 +21,8 @@ export function CheapestStore({ market, fxJpy }: { market: Market; fxJpy: number
           </p>
         </div>
         <div className="shrink-0 text-right tabular-nums">
-          <p className="text-xl font-extrabold leading-tight">{fmtYen(s.yen)}</p>
-          <p className="text-xs text-muted">약 {fmtKrwShort(s.yen * fxJpy)}</p>
+          <p className="text-xl font-extrabold leading-tight"><Money yen={s.yen} fxJpy={fxJpy} /></p>
+          <p className="text-xs text-muted"><Money yen={s.yen} fxJpy={fxJpy} sub /></p>
         </div>
       </div>
       {place && (

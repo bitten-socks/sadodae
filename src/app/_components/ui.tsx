@@ -33,25 +33,10 @@ export function Chip({ href, active, replace, children }: { replace?: boolean; h
   );
 }
 
-/** 밑줄 탭: 큰 갈래 고르기. 필터는 Chip을 쓴다. */
-export function Tab({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      scroll={false}
-      replace
-      aria-current={active ? "true" : undefined}
-      className={`flex h-11 shrink-0 items-center border-b-3 px-2.5 text-[15px] ${active ? "border-amber font-bold" : "border-transparent text-muted"}`}
-    >
-      {children}
-    </Link>
-  );
-}
-
 /** 매장이 한 곳뿐이면 평균이라고 부르지 않는다 */
 export function MarketLabel({ market }: { market: Market }) {
   const n = market.shops.length;
-  return n > 1 ? `오사카 ${n}곳 평균` : "1곳 가격";
+  return n > 1 ? `${n}곳 평균` : "1곳 가격";
 }
 
 /** 제품 이미지 (출처 사이트 이미지, Vercel이 캐시). 없으면 빈 상자. */

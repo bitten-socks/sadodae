@@ -4,11 +4,12 @@ import Link from "next/link";
 import { refundedYen, savedVsDutyFree, type ShopPrice } from "@/market/market";
 import { inYenRange } from "@/shelf/judge";
 import { LIQUOR_ALLOWANCE, summarizeCart, type CartLine } from "@/web/dutyFree";
-import { fmtKrw, fmtKrwShort, fmtUsd, fmtYen } from "@/web/pricing";
+import { fmtUsd } from "@/web/pricing";
 import { BottleGauge } from "../_components/BottleGauge";
 import { useCart } from "../_components/cart";
+import { Money } from "../_components/Money";
 
-/** best: 술마다 오사카에서 제일 싼 매장 */
+/** best: 술마다 고른 지역에서 제일 싼 매장 */
 export function CartView({ fxJpy, fxUsd, fxOn, best }: { fxJpy: number; fxUsd: number; fxOn: string; best: Record<string, ShopPrice> }) {
   const { lines, ready, clear } = useCart();
   if (!ready) return <p className="py-10 text-center text-sm text-muted">불러오는 중…</p>;
@@ -16,8 +17,8 @@ export function CartView({ fxJpy, fxUsd, fxOn, best }: { fxJpy: number; fxUsd: n
     return (
       <div className="mt-6 rounded-xl bg-card p-5 text-sm">
         <p className="text-base font-bold">아직 담은 술이 없어요</p>
-        <p className="mt-1 text-muted">추천에서 마음에 드는 술을 담으면 합계와 면세 한도를 알려 드려요.</p>
-        <Link href="/" className="btn-primary mt-4">
+        <p className="mt-1 text-muted">가격을 확인한 술이나 추천 술을 담으면 합계와 면세 한도를 알려 드려요.</p>
+        <Link href="/picks" className="btn-primary mt-4">
           추천 보기
         </Link>
       </div>
@@ -33,15 +34,16 @@ export function CartView({ fxJpy, fxUsd, fxOn, best }: { fxJpy: number; fxUsd: n
     <>
       <section className="mt-4 rounded-xl bg-card p-4" aria-live="polite">
         <h2 className="text-lg font-extrabold">
-          {s.count}병 합계 {fmtYen(totalYen)}
+          {s.count}병 합계 <Money yen={totalYen} fxJpy={fxJpy} />
         </h2>
         <p className="mt-0.5 text-sm">
-          약 {fmtKrw(s.paidKrw)} <span className="text-muted">· 환급받으면 약 {fmtKrwShort(refundedYen(totalYen) * fxJpy)}</span>
+          <Money yen={totalYen} fxJpy={fxJpy} sub /> <span className="text-muted">· 환급받으면 <Money yen={refundedYen(totalYen)} fxJpy={fxJpy} /></span>
         </p>
         {known.length > 0 && (
           <p className="mt-1 text-sm font-semibold">
             {known.length < lines.length && `면세점가를 아는 ${known.length}병은 `}
-            {saved >= 0 ? `한국 면세점보다 ${fmtKrwShort(saved)} 싸요` : `한국 면세점이 ${fmtKrwShort(-saved)} 더 싸요`}
+            {saved >= 0 ? "환급받으면 한국 면세점보다 " : "환급받아도 한국 면세점이 "}
+            <Money krw={Math.abs(saved)} fxJpy={fxJpy} /> {saved >= 0 ? "싸요" : "더 싸요"}
           </p>
         )}
       </section>
@@ -141,11 +143,11 @@ function Line({ l, fxJpy, best }: { l: CartLine; fxJpy: number; best: ShopPrice 
             className="w-20 bg-transparent px-1 py-2 text-base font-bold outline-none"
           />
         </label>
-        <span className="text-muted">세금 포함 · 약 {fmtKrwShort(l.yen * fxJpy)}</span>
+        <span className="text-muted">세금 포함 · <Money krw={l.yen * fxJpy} fxJpy={fxJpy} /></span>
       </div>
       {best && (
         <p className="mt-1.5 text-xs text-muted">
-          제일 싼 곳 <b className="text-ink">{best.storeName}</b> {fmtYen(best.yen)}
+          제일 싼 곳 <b className="text-ink">{best.storeName}</b> <Money yen={best.yen} fxJpy={fxJpy} />
         </p>
       )}
     </li>

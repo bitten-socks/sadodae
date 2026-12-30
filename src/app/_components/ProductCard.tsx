@@ -1,17 +1,15 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import { savedVsDutyFree } from "@/market/market";
+import type { City } from "@/market/city";
 import type { MarketItem } from "@/market/queries";
-import { fmtKrwShort, fmtYen } from "@/web/pricing";
 import { rememberListLink } from "./BackLink";
-import { MarketLabel, Thumb } from "./ui";
+import { PriceLines } from "./PriceLines";
+import { Thumb } from "./ui";
 
-/** 추천 카드: 오사카 시세와 제일 싼 매장. 누르면 술 화면으로 간다. */
-export function ProductCard({ item, fxJpy }: { item: MarketItem; fxJpy: number }) {
+/** 추천 카드: 지역 대표가와 국내 면세점가. 누르면 술 화면으로 간다. */
+export function ProductCard({ item, city, fxJpy }: { city: City; item: MarketItem; fxJpy: number }) {
   const href = `/p/${item.id}`;
-  const { market } = item;
-  const saved = savedVsDutyFree(market.avgYen, item.dutyFree?.krw ?? null, fxJpy);
   return (
     <li className="rounded-xl border border-line">
       <Link href={href} prefetch={false} onClick={() => rememberListLink(href)} className="flex gap-3 p-3">
@@ -23,21 +21,7 @@ export function ProductCard({ item, fxJpy }: { item: MarketItem; fxJpy: number }
             </p>
             <Arrow />
           </div>
-          <p className="mt-1">
-            <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(market.avgYen * fxJpy)}</b>{" "}
-            <span className="text-xs text-muted">
-              <MarketLabel market={market} /> {fmtYen(market.avgYen)}
-            </span>
-          </p>
-          <p className="text-[13px] text-muted">
-            {market.shops.length > 1 ? `제일 싼 곳 ${market.shops[0].storeName} ${fmtYen(market.shops[0].yen)}` : market.shops[0].storeName}
-          </p>
-          {saved != null &&
-            (saved > 0 ? (
-              <p className="mt-1.5"><span className="tag-warm">면세점보다 {fmtKrwShort(saved)} 싸요</span></p>
-            ) : (
-              <p className="text-[13px] text-muted">한국 면세점이 {fmtKrwShort(-saved)} 더 싸요</p>
-            ))}
+          <PriceLines city={city} market={item.market} dutyFreeKrw={item.dutyFree?.krw ?? null} fxJpy={fxJpy} />
         </div>
       </Link>
     </li>

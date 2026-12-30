@@ -31,7 +31,7 @@ export function BackLink({ href }: { href: string }) {
       }}
       className="-ml-1 inline-flex min-h-10 items-center px-1 text-sm font-semibold text-muted"
     >
-      ← 추천
+      ← 뒤로
     </Link>
   );
 }

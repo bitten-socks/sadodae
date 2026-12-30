@@ -5,15 +5,19 @@ import { BackLink } from "../../_components/BackLink";
 import { CartBar } from "../../_components/CartBar";
 import { CheapestStore } from "../../_components/CheapestStore";
 import { PriceCheck } from "../../_components/PriceCheck";
-import { loadFailNotice, MarketLabel, parseImageSource, Thumb } from "../../_components/ui";
-import { REFUND_MIN_YEN, refundedYen, savedVsDutyFree, withTaxYen, type Market } from "@/market/market";
+import { Money } from "../../_components/Money";
+import { PriceLines } from "../../_components/PriceLines";
+import { loadFailNotice, parseImageSource, Thumb } from "../../_components/ui";
+import { cityName, DEFAULT_CITY, type City } from "@/market/city";
+import { currentCity } from "@/market/currentCity";
+import { REFUND_MIN_YEN, refundedYen, withTaxYen, type Market } from "@/market/market";
 import { popularIds } from "@/market/popular";
 import { getMarket } from "@/market/queries";
 import { describe } from "@/web/describe";
-import { fmtKrwShort, fmtUsd, fmtYen, SUBCATEGORY_LABEL } from "@/web/pricing";
+import { fmtUsd, fmtYen, SUBCATEGORY_LABEL } from "@/web/pricing";
 import { googleMapUrl, storePlace } from "@/web/storePlaces";
 
-// 술 화면: 오사카 시세 → 어느 매장이 싼지 → 이 가격이면 사도 되는지 (docs/spec-travel.md §3)
+// 술 화면: 지역 대표가 → 어느 매장이 싼지 → 이 가격이면 사도 되는지 (docs/spec-travel.md §3)
 const REFUND_GUIDE = "https://www.mlit.go.jp/kankocho/tax-free/page01_000001_00021.html";
 const REFUND_FROM = withTaxYen(REFUND_MIN_YEN, false); // 세금 포함으로 환급받을 수 있는 가장 적은 금액
 
@@ -26,7 +30,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const res = await getMarket();
+  const res = await getMarket(DEFAULT_CITY); // 이름만 쓴다
   const p = res.ok ? res.data.items.find((i) => i.id === id) : undefined;
   return { title: p ? `${p.nameKo} ${p.volumeMl}ml · 사도돼` : "사도돼" };
 }
@@ -42,8 +46,8 @@ export default function DetailPage(props: Props) {
 }
 
 async function DetailBody({ params }: Props) {
-  const { id } = await params;
-  const res = await getMarket();
+  const [{ id }, city] = await Promise.all([params, currentCity()]);
+  const res = await getMarket(city);
   if (!res.ok) return loadFailNotice(res.reason);
   const { items, fxJpy, fxUsd, fxOn } = res.data;
   const item = items.find((i) => i.id === id);
@@ -51,12 +55,11 @@ async function DetailBody({ params }: Props) {
   const { market, dutyFree } = item;
   const img = parseImageSource(item.imageSource);
   const about = describe(item);
-  const saved = savedVsDutyFree(market.avgYen, dutyFree?.krw ?? null, fxJpy);
 
   return (
     <>
       <header className="pt-3">
-        <BackLink href="/" />
+        <BackLink href="/picks" />
         <div className="mt-1 flex gap-4 rounded-xl bg-card p-4">
           <div>
             <Thumb src={item.imageUrl} alt={item.nameKo} width={96} height={120} onCard />
@@ -67,7 +70,7 @@ async function DetailBody({ params }: Props) {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="tag inline-block">{item.subcategory ? SUBCATEGORY_LABEL[item.subcategory] : "위스키"}</p>
+            <p className="tag inline-block">{item.subcategory ? SUBCATEGORY_LABEL[item.subcategory] : { whisky: "위스키", sake: "사케", wine: "와인" }[item.category]}</p>
             <h1 className="mt-1.5 text-xl font-extrabold leading-snug">
               {item.nameKo} <span className="text-sm font-normal text-muted">{item.volumeMl}ml</span>
             </h1>
@@ -76,48 +79,45 @@ async function DetailBody({ params }: Props) {
                 {item.nameJa}
               </p>
             )}
-            <p className="mt-2">
-              <b className="text-2xl font-extrabold leading-tight">{fmtKrwShort(market.avgYen * fxJpy)}</b>
-              <span className="block text-[13px] text-muted">
-                <MarketLabel market={market} /> {fmtYen(market.avgYen)}
-              </span>
-            </p>
-            <p className="text-[13px] text-muted">
-              환급받으면 약 {fmtKrwShort(refundedYen(market.avgYen) * fxJpy)}
-              {market.avgYen < REFUND_FROM && <span className="block text-xs">이 술만 한 병 사면 환급이 안 돼요. 한 매장에서 {fmtYen(REFUND_FROM)}부터예요</span>}
-            </p>
+            <PriceLines city={city} market={market} dutyFreeKrw={dutyFree?.krw ?? null} fxJpy={fxJpy} />
+            {market && (
+              <p className="mt-1 text-[13px] text-muted">
+                환급받으면 <Money yen={refundedYen(market.avgYen)} fxJpy={fxJpy} />
+                {market.avgYen < REFUND_FROM && <span className="block text-xs">이 술만 한 병 사면 환급이 안 돼요. 한 매장에서 {fmtYen(REFUND_FROM)}부터예요</span>}
+              </p>
+            )}
           </div>
         </div>
-        <RangeBar market={market} />
+        {market && <RangeBar market={market} fxJpy={fxJpy} />}
       </header>
 
-      <CheapestStore market={market} fxJpy={fxJpy} />
-      {market.shops.length > 1 && <OtherShops market={market} />}
+      {market ? (
+        <>
+          <CheapestStore city={city} market={market} fxJpy={fxJpy} />
+          {market.shops.length > 1 && <OtherShops city={city} market={market} fxJpy={fxJpy} />}
+        </>
+      ) : (
+        <p className="mt-3 rounded-xl bg-card px-4 py-3 text-sm text-muted">아직 이 술의 {cityName(city)} 매장 가격을 모르고 있어요.</p>
+      )}
 
       {dutyFree && (
-        <p className="mt-3 rounded-xl border border-line px-4 py-3 text-sm">
-          <span className="font-semibold">
-            {saved! > 0 ? `한국 면세점보다 ${fmtKrwShort(saved!)} 싸요` : `한국 면세점이 ${fmtKrwShort(-saved!)} 더 싸요`}
-          </span>
-          <span className="mt-0.5 block text-xs text-muted">
-            참고:{" "}
-            {dutyFree.url ? (
-              <a href={dutyFree.url} target="_blank" rel="noopener noreferrer" className="underline">
-                {dutyFree.sourceName}
-              </a>
-            ) : (
-              dutyFree.sourceName
-            )}{" "}
-            {fmtKrwShort(dutyFree.krw)}
-            {dutyFree.usd != null && ` (${fmtUsd(dutyFree.usd)})`} · 세금을 환급받은 가격으로 비교했어요
-          </span>
+        <p className="mt-2 text-xs text-muted">
+          국내 면세점가:{" "}
+          {dutyFree.url ? (
+            <a href={dutyFree.url} target="_blank" rel="noopener noreferrer" className="underline">
+              {dutyFree.sourceName}
+            </a>
+          ) : (
+            dutyFree.sourceName
+          )}
+          {dutyFree.usd != null && ` ${fmtUsd(dutyFree.usd)}`} · 온라인몰 가격이에요
         </p>
       )}
 
       <section className="band">
         <h2 className="section-title">이 가격이면 사도 돼?</h2>
         <p className="mt-0.5 text-sm text-muted">매장에서 본 가격을 넣어 보세요.</p>
-        <PriceCheck item={{ id: item.id, nameKo: item.nameKo, volumeMl: item.volumeMl, market, dutyFreeKrw: dutyFree?.krw ?? null }} fxJpy={fxJpy} planned />
+        <PriceCheck item={{ id: item.id, nameKo: item.nameKo, volumeMl: item.volumeMl, market, dutyFreeKrw: dutyFree?.krw ?? null }} city={city} fxJpy={fxJpy} planned />
       </section>
 
       {!about.general && (
@@ -156,7 +156,7 @@ async function DetailBody({ params }: Props) {
 }
 
 /** 제일 싼 곳부터 비싼 곳까지에서 평균이 어디쯤인지 */
-function RangeBar({ market }: { market: Market }) {
+function RangeBar({ market, fxJpy }: { market: Market; fxJpy: number }) {
   const min = market.shops[0].yen;
   const max = market.shops[market.shops.length - 1].yen;
   if (min === max) return null;
@@ -166,20 +166,20 @@ function RangeBar({ market }: { market: Market }) {
         <span className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-paper bg-warm" style={{ left: `${((market.avgYen - min) / (max - min)) * 100}%` }} aria-hidden />
       </div>
       <div className="mt-1.5 flex justify-between text-muted">
-        <span>최저 {fmtYen(min)}</span>
-        <span className="font-semibold text-ink">평균 {fmtYen(market.avgYen)}</span>
-        <span>최고 {fmtYen(max)}</span>
+        <span>최저 <Money yen={min} fxJpy={fxJpy} /></span>
+        <span className="font-semibold text-ink">평균 <Money yen={market.avgYen} fxJpy={fxJpy} /></span>
+        <span>최고 <Money yen={max} fxJpy={fxJpy} /></span>
       </div>
     </div>
   );
 }
 
-function OtherShops({ market }: { market: Market }) {
+function OtherShops({ city, market, fxJpy }: { city: City; market: Market; fxJpy: number }) {
   const [best, ...rest] = market.shops;
   return (
     <ul className="mt-2 divide-y divide-line rounded-xl border border-line text-sm">
       {rest.map((s) => {
-        const place = storePlace("osaka", s.storeName);
+        const place = storePlace(city, s.storeName);
         return (
           <li key={s.storeName} className="flex items-center justify-between gap-2 px-4 py-3">
             <span>
@@ -191,8 +191,8 @@ function OtherShops({ market }: { market: Market }) {
               )}
             </span>
             <span className="shrink-0 text-right tabular-nums">
-              <b className="text-base">{fmtYen(s.yen)}</b>
-              <span className="block text-xs text-muted">{s.yen > best.yen ? `+${fmtYen(s.yen - best.yen)}` : "제일 싼 곳과 같아요"}</span>
+              <b className="text-base"><Money yen={s.yen} fxJpy={fxJpy} /></b>
+              <span className="block text-xs text-muted">{s.yen > best.yen ? <>+<Money yen={s.yen - best.yen} fxJpy={fxJpy} /></> : "제일 싼 곳과 같아요"}</span>
             </span>
           </li>
         );

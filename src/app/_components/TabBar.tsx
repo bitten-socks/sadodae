@@ -1,14 +1,14 @@
 "use client";
 
-// 화면 아래 탭: 추천 → 가격 확인 → 담기 (docs/spec-travel.md §3)
+// 화면 아래 탭: 사진 확인 → 추천 → 담기 (docs/spec-travel.md §3)
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { useCart } from "./cart";
 
 const TABS = [
-  { href: "/", label: "추천", icon: "M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z" },
-  { href: "/check", label: "가격 확인", icon: "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" },
+  { href: "/", label: "사진 확인", icon: "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" },
+  { href: "/picks", label: "추천", icon: "M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z" },
   { href: "/cart", label: "담기", icon: "M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2" },
 ];
 

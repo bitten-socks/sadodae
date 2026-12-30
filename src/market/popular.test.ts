@@ -18,5 +18,5 @@ test("많이 언급된 순, 같으면 싼 순. 목록에 없는 술은 빠진다
   const at = (id: string, avgYen: number) => ({ id, market: { avgYen } });
   const list = popularItems([at("yamazaki-12-700", 25520), at("없는 술", 100), at("shilla-26127", 3570), at("nikka-from-the-barrel-500", 3520), at("suntory-chita-700", 5990)]);
   assert.deepEqual(list.map((i) => i.id), ["nikka-from-the-barrel-500", "shilla-26127", "yamazaki-12-700", "suntory-chita-700"]);
-  assert.ok(popularIds.length >= 30);
+  assert.equal(popularIds.length, 20);
 });

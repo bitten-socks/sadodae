@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import { CartProvider } from "./_components/cart";
-import { Intro, Logo } from "./_components/Logo";
+import { Intro } from "./_components/Logo";
 import { TabBar } from "./_components/TabBar";
+import { TopBar } from "./_components/TopBar";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "사도돼 (가제)",
-  description: "일본 여행에서 살 만한 인기 술과 매장 시세",
+  description: "일본에서 본 술, 사진 한 장으로 사도 되는 가격인지 확인",
 };
 
 export const viewport: Viewport = {
@@ -23,11 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-full flex flex-col">
         <Intro />
         <CartProvider>
-          <div className="mx-auto flex h-12 w-full max-w-md items-center bg-amber px-4 text-on-amber">
-            <Link href="/" aria-label="사도돼 첫 화면으로">
-              <Logo />
-            </Link>
-          </div>
+          <TopBar />
           {children}
           <TabBar />
         </CartProvider>

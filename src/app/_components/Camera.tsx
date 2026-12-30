@@ -3,11 +3,12 @@
 // 술 한 병과 가격표를 찍어 서버에 보낸다. 원본은 기기 밖으로 나가지 않고, 줄인 사진도 저장하지 않는다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PhotoResponse } from "@/app/api/shelf/route";
+import type { City } from "@/market/city";
 import { captureFrame, deviceId, preparePhoto, toBitmap } from "@/shelf/browserImage";
 
 type Stage = "setup" | "camera" | "working";
 
-export function Camera({ onResult }: { onResult: (r: PhotoResponse, previewUrl: string) => void }) {
+export function Camera({ city, onResult }: { city: City; onResult: (r: PhotoResponse, previewUrl: string) => void }) {
   const [stage, setStage] = useState<Stage>("setup");
   const [error, setError] = useState<string | null>(null);
   const [camError, setCamError] = useState(false);
@@ -23,7 +24,14 @@ export function Camera({ onResult }: { onResult: (r: PhotoResponse, previewUrl: 
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
   }, []);
-  useEffect(() => stopCamera, [stopCamera]);
+  // 다른 탭에 갔다 오면 화면은 그대로인데 영상은 꺼져 있다. 처음 화면으로 돌려놓는다
+  useEffect(
+    () => () => {
+      stopCamera();
+      setStage((s) => (s === "camera" ? "setup" : s));
+    },
+    [stopCamera],
+  );
 
   const openCamera = async () => {
     setError(null);
@@ -58,6 +66,7 @@ export function Camera({ onResult }: { onResult: (r: PhotoResponse, previewUrl: 
       const fd = new FormData();
       fd.set("deviceId", deviceId());
       fd.set("capture", capture);
+      fd.set("city", city);
       fd.set("hash", p.hash);
       fd.set("image", p.images[0], "photo.jpg");
       const res = await fetch("/api/shelf", { method: "POST", body: fd });
@@ -143,20 +152,22 @@ export function Camera({ onResult }: { onResult: (r: PhotoResponse, previewUrl: 
   }
   return (
     <section className="mt-4">
-      <ul className="space-y-1.5 rounded-2xl border border-warm-line bg-warm-tint p-4 text-sm">
-        <li>📵 촬영 금지 매장에서는 찍지 말고 이름으로 확인해 주세요</li>
-        <li>🙅 사람이 나오지 않게 찍어 주세요</li>
-        <li>🥃 술 한 병을 가운데에, 가격표가 함께 나오게</li>
-      </ul>
-      {error && <p className="mt-3 rounded-lg bg-danger-tint p-3 text-sm text-danger" role="alert">{error}</p>}
-      <button type="button" onClick={openCamera} className="btn-primary mt-3">
-        사진으로 확인하기
+      <button type="button" onClick={openCamera} className="flex w-full flex-col items-center gap-2 rounded-2xl bg-ink px-4 py-9 text-paper">
+        <svg viewBox="0 0 24 24" className="size-12" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />
+        </svg>
+        <span className="text-xl font-extrabold">술 찍기</span>
+        <span className="text-sm opacity-80">한 병과 가격표가 함께 나오게</span>
       </button>
       <button type="button" onClick={() => fileRef.current?.click()} className="btn-outline mt-2">
         앨범에서 고르기
       </button>
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/heic,image/webp" className="hidden" onChange={onPick} />
-      <p className="mt-2 text-center text-xs text-muted">사진은 가격을 읽는 데만 쓰고 저장하지 않아요.</p>
+      {error && <p className="mt-3 rounded-lg bg-danger-tint p-3 text-sm text-danger" role="alert">{error}</p>}
+      <ul className="mt-3 space-y-1 text-xs text-muted">
+        <li>📵 촬영 금지 매장에서는 찍지 말아 주세요. 사람이 나오지 않게 찍어 주세요.</li>
+        <li>사진은 저장하지 않아요. 읽은 술 이름과 가격은 시세를 만드는 데 써요.</li>
+      </ul>
     </section>
   );
 }

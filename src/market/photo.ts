@@ -1,20 +1,14 @@
 // 사진에서 읽은 줄 → 화면에서 견줄 줄 (docs/spec-travel.md §3 가격 확인). 순수 함수.
-// 판정은 화면(PriceCheck)이 한다. 가격은 저장하지 않으므로 여기서는 어떤 술인지와 읽은 가격만 정한다.
+// 판정은 화면(PriceCheck)이 한다. 접수 기록에 남길 줄(items)도 함께 만든다. 두 배열의 자리는 같다.
 import { cleanText, compact } from "../catalog/normalize";
 import type { StoredItem } from "../shelf/confirmLines";
-import type { Identified, KnownProduct } from "../shelf/identify";
+import type { Identified } from "../shelf/identify";
 import { taxIncludedYen, type ShelfItem } from "../shelf/recognize";
 import { confirmReasonOf } from "../shelf/verdict";
 
-export interface PhotoDrink {
-  id: string;
-  nameKo: string;
-  volumeMl: number;
-}
-
-export interface PhotoLine {
-  drink: PhotoDrink | null; // 하나로 정한 술
-  choices: PhotoDrink[]; // 애매할 때 고를 후보
+export interface PhotoLine<D> {
+  drink: D | null; // 하나로 정한 술
+  choices: D[]; // 애매할 때 고를 후보
   readName: string;
   readVolumeMl: number | null;
   yen: number | null; // 세금 포함
@@ -22,10 +16,9 @@ export interface PhotoLine {
   warn: string | null;
 }
 
-export function buildPhotoLines(labels: { item: ShelfItem; found: Identified }[], known: KnownProduct[]): { lines: PhotoLine[]; items: StoredItem[] } {
-  const byId = new Map(known.map((p) => [p.id, { id: p.id, nameKo: p.names[0] ?? p.id, volumeMl: p.volumeMl }]));
+export function buildPhotoLines<D extends { id: string }>(labels: { item: ShelfItem; found: Identified }[], byId: Map<string, D>): { lines: PhotoLine<D>[]; items: StoredItem[] } {
   const seen = new Set<string>();
-  const lines: PhotoLine[] = [];
+  const lines: PhotoLine<D>[] = [];
   const items: StoredItem[] = [];
   for (const { item: it, found } of labels) {
     const label = (it.name_ja || it.name_en || it.name_ko).trim();

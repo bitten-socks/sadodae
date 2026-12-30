@@ -1,17 +1,16 @@
 // 화면이 읽는 데이터. 가격 원본(prices)에서 바로 평균을 낸다: fair_prices는 30일 지난 일본 가격을 빼므로 쓰지 않는다.
 // 수집과 계산은 main 브랜치에서만 돌고, 여기서는 읽기만 한다 (사진 접수 기록은 예외).
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { cacheLife } from "next/cache";
 import { getDb } from "@/db/client";
 import { fairPrices, fxRates, prices, products, stores } from "@/db/schema";
 import { loadKnown } from "@/shelf/known";
+import { describe } from "@/web/describe";
 import { imageDonor, productImage } from "@/web/images";
 import type { Category, Subcategory } from "@/web/pricing";
+import type { City } from "./city";
 import { buildMarkets, type Market } from "./market";
-
-/** 지금 여는 도시와 품목. 사케·일본소주는 데이터가 생기면 넣는다 */
-const CITY = "osaka";
-const SHOWN: Category[] = ["whisky"];
+import { REVIEWED_NAME } from "./review";
 
 export interface DutyFreePrice {
   krw: number;
@@ -29,7 +28,7 @@ export interface MarketItem {
   volumeMl: number;
   imageUrl: string | null;
   imageSource: string | null;
-  market: Market;
+  market: Market | null; // 이 지역 가격을 모르는 술
   dutyFree: DutyFreePrice | null; // 참고용
 }
 
@@ -37,7 +36,24 @@ export interface MarketData {
   fxJpy: number;
   fxUsd: number;
   fxOn: string;
-  items: MarketItem[];
+  items: MarketItem[]; // 아는 술 전부
+  stores: { id: number; name: string }[]; // 이 지역에서 가격이 있는 매장
+}
+
+/** 사진과 이름으로 찾은 술 한 병의 정보 (가격 확인 결과) */
+export interface DrinkInfo {
+  id: string;
+  nameKo: string;
+  volumeMl: number;
+  imageUrl: string | null;
+  market: Market | null;
+  dutyFreeKrw: number | null;
+  about: string | null; // 짧은 설명. 확실한 술만
+}
+
+export function drinkInfo(i: MarketItem): DrinkInfo {
+  const d = describe(i);
+  return { id: i.id, nameKo: i.nameKo, volumeMl: i.volumeMl, imageUrl: i.imageUrl, market: i.market, dutyFreeKrw: i.dutyFree?.krw ?? null, about: d.general ? null : (d.line ?? d.taste) };
 }
 
 export type LoadResult<T> = { ok: true; data: T } | { ok: false; reason: "no_db" | "error" };
@@ -51,10 +67,10 @@ async function uncachedError<T>(p: Promise<LoadResult<T>>): Promise<LoadResult<T
   }
 }
 
-export const getMarket = () => uncachedError(cachedMarket());
+export const getMarket = (city: City) => uncachedError(cachedMarket(city));
 export const getKnownProducts = () => uncachedError(cachedKnownProducts());
 
-async function cachedMarket(): Promise<LoadResult<MarketData>> {
+async function cachedMarket(city: City): Promise<LoadResult<MarketData>> {
   "use cache";
   cacheLife("hours");
   const db = getDb();
@@ -63,13 +79,13 @@ async function cachedMarket(): Promise<LoadResult<MarketData>> {
     const latestFx = (quote: "JPY" | "USD") =>
       db.select({ krw: fxRates.krwPerUnit, on: fxRates.rateDate }).from(fxRates).where(eq(fxRates.quote, quote)).orderBy(desc(fxRates.rateDate)).limit(1);
     const [rows, productRows, [jpy], [usd], [last]] = await Promise.all([
-      // 직접 조사한 가격만. 사용자가 보낸 사진 가격은 확인하지 않은 값이라 평균에 넣지 않는다
+      // 직접 조사한 가격과, 사진에서 읽어 사람이 확인한 가격만 (npm run review:photos)
       db
-        .select({ productId: prices.productId, storeName: stores.name, date: prices.collectedOn, price: prices.price, taxIncluded: prices.taxIncluded })
+        .select({ productId: prices.productId, storeId: stores.id, storeName: stores.name, date: prices.collectedOn, price: prices.price, taxIncluded: prices.taxIncluded })
         .from(prices)
         .innerJoin(stores, eq(prices.storeId, stores.id))
-        .where(and(eq(stores.city, CITY), eq(prices.kind, "manual"), eq(prices.currency, "JPY"), isNull(prices.voidedAt))),
-      db.select().from(products).where(inArray(products.category, SHOWN)),
+        .where(and(eq(stores.city, city), or(eq(prices.kind, "manual"), and(eq(prices.kind, "shelf"), eq(prices.sourceName, REVIEWED_NAME))), eq(prices.currency, "JPY"), isNull(prices.voidedAt))),
+      db.select().from(products),
       latestFx("JPY"),
       latestFx("USD"),
       db.select({ on: fairPrices.computedOn }).from(fairPrices).orderBy(desc(fairPrices.computedOn)).limit(1),
@@ -90,9 +106,8 @@ async function cachedMarket(): Promise<LoadResult<MarketData>> {
         fxJpy: jpy.krw,
         fxUsd: usd.krw,
         fxOn: jpy.on,
-        items: productRows.flatMap((p) => {
-          const market = markets.get(p.id);
-          if (!market) return [];
+        stores: [...new Map(rows.map((r) => [r.storeId, r.storeName]))].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "ko")),
+        items: productRows.map((p) => {
           const f = free.get(p.id);
           return {
             id: p.id,
@@ -102,7 +117,7 @@ async function cachedMarket(): Promise<LoadResult<MarketData>> {
             nameJa: p.nameJa,
             volumeMl: p.volumeMl,
             ...productImage(p, byId.get(imageDonor(p) ?? "")),
-            market,
+            market: markets.get(p.id) ?? null,
             dutyFree: f?.krw != null ? { krw: f.krw, usd: f.currency === "USD" ? f.price : null, sourceName: f.sourceName ?? "면세점", url: f.url } : null,
           };
         }),

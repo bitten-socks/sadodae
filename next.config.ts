@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // 첫 버전의 가격 확인 주소
+  redirects: async () => [{ source: "/check", destination: "/", permanent: false }],
   images: {
     // 제품 이미지는 1단계 수집 때 신라면세점 상품 이미지 주소로 채운다(출처 표시). Vercel이 최적화·캐시해 신라 서버 요청을 줄인다
     // 목록이 약 1,000종이라 크기 종류를 줄이고 한 달 캐시한다 (Vercel 이미지 변환 한도·신라 서버 요청 절약)

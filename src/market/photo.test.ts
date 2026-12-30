@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { KnownProduct } from "../shelf/identify";
 import type { ShelfItem } from "../shelf/recognize";
 import { buildPhotoLines } from "./photo";
 
-const known = [
-  { id: "chita", category: "whisky", volumeMl: 700, ageYears: null, curated: true, names: ["산토리 치타", "知多"], excludes: [] },
-  { id: "ao", category: "whisky", volumeMl: 700, ageYears: null, curated: true, names: ["산토리 아오"], excludes: [] },
-] satisfies KnownProduct[];
+const known = new Map([
+  ["chita", { id: "chita", nameKo: "산토리 치타" }],
+  ["ao", { id: "ao", nameKo: "산토리 아오" }],
+]);
 const read = (p: Partial<ShelfItem> = {}): ShelfItem => ({ name_ja: "知多", name_en: "", name_ko: "산토리 치타", category: "whisky", age_years: null, volume_ml: 700, price_tax_included: 5990, price_tax_excluded: null, confidence: "high", note: "", ...p });
 
 test("정한 술과 세금 포함 가격. 같은 줄은 하나로, 가격이 다르면 따로", () => {

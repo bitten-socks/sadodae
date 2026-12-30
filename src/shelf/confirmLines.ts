@@ -8,6 +8,9 @@ export interface StoredItem {
   // 하나로 정하지 못한 줄에만: 보여 준 후보와 읽은 이름
   choices?: string[];
   read?: ReadLabel;
+  // 여행자용 버전(docs/spec-travel.md §4): 매장을 고를 때 함께 온 확인값과, 운영자 검토 상태
+  user?: { productId: string | null; yen: number };
+  review?: "pending" | "approved" | "rejected";
 }
 
 export interface ReadLabel {
