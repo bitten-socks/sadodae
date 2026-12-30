@@ -235,8 +235,11 @@ function Deal({ item, rank, today, href }: { item: ListItem; rank: number; today
           <p className="text-[15px] font-bold leading-snug">
             {item.nameKo} <span className="text-[13px] font-normal text-muted">{item.volumeMl}ml</span>
           </p>
-          <p className="mt-1 text-sm">
-            면세 {fmtYen(j.taxFreeYen)} = <b className="text-base font-extrabold">{fmtKrwShort(j.krw)}</b> <span className="text-muted">· {domesticLabel(d)} {fmtKrwShort(d.krw)}</span>
+          <p className="mt-1 whitespace-nowrap">
+            <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(j.krw)}</b> <span className="text-xs text-muted">면세 {fmtYen(j.taxFreeYen)}</span>
+          </p>
+          <p className="mt-0.5 text-xs text-muted">
+            {domesticLabel(d)} {fmtKrwShort(d.krw)}
           </p>
           <p className="mt-0.5 text-xs text-muted">
             {j.storeName} · {daysAgo(j.observedOn, today)} 확인
