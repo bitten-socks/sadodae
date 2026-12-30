@@ -182,23 +182,34 @@ body {
   align-items: center;
   justify-content: center;
   background: var(--paper);
-  animation: intro-clear 0.45s ease-in 1.75s both;
+  animation: intro-clear 0.5s ease-in 2.4s both;
 }
 [data-intro="play"] .intro-ask {
   width: var(--ask-w);
-  animation: intro-fade 0.3s ease-out 1.2s both;
+  animation:
+    intro-rise 0.8s ease-out 0.1s both,
+    intro-fade 0.35s ease-out 1.8s forwards;
 }
 [data-intro="play"] .intro-logo {
   position: relative;
   z-index: 60;
-  animation: intro-move 0.7s cubic-bezier(0.6, 0, 0.2, 1) 1.5s both;
+  animation:
+    intro-rise 0.8s ease-out 0.1s both,
+    intro-move 0.75s cubic-bezier(0.6, 0, 0.2, 1) 2.15s both;
 }
 [data-intro="play"] .intro-jamo {
   transform-box: fill-box;
   transform-origin: center;
   animation:
-    intro-show 0.3s ease-in 1.2s both,
-    intro-gather 0.7s cubic-bezier(0.6, 0, 0.2, 1) 1.5s both;
+    intro-show 0.35s ease-in 1.8s both,
+    intro-gather 0.75s cubic-bezier(0.6, 0, 0.2, 1) 2.15s both;
+}
+/* 글자와 물음표(로고 쪽 그림)가 한 덩어리로 옅게 떠오르며 나타난다 */
+@keyframes intro-rise {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
 }
 @keyframes intro-show {
   from {
