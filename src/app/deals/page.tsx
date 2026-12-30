@@ -8,7 +8,7 @@ import { resolvePlace } from "@/web/place";
 import { describe, japanPicks } from "@/web/describe";
 import { dutyFreePicks, monthDay, promoPicks, type PromoPick } from "@/web/picks";
 import { getListData, getRetailRows } from "@/web/queries";
-import { CITIES, daysAgo, isCity, domesticLabel, fmtKrwShort, fmtPct, fmtSourcePrice, fmtYen, PLACES, savedKrw, suggestedYen, topDeals, type City, type ListItem, type Place } from "@/web/pricing";
+import { CITIES, compareBase, daysAgo, isCity, domesticLabel, fmtKrwShort, fmtPct, fmtSourcePrice, fmtYen, japanSaving, PLACES, savedKrw, suggestedYen, topDeals, type City, type ListItem, type Place } from "@/web/pricing";
 
 // 추천: 사는 곳에 맞춘다 (docs/flow-4.9-place-ux.md). 국내 주류매장은 싸게 나온 술, 면세점은 면세점이 이득인 술.
 // 일본 도시는 일본에서 살 만한 술 (spec §3-0, 2026-12-27 보완).
@@ -161,7 +161,7 @@ async function JapanPicks({ city }: { city: City }) {
       {deals.length > 0 && (
         <section className="mt-5">
           <h2 className="section-title">{cityName}에서 지금 싼 술</h2>
-          <p className="text-xs text-muted">최근 30일 안에 매장에서 확인한 가격이에요. 면세점가와 국내 판매가 중 싼 쪽과 비교해 많이 아끼는 순서예요.</p>
+          <p className="text-xs text-muted">최근 30일 안에 매장에서 확인한 가격이에요. 국내 판매가보다 많이 아끼는 순서예요. 국내 판매가를 모르면 면세점가와 비교해요.</p>
           <ol className="mt-2 flex flex-col gap-2">
             {deals.map((d, i) => (
               <Deal key={d.id} item={d} rank={i + 1} today={computedOn ?? ""} href={`/p/${d.id}${q}`} />
@@ -223,7 +223,7 @@ function Pick({ item, yen, href }: { item: ListItem; yen: number; href: string }
 
 function Deal({ item, rank, today, href }: { item: ListItem; rank: number; today: string; href: string }) {
   const j = item.japan!;
-  const d = item.domestic!;
+  const base = compareBase(item)!;
   return (
     <li className="rounded-xl border border-line">
       <Link href={href} className="flex items-center gap-3 p-3">
@@ -239,13 +239,14 @@ function Deal({ item, rank, today, href }: { item: ListItem; rank: number; today
             <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(j.krw)}</b> <span className="text-xs text-muted">면세 {fmtYen(j.taxFreeYen)}</span>
           </p>
           <p className="mt-0.5 text-xs text-muted">
-            {domesticLabel(d)} {fmtKrwShort(d.krw)}
+            {domesticLabel(base)} {fmtKrwShort(base.krw)}
+            {item.retail && item.dutyFree && <span className="whitespace-nowrap"> · 면세점가 {fmtKrwShort(item.dutyFree.krw)}</span>}
           </p>
           <p className="mt-0.5 text-xs text-muted">
             {j.storeName} · {daysAgo(j.observedOn, today)} 확인
           </p>
         </div>
-        <Saved krw={savedKrw(item)!} rate={j.savingsRate!} />
+        <Saved krw={savedKrw(item)!} rate={japanSaving(item)!} />
       </Link>
     </li>
   );

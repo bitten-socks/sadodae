@@ -191,9 +191,12 @@ export const priceBand = (krw: number): Band => (krw < 100_000 ? 1 : krw < 200_0
 /** 가나다순 (가격순·일본 가격순에서 값이 같을 때). */
 const byName = (a: ListItem, b: ListItem) => a.nameKo.localeCompare(b.nameKo, "ko", { numeric: true }) || a.volumeMl - b.volumeMl;
 
+/** 화면에서 비교하는 국내 가격: 국내 판매가, 없으면 면세점가 (§8-⑫). 적정가 ✓ 판정의 basisOf와 다르다 */
+export const compareBase = (i: Pick<ListItem, "retail" | "dutyFree">): Domestic | null => i.retail ?? i.dutyFree;
+
 /** 일본에서 사면 국내보다 얼마나 싼가. 국내 판매가가 없으면 면세점가와 비교한다 (§8-⑫) */
 export function japanSaving(i: Pick<ListItem, "japan" | "retail" | "dutyFree">): number | null {
-  const base = i.retail ?? i.dutyFree;
+  const base = compareBase(i);
   return i.japan && base ? 1 - i.japan.krw / base.krw : null;
 }
 
@@ -225,10 +228,13 @@ export function filterItems(items: ListItem[], f: ListFilter, kind: PriceKind = 
   return { shown, hiddenWines: ok.length - shown.length };
 }
 
-/** 일본 최저가 매장에서 사면 아끼는 돈 (판정 기준 가격과의 차이). 비교할 가격이 없으면 null */
-export const savedKrw = (i: Pick<ListItem, "domestic" | "japan">): number | null => (i.domestic && i.japan ? i.domestic.krw - i.japan.krw : null);
+/** 일본 최저가 매장에서 사면 아끼는 돈. 국내 판매가와 비교하고, 없으면 면세점가와 비교한다 (§8-⑫) */
+export function savedKrw(i: Pick<ListItem, "japan" | "retail" | "dutyFree">): number | null {
+  const base = compareBase(i);
+  return i.japan && base ? base.krw - i.japan.krw : null;
+}
 
-/** 추천: 국내·일본 가격이 모두 있고 그 도시에서 실제로 더 싼 술, 아끼는 금액 순. 비율로 줄 세우면 몇만 원짜리 술만 위로 온다. */
+/** 추천: 국내 판매가와 면세점가보다 모두 싼 술(savingsRate는 둘 중 싼 쪽과의 비교), 아끼는 금액 순. 비율로 줄 세우면 몇만 원짜리 술만 위로 온다. */
 export function topDeals(items: ListItem[], n = 10): ListItem[] {
   return items
     .filter((i) => i.japan?.savingsRate != null && (savedKrw(i) ?? 0) > 0)

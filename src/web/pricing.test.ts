@@ -19,6 +19,7 @@ import {
   priceBand,
   sortItems,
   suggestedYen,
+  savedKrw,
   topDeals,
   trendSentence,
   type ListItem,
@@ -152,18 +153,22 @@ describe("목록·추천", () => {
     assert.deepEqual([parseKind(undefined, "fukuoka"), parseKind(undefined, "korea"), parseKind(undefined, "dutyfree"), parseKind("x", "tokyo")], ["retail", "retail", "dutyfree", "retail"]);
     assert.deepEqual([parseKind("dutyfree", "fukuoka"), kindQuery("dutyfree", "fukuoka"), kindQuery("retail", "fukuoka"), kindQuery("retail", "dutyfree")], ["dutyfree", "&price=dutyfree", "", "&price=retail"]);
   });
-  it("추천: 국내·일본 가격이 모두 있고 더 싼 술만, 아끼는 금액 순", () => {
-    const d = dom(100_000);
+  it("추천: 국내 판매가와 비교해 아끼는 금액 순, 없으면 면세점가와 비교", () => {
+    // rate는 면세점가와 국내 판매가 중 싼 쪽과 비교한 값(fair_prices)
+    const deal = (id: string, krw: number, rate: number | null, retail: number | null, dutyFree: number | null) =>
+      item({ id, japan: { ...jp(rate), krw }, retail: retail == null ? null : dom(retail), dutyFree: dutyFree == null ? null : dom(dutyFree) });
     const deals = [
-      item({ id: "a", domestic: { ...d, krw: 40_000 }, japan: { ...jp(0.5), krw: 20_000 } }),
-      item({ id: "b", domestic: { ...d, krw: 400_000 }, japan: { ...jp(0.25), krw: 300_000 } }),
-      item({ id: "비쌈", domestic: d, japan: { ...jp(-0.1), krw: d.krw * 1.1 } }),
-      item({ id: "같음", domestic: d, japan: { ...jp(0), krw: d.krw } }),
-      item({ id: "국내 없음", japan: jp(null) }),
-      item({ id: "일본 없음", domestic: d }),
+      deal("비율만 큼", 20_000, 0.5, 40_000, null),
+      deal("면세점가만", 100_000, 0.33, null, 150_000),
+      deal("시그넷", 184_000, 0.18, 302_000, 224_000),
+      deal("면세점이 더 쌈", 100_000, -0.25, 300_000, 80_000),
+      deal("같음", 100_000, 0, 100_000, null),
+      deal("비교할 가격 없음", 100_000, null, null, null),
+      item({ id: "일본 없음", retail: dom(100_000) }),
     ];
-    assert.deepEqual(topDeals(deals).map((i) => i.id), ["b", "a"]);
+    assert.deepEqual(topDeals(deals).map((i) => i.id), ["시그넷", "면세점가만", "비율만 큼"]);
     assert.equal(topDeals(deals, 1).length, 1);
+    assert.equal(savedKrw(deals[2]), 118_000);
   });
   it("원화 가격은 국내 판매가·일본 면세가와 각각 비교", () => {
     assert.deepEqual(checkKrwPrice(80_000, 100_000, 64_000), { vsRetail: 1 - 0.8, vsJapan: -0.25 });
