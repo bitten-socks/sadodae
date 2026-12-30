@@ -1,6 +1,6 @@
 // 인기 술 (data/popular.json). 공식 판매 순위가 아니라, 여러 추천 글과 판매 순위 기사에 이름이 나온 술이다.
 // 두 자료 이상에 나온 술에, 여행자가 많이 찾는 일본 위스키와 스카치를 더해 20종으로 골랐다 (2026-12-30 승인).
-// 순서는 언급한 자료가 많은 순, 같으면 싼 순.
+// 순서는 면세점보다 많이 아끼는 순 (2026-12-30 사용자 결정).
 import data from "../../data/popular.json";
 
 export interface PopularSource {
@@ -16,6 +16,13 @@ export const POPULAR_SOURCES = Object.values(sources);
 export const popularIds = Object.keys(drinks);
 export const popularCount = (id: string) => drinks[id]?.length ?? 0;
 
-export function popularItems<T extends { id: string; market: { avgYen: number } }>(items: T[]): T[] {
-  return items.filter((i) => popularCount(i.id) > 0).sort((a, b) => popularCount(b.id) - popularCount(a.id) || a.market.avgYen - b.market.avgYen);
+/** saved: 환급받은 대표가가 면세점가보다 얼마나 싼가(원). 모르면 null */
+export function popularItems<T extends { id: string; market: { avgYen: number } }>(items: T[], saved: (i: T) => number | null): T[] {
+  // 아끼는 술(많이 아끼는 순) → 면세점가를 모르는 술 → 면세점이 더 싼 술
+  const group = (v: number | null) => (v == null ? 1 : v > 0 ? 0 : 2);
+  return items
+    .filter((i) => popularCount(i.id) > 0)
+    .map((i) => ({ i, v: saved(i) }))
+    .sort((a, b) => group(a.v) - group(b.v) || (b.v ?? 0) - (a.v ?? 0) || popularCount(b.i.id) - popularCount(a.i.id) || a.i.market.avgYen - b.i.market.avgYen)
+    .map(({ i }) => i);
 }

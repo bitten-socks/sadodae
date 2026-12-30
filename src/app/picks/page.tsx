@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { cityName } from "@/market/city";
 import { currentCity } from "@/market/currentCity";
-import { BUDGETS, budgetOf, type Budget } from "@/market/market";
+import { BUDGETS, budgetOf, savedVsDutyFree, type Budget } from "@/market/market";
 import { POPULAR_CHECKED_ON, POPULAR_SOURCES, popularItems } from "@/market/popular";
 import { getMarket } from "@/market/queries";
 import { CartBar } from "../_components/CartBar";
@@ -31,7 +31,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
   const res = await getMarket(city);
   if (!res.ok) return loadFailNotice(res.reason);
   const { items, fxJpy, fxUsd, fxOn } = res.data;
-  const list = popularItems(items.flatMap((i) => (i.market ? { ...i, market: i.market } : [])));
+  const list = popularItems(items.flatMap((i) => (i.market ? { ...i, market: i.market } : [])), (i) => savedVsDutyFree(i.market.avgYen, i.dutyFree?.krw ?? null, fxJpy));
   if (list.length === 0) {
     return (
       <div className="mt-6 rounded-xl bg-card p-5 text-sm">
@@ -49,7 +49,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
   return (
     <>
       <h1 className="pt-5 text-[20px] font-extrabold leading-tight">{cityName(city)}에서 살 만한 인기 위스키</h1>
-      <p className="mt-1 text-sm text-muted">여행 추천 글과 판매 순위 기사에 나온 술 {list.length}종이에요.</p>
+      <p className="mt-1 text-sm text-muted">여행 추천 글과 판매 순위 기사에 나온 술 {list.length}종이에요. 국내 면세점보다 많이 아끼는 순서예요.</p>
       <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4" role="group" aria-label="예산">
         <Chip replace href={href(null)} active={!budget}>전체</Chip>
         {BUDGETS.map((b) => (
