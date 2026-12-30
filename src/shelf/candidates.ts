@@ -4,7 +4,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { extractAgeYears } from "../catalog/normalize";
 import { displayName, findSimilar, productKey, type ExistingProduct } from "../catalog/register";
-import { prices, productCandidates, products } from "../db/schema";
+import { prices, productCandidates, products, stores } from "../db/schema";
 import { ensureReportSource } from "../korea/review";
 import { SHELF_SOURCE_ID } from "./store";
 import { wonRows } from "./won";
@@ -18,9 +18,11 @@ export interface Decision {
   productId?: string; // link
   nameKo?: string; // 고친 이름
   volumeMl?: number; // 못 읽은 용량
+  storeId?: number; // 모르는 매장
+  noPrice?: true; // 가격은 버리고 술만
 }
 
-/** "--approve 3,5 --link 4=yamazaki-12-700 --name 3=아란 10년 --volume 3=700 --reject 6" */
+/** "--approve 3,5 --link 4=yamazaki-12-700 --name 3=아란 10년 --volume 3=700 --store 3=36 --reject 6" */
 export function parseDecisions(argv: string[]): Map<number, Decision> {
   const out = new Map<number, Decision>();
   const extra: { id: number; set: Partial<Decision> }[] = [];
@@ -38,18 +40,21 @@ export function parseDecisions(argv: string[]): Map<number, Decision> {
     const value = argv[i + 1] ?? "";
     if (key === "--approve" || key === "--force" || key === "--reject") {
       for (const s of value.split(",")) put(num(s, key), { kind: key.slice(2) as Decision["kind"] });
-    } else if (key === "--link" || key === "--name" || key === "--volume") {
+    } else if (key === "--no-price") {
+      for (const s of value.split(",")) extra.push({ id: num(s, key), set: { noPrice: true } });
+    } else if (key === "--link" || key === "--name" || key === "--volume" || key === "--store") {
       const at = value.indexOf("=");
       const id = num(value.slice(0, Math.max(at, 0)), key);
       const v = value.slice(at + 1).trim();
       if (!v) throw new Error(`${key} ${id}= 뒤가 비었습니다`);
       if (key === "--link") put(id, { kind: "link", productId: v });
-      else extra.push({ id, set: key === "--name" ? { nameKo: v } : { volumeMl: num(v, key) } });
+      else extra.push({ id, set: key === "--name" ? { nameKo: v } : key === "--store" ? { storeId: num(v, key) } : { volumeMl: num(v, key) } });
     } else throw new Error(`모르는 인자: ${key}`);
   }
   for (const { id, set } of extra) {
     const d = out.get(id);
-    if (d?.kind !== "approve" && d?.kind !== "force") throw new Error(`${id}번은 --approve나 --force에도 적어 주세요`);
+    const forLink = d?.kind === "link" && (set.storeId != null || set.noPrice);
+    if (!d || (d.kind !== "approve" && d.kind !== "force" && !forLink)) throw new Error(`${id}번은 --approve나 --force에도 적어 주세요`);
     Object.assign(d, set);
   }
   return out;
@@ -61,14 +66,24 @@ export interface CandidatePlan {
 }
 
 /** 무엇을 올릴지 정한다. 순수 함수. 문제가 하나라도 있으면 모두 모아 오류로 던진다 */
-export function planCandidates(rows: Candidate[], decisions: Map<number, Decision>, existing: ExistingProduct[]): CandidatePlan {
+export function planCandidates(rows: Candidate[], decisions: Map<number, Decision>, existing: ExistingProduct[], storeCity: Map<number, string | null> = new Map()): CandidatePlan {
   const plan: CandidatePlan = { created: [], prices: [] };
   const errors: string[] = [];
   const pool = [...existing];
   const byKey = new Map(existing.flatMap((p) => p.names.map((n) => [productKey(n, p.volumeMl), p.id] as const)));
-  for (const c of [...rows].sort((a, b) => a.id - b.id)) {
-    const d = decisions.get(c.id);
+  for (const row of [...rows].sort((a, b) => a.id - b.id)) {
+    const d = decisions.get(row.id);
     if (!d || d.kind === "reject") continue;
+    if (d.storeId != null && storeCity.get(d.storeId) !== row.city) {
+      errors.push(`${row.id}번: 매장 ${d.storeId}은 이 사진의 지역(${row.city ?? "국내"}) 매장이 아닙니다`);
+      continue;
+    }
+    const c: Candidate = { ...row, storeId: d.storeId ?? row.storeId, ...(d.noPrice ? { priceYen: null, priceKrw: null } : {}) };
+    // 매장을 모르면 엔 가격을 넣을 수 없다. 조용히 버리지 않고 묻는다
+    if (c.priceYen != null && c.storeId == null) {
+      errors.push(`${c.id}번: 매장을 모릅니다. --store ${c.id}=매장번호, 가격 없이 술만 올리려면 --no-price ${c.id}`);
+      continue;
+    }
     if (d.kind === "link") {
       if (pool.some((p) => p.id === d.productId)) plan.prices.push({ candidate: c, productId: d.productId! });
       else errors.push(`${c.id}번: 목록에 없는 제품 ${d.productId}`);
@@ -118,6 +133,9 @@ export function planCandidates(rows: Candidate[], decisions: Map<number, Decisio
   return plan;
 }
 
+/** 실제로 가격이 들어가는 줄 */
+export const pricedOf = (plan: CandidatePlan) => plan.prices.filter(({ candidate: c }) => c.priceKrw != null || c.priceYen != null);
+
 export const loadExisting = async (db: Pick<Tx, "select">): Promise<ExistingProduct[]> =>
   (await db.select().from(products)).map((p) => ({ id: p.id, volumeMl: p.volumeMl, names: [...new Set([p.nameKo, ...p.matchNames])] }));
 
@@ -136,10 +154,10 @@ export async function applyCandidates(tx: Tx, decisions: Map<number, Decision>):
     if (!row) throw new Error(`${id}번은 확인 대기가 아닙니다. 아무것도 바꾸지 않았습니다`);
     rows.push(row);
   }
-  const plan = planCandidates(rows, decisions, await loadExisting(tx));
+  const plan = planCandidates(rows, decisions, await loadExisting(tx), new Map((await tx.select({ id: stores.id, city: stores.city }).from(stores)).map((s) => [s.id, s.city])));
   if (plan.created.length) await tx.insert(products).values(plan.created);
   for (const { candidate: c, productId } of plan.prices) {
-    await tx.update(productCandidates).set({ productId }).where(eq(productCandidates.id, c.id));
+    await tx.update(productCandidates).set({ productId, storeId: c.storeId }).where(eq(productCandidates.id, c.id));
     if (c.priceKrw != null) {
       const sourceId = await ensureReportSource(tx);
       await tx

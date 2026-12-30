@@ -5,12 +5,14 @@ import { inYenRange } from "./judge";
 export interface StoredItem {
   productId: string | null; // 하나로 정한 술
   yen: number | null; // 세금 포함
-  // 하나로 정하지 못한 줄에만: 보여 준 후보와 읽은 이름
+  // 하나로 정하지 못한 줄에만: 보여 준 후보
   choices?: string[];
-  read?: ReadLabel;
+  read?: ReadLabel; // 읽은 이름. 여행자용 버전은 정한 술에도 남겨 검토할 때 견준다
   // 여행자용 버전(docs/spec-travel.md §4): 매장을 고를 때 함께 온 확인값과, 운영자 검토 상태
   user?: { productId: string | null; yen: number };
-  review?: "pending" | "approved" | "rejected";
+  none?: true; // 고객이 "이 술이 아니에요"라고 했다
+  warn?: string; // 다시 확인해야 하는 까닭 (글씨가 흐림 등)
+  review?: "pending" | "approved" | "rejected" | "candidate"; // candidate = 목록에 없는 술 후보로 보냄
 }
 
 export interface ReadLabel {

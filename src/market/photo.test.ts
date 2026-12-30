@@ -13,7 +13,7 @@ test("정한 술과 세금 포함 가격. 같은 줄은 하나로, 가격이 다
   const found = { kind: "match", id: "chita" } as const;
   const { lines, items } = buildPhotoLines([{ item: read(), found }, { item: read(), found }, { item: read({ price_tax_included: null, price_tax_excluded: 5000 }), found }], known);
   assert.deepEqual(lines.map((l) => [l.drink?.nameKo, l.yen, l.warn]), [["산토리 치타", 5990, null], ["산토리 치타", 5500, null]]);
-  assert.deepEqual(items[0], { productId: "chita", yen: 5990 });
+  assert.deepEqual([items[0].productId, items[0].yen, items[0].choices, items[0].read?.label], ["chita", 5990, undefined, "知多"]); // 정한 술도 읽은 글자를 남긴다
 });
 
 test("애매하면 후보를, 모르는 술이면 읽은 이름을 남긴다", () => {

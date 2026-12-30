@@ -2,6 +2,7 @@
 
 // "어느 매장이에요?" 안 눌러도 결과는 다 보인다. 누르면 사진에서 읽은 가격이 어느 매장 것인지 알 수 있다.
 import { useState } from "react";
+import type { City } from "@/market/city";
 import type { UserLine } from "@/market/review";
 import { deviceId } from "@/shelf/browserImage";
 
@@ -10,9 +11,10 @@ export interface StoreOption {
   name: string;
 }
 
-export function StoreAsk({ submissionId, stores, lines }: { submissionId: string; stores: StoreOption[]; lines: () => UserLine[] }) {
+export function StoreAsk({ submissionId, city, stores, lines }: { submissionId: string; city: City; stores: StoreOption[]; lines: () => UserLine[] }) {
   const [state, setState] = useState<"ask" | "busy" | "done">("ask");
-  const [typing, setTyping] = useState(stores.length === 0);
+  const [other, setTyping] = useState(false);
+  const typing = other || stores.length === 0;
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -20,7 +22,7 @@ export function StoreAsk({ submissionId, stores, lines }: { submissionId: string
     setState("busy");
     setError(null);
     try {
-      const res = await fetch("/api/shelf/store", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ submissionId, deviceId: deviceId(), lines: lines(), ...store }) });
+      const res = await fetch("/api/shelf/store", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ submissionId, deviceId: deviceId(), city, lines: lines(), ...store }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error);
       setState("done");

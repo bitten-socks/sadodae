@@ -12,7 +12,7 @@ import { finishSubmission, hashIp, kstToday, openSubmission } from "@/shelf/stor
 import { buildPhotoLines, type PhotoLine } from "@/market/photo";
 import { isCity } from "@/market/city";
 import { markPending, saveUnknownDrinks } from "@/market/photoStore";
-import { drinkInfo, getKnownProducts, getMarket, type DrinkInfo } from "@/market/queries";
+import { drinkMap, getKnownProducts, getMarket, type DrinkInfo } from "@/market/queries";
 
 /** 한 병은 10초쯤 걸린다 */
 export const maxDuration = 60;
@@ -26,7 +26,7 @@ export interface PhotoResponse {
   submissionId: string;
   lines: PhotoLine<DrinkInfo>[];
   photoNote: string;
-  askStore: boolean; // 바로 찍은 사진에서 가격을 읽었으면 매장을 묻는다
+  live: boolean; // 바로 찍은 사진. 가격이 있으면 매장을 묻는다
 }
 
 const fail = (status: number, message: string) => Response.json({ error: message }, { status });
@@ -92,10 +92,11 @@ export async function POST(req: NextRequest) {
 
   // ── 어떤 술인지 ──
   const identify = identifierFor(known.data.known);
-  const { lines, items } = buildPhotoLines(read.result.items.map((item) => ({ item, found: identify(item) })), new Map(market.data.items.map((i) => [i.id, drinkInfo(i)])));
+  const { lines, items } = buildPhotoLines(read.result.items.map((item) => ({ item, found: identify(item) })), drinkMap(known.data.known, market.data.items));
   const live = capture === "live";
   await finishSubmission(db, submissionId, { status: "ok", usd, recognizedCount: lines.length, pricedCount: lines.filter((l) => l.yen != null).length, items: live ? markPending(items) : items });
-  if (live) await saveUnknownDrinks(db, { submissionId, city, day, items });
-  const body: PhotoResponse = { submissionId, lines, photoNote: read.result.photo_note, askStore: live && lines.some((l) => l.yen != null) };
+  // 데이터를 모으는 일이 실패해도 고객의 답은 돌려준다. 매장을 고르면 그때 다시 넣는다 (attachStore)
+  if (live) await saveUnknownDrinks(db, { submissionId, city, day, items }).catch((e) => console.error("saveUnknownDrinks", e));
+  const body: PhotoResponse = { submissionId, lines, photoNote: read.result.photo_note, live };
   return Response.json(body);
 }

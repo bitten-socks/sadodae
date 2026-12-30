@@ -4,6 +4,7 @@
 import Link from "next/link";
 import type { City } from "@/market/city";
 import type { DrinkInfo } from "@/market/queries";
+import { rememberListLink } from "./BackLink";
 import { CheapestStore } from "./CheapestStore";
 import { PriceCheck } from "./PriceCheck";
 import { PriceLines } from "./PriceLines";
@@ -29,7 +30,7 @@ export function DrinkResult({ drink, city, fxJpy, initialYen = null, unlisted = 
         </p>
       )}
       {!unlisted && (
-        <Link href={`/p/${drink.id}`} prefetch={false} className="mt-2 inline-block py-2 text-sm font-semibold underline">
+        <Link href={`/p/${drink.id}`} prefetch={false} onClick={() => rememberListLink(`/p/${drink.id}`)} className="mt-2 inline-block py-2 text-sm font-semibold underline">
           이 술 자세히 보기
         </Link>
       )}

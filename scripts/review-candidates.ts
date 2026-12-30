@@ -3,15 +3,16 @@
 //   npm run review:candidates -- --approve 3,5 --reject 6      번호로 승인·거절
 //   npm run review:candidates -- --approve 3 --name "3=아란 10년" --volume 3=700   이름·용량을 고쳐 승인
 //   npm run review:candidates -- --link 4=yamazaki-12-700      이미 있는 술이면 가격만 붙이기
+//   npm run review:candidates -- --approve 3 --store 3=36       매장을 모르는 엔 가격에 매장 적기 (가격 없이 술만: --no-price 3)
 //   npm run review:candidates -- --force 7                     비슷한 술이 있어도 새 술로
 // 승인한 뒤 화면에 반영하려면 npm run compute
 import { config } from "dotenv";
-import { eq } from "drizzle-orm";
+import { asc, eq, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { findSimilar } from "../src/catalog/register";
 import { stores } from "../src/db/schema";
-import { applyCandidates, loadExisting, loadPending, parseDecisions } from "../src/shelf/candidates";
+import { applyCandidates, loadExisting, loadPending, parseDecisions, pricedOf } from "../src/shelf/candidates";
 
 config({ path: ".env.local" });
 
@@ -39,13 +40,15 @@ async function main() {
           ].join("\t") + (near ? `\n\t↳ 비슷한 술: ${near.name} (${near.id})` : ""),
         );
       }
+      console.log("\n일본 매장 번호");
+      for (const s of await db.select({ id: stores.id, city: stores.city, name: stores.name }).from(stores).where(isNotNull(stores.city)).orderBy(asc(stores.id))) console.log(`${s.id}\t${s.city}\t${s.name}`);
       return;
     }
     const plan = await db.transaction((tx) => applyCandidates(tx, decisions));
     for (const p of plan.created) console.log(`새 술: ${p.nameKo} ${p.volumeMl}ml (${p.id})`);
     const rejected = [...decisions.values()].filter((d) => d.kind === "reject").length;
-    console.log(`새 술 ${plan.created.length}종, 가격 ${plan.prices.length}건, 거절 ${rejected}건`);
-    if (plan.prices.length > 0) console.log("화면에 반영하려면: npm run compute");
+    console.log(`새 술 ${plan.created.length}종, 가격 ${pricedOf(plan).length}건, 거절 ${rejected}건`);
+    if (pricedOf(plan).length > 0) console.log("화면에 반영하려면: npm run compute");
   } finally {
     await client.end();
   }

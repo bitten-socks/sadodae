@@ -30,16 +30,15 @@ export function buildPhotoLines<D extends { id: string }>(labels: { item: ShelfI
     const key = `${drink?.id ?? compact(cleanText(it.name_ko || label))}:${yen ?? "-"}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    lines.push({ drink, choices, readName: it.name_ko.trim() || label, readVolumeMl: it.volume_ml, yen, warn: confirmReasonOf(it) });
+    const warn = confirmReasonOf(it);
+    lines.push({ drink, choices, readName: it.name_ko.trim() || label, readVolumeMl: it.volume_ml, yen, warn });
     items.push({
       productId: drink?.id ?? null,
       yen,
-      ...(drink
-        ? {}
-        : {
-            choices: choices.map((c) => c.id),
-            read: { label, nameKo: it.name_ko.trim(), nameEn: it.name_en.trim(), category: it.category, volumeMl: it.volume_ml, ageYears: it.age_years },
-          }),
+      // 사진이 남지 않으므로, 정한 술에도 읽은 글자를 남겨야 잘못 짚은 것을 검토에서 알아챈다
+      read: { label, nameKo: it.name_ko.trim(), nameEn: it.name_en.trim(), category: it.category, volumeMl: it.volume_ml, ageYears: it.age_years },
+      ...(warn ? { warn } : {}),
+      ...(drink ? {} : { choices: choices.map((c) => c.id) }),
     });
   }
   return { lines, items };

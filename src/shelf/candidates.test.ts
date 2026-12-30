@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseDecisions, planCandidates, type Candidate } from "./candidates";
+import { parseDecisions, planCandidates, pricedOf, type Candidate } from "./candidates";
 
 const c = (id: number, x: Partial<Candidate> = {}): Candidate => ({
   id, submissionId: null, labelText: "アラン 10年", nameKo: "아란 10년", nameEn: "Arran 10", category: "whisky", volumeMl: 700, ageYears: 10,
@@ -37,6 +37,19 @@ test("연수를 고쳐 승인하면 연수도 바뀌고, 연수가 다른 외국
   assert.equal(made({}, "아란 배럴 리저브").ageYears, null);
   const spelling = made({ nameKo: "아랑", labelText: "アラン" }, "아란"); // 연수를 따로 읽었고 철자만 고침
   assert.deepEqual([spelling.ageYears, spelling.nameJa], [10, "アラン"]);
+});
+
+test("매장을 모르는 엔 가격은 매장을 적거나 가격을 빼야 승인된다", () => {
+  const row = c(1, { storeId: null });
+  assert.throws(() => plan([row], ["--approve", "1"]), /매장을 모릅니다/);
+  const none = plan([row], ["--approve", "1", "--no-price", "1"]);
+  assert.deepEqual([none.created.length, pricedOf(none).length], [1, 0]);
+  const at = (args: string[]) => planCandidates([row], parseDecisions(args), existing, new Map([[7, "fukuoka"], [36, "osaka"]]));
+  const ok = at(["--approve", "1", "--store", "1=7"]);
+  assert.deepEqual([pricedOf(ok).length, ok.prices[0]!.candidate.storeId], [1, 7]);
+  assert.equal(at(["--link", "1=yamazaki-12-700", "--store", "1=7"]).prices[0]!.candidate.storeId, 7);
+  assert.throws(() => at(["--approve", "1", "--store", "1=36"]), /지역/);
+  assert.equal(plan([c(1, { priceYen: null, priceKrw: 60000, city: null, storeId: null })], ["--approve", "1"]).prices.length, 1); // 국내 가격은 매장을 몰라도 된다
 });
 
 test("인자 검사", () => {

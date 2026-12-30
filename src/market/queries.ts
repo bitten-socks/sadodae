@@ -56,6 +56,14 @@ export function drinkInfo(i: MarketItem): DrinkInfo {
   return { id: i.id, nameKo: i.nameKo, volumeMl: i.volumeMl, imageUrl: i.imageUrl, market: i.market, dutyFreeKrw: i.dutyFree?.krw ?? null, about: d.general ? null : (d.line ?? d.taste) };
 }
 
+/** 사진에서 찾은 술의 정보. 두 목록은 따로 캐시되므로, 새로 등록돼 시세 목록에 아직 없는 술은 이름만으로 채운다 */
+export function drinkMap(known: { id: string; volumeMl: number; names: string[] }[], items: MarketItem[]): Map<string, DrinkInfo> {
+  return new Map([
+    ...known.map((k) => [k.id, { id: k.id, nameKo: k.names[0] ?? k.id, volumeMl: k.volumeMl, imageUrl: null, market: null, dutyFreeKrw: null, about: null }] as const),
+    ...items.map((i) => [i.id, drinkInfo(i)] as const),
+  ]);
+}
+
 export type LoadResult<T> = { ok: true; data: T } | { ok: false; reason: "no_db" | "error" };
 
 /** 캐시 함수가 던진 오류를 캐시 밖에서 받아 안내로 바꾼다. */

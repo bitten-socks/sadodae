@@ -28,8 +28,7 @@ async function Body() {
     .sort((a, b) => Number(b.priced) - Number(a.priced) || a.nameKo.localeCompare(b.nameKo, "ko", { numeric: true }));
   return (
     <>
-      {/* 지역을 바꾸면 그 지역 시세로 새로 시작한다 */}
-      <CheckApp key={city} city={city} names={names} stores={stores} fxJpy={fxJpy} />
+      <CheckApp city={city} names={names} stores={stores} fxJpy={fxJpy} />
       <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />
     </>
   );
