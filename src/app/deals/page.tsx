@@ -8,7 +8,7 @@ import { resolvePlace } from "@/web/place";
 import { describe, japanPicks } from "@/web/describe";
 import { dutyFreePicks, monthDay, promoPicks, type PromoPick } from "@/web/picks";
 import { getListData, getRetailRows } from "@/web/queries";
-import { CITIES, daysAgo, isCity, domesticLabel, fmtKrwShort, fmtPct, fmtSourcePrice, fmtYen, PLACES, suggestedYen, topDeals, type City, type ListItem, type Place } from "@/web/pricing";
+import { CITIES, daysAgo, isCity, domesticLabel, fmtKrwShort, fmtPct, fmtSourcePrice, fmtYen, PLACES, savedKrw, suggestedYen, topDeals, type City, type ListItem, type Place } from "@/web/pricing";
 
 // 추천: 사는 곳에 맞춘다 (docs/flow-4.9-place-ux.md). 국내 주류매장은 싸게 나온 술, 면세점은 면세점이 이득인 술.
 // 일본 도시는 일본에서 살 만한 술 (spec §3-0, 2026-12-27 보완).
@@ -40,7 +40,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
 const HEAD: Record<"japan" | "korea" | "dutyfree", { title: string; body: string }> = {
   japan: { title: "일본에서 살 만한 술", body: "여행 중에 어떤 술을 얼마에 사면 좋은지 골랐어요." },
   korea: { title: "국내에서 싸게 나온 술", body: "최근 30일 안에 국내 매장에서 확인한 행사가예요." },
-  dutyfree: { title: "면세점이 이득인 술", body: "국내 판매가보다 싼 순서예요. 출국할 때만 살 수 있고 2L·$400까지 면세예요." },
+  dutyfree: { title: "면세점이 이득인 술", body: "국내 판매가보다 많이 아끼는 순서예요. 출국할 때만 살 수 있고 2L·$400까지 면세예요." },
 };
 
 function Head({ place }: { place: Place }) {
@@ -81,7 +81,7 @@ async function KoreaPromos() {
 function Promo({ p, today }: { p: PromoPick; today: string }) {
   const base = p.regularKrw ? `정상가 ${fmtKrwShort(p.regularKrw)}` : p.item.retail ? `국내 판매가 ${fmtKrwShort(p.item.retail.krw)}` : null;
   return (
-    <Row item={p.item} href={`/p/${p.item.id}?city=korea`} rate={p.rate}>
+    <Row item={p.item} href={`/p/${p.item.id}?city=korea`} saved={p.savedKrw} rate={p.rate}>
       <p className="mt-1">
         <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(p.krw)}</b> <span className="text-xs text-muted">행사가</span>
       </p>
@@ -102,8 +102,8 @@ async function DutyFreePicks() {
     <>
       {picks.length === 0 && <Notice title="비교할 가격을 모으는 중이에요" body="국내 판매가가 더 모이면 면세점이 이득인 술을 보여 드려요." />}
       <ul className="mt-4 flex flex-col gap-2">
-        {picks.map(({ item, rate }) => (
-          <Row key={item.id} item={item} href={`/p/${item.id}?city=dutyfree`} rate={rate}>
+        {picks.map(({ item, savedKrw: saved, rate }) => (
+          <Row key={item.id} item={item} href={`/p/${item.id}?city=dutyfree`} saved={saved} rate={rate}>
             <p className="mt-1">
               <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(item.dutyFree!.krw)}</b>{" "}
               <span className="text-xs text-muted">면세점가</span>
@@ -120,7 +120,17 @@ async function DutyFreePicks() {
   );
 }
 
-function Row({ item, href, rate, children }: { item: ListItem; href: string; rate: number | null; children: React.ReactNode }) {
+/** 아끼는 금액을 크게, 비율은 작게 */
+function Saved({ krw, rate }: { krw: number; rate: number }) {
+  return (
+    <p className="shrink-0 text-right">
+      <b className="block whitespace-nowrap text-lg font-extrabold leading-tight text-accent">{fmtKrwShort(krw)}↓</b>
+      <span className="text-xs text-muted">{fmtPct(rate)} 저렴</span>
+    </p>
+  );
+}
+
+function Row({ item, href, saved, rate, children }: { item: ListItem; href: string; saved: number | null; rate: number | null; children: React.ReactNode }) {
   return (
     <li className="rounded-xl border border-line">
       <Link href={href} prefetch={false} className="flex items-center gap-3 p-3">
@@ -131,7 +141,7 @@ function Row({ item, href, rate, children }: { item: ListItem; href: string; rat
           </p>
           {children}
         </div>
-        {rate != null && <span className="shrink-0 text-xl font-extrabold text-accent">{fmtPct(rate)}↓</span>}
+        {saved != null && rate != null && <Saved krw={saved} rate={rate} />}
       </Link>
     </li>
   );
@@ -151,7 +161,7 @@ async function JapanPicks({ city }: { city: City }) {
       {deals.length > 0 && (
         <section className="mt-5">
           <h2 className="section-title">{cityName}에서 지금 싼 술</h2>
-          <p className="text-xs text-muted">최근 30일 안에 매장에서 확인한 가격이에요. 면세점가와 국내 판매가 중 싼 쪽보다 많이 싼 순서예요.</p>
+          <p className="text-xs text-muted">최근 30일 안에 매장에서 확인한 가격이에요. 면세점가와 국내 판매가 중 싼 쪽과 비교해 많이 아끼는 순서예요.</p>
           <ol className="mt-2 flex flex-col gap-2">
             {deals.map((d, i) => (
               <Deal key={d.id} item={d} rank={i + 1} today={computedOn ?? ""} href={`/p/${d.id}${q}`} />
@@ -232,7 +242,7 @@ function Deal({ item, rank, today, href }: { item: ListItem; rank: number; today
             {j.storeName} · {daysAgo(j.observedOn, today)} 확인
           </p>
         </div>
-        <span className="shrink-0 text-xl font-extrabold text-accent">{fmtPct(j.savingsRate!)}↓</span>
+        <Saved krw={savedKrw(item)!} rate={j.savingsRate!} />
       </Link>
     </li>
   );

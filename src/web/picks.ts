@@ -20,6 +20,7 @@ export interface PromoPick {
   item: ListItem;
   krw: number;
   regularKrw: number | null; // 같은 매장의 정상가. 모르면 할인율을 내지 않는다
+  savedKrw: number | null; // 정상가보다 싼 금액
   rate: number | null;
   until: string | null;
   on: string;
@@ -47,16 +48,16 @@ export function promoPicks(items: ListItem[], rows: RetailRow[], today: string):
     const regularKrw = regular && regular.price > r.price ? regular.price : null;
     const old = best.get(r.productId);
     if (old && old.krw <= r.price) continue;
-    best.set(r.productId, { item, krw: r.price, regularKrw, rate: regularKrw ? 1 - r.price / regularKrw : null, until: r.promoUntil, on: r.on });
+    best.set(r.productId, { item, krw: r.price, regularKrw, savedKrw: regularKrw ? regularKrw - r.price : null, rate: regularKrw ? 1 - r.price / regularKrw : null, until: r.promoUntil, on: r.on });
   }
-  return [...best.values()].sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1) || a.krw - b.krw);
+  return [...best.values()].sort((a, b) => (b.savedKrw ?? -1) - (a.savedKrw ?? -1) || a.krw - b.krw);
 }
 
-/** 면세점이 이득인 술: 면세점가가 국내 판매가보다 싼 술, 싼 비율 순. */
-export function dutyFreePicks(items: ListItem[], n = 20): { item: ListItem; rate: number }[] {
+/** 면세점이 이득인 술: 면세점가가 국내 판매가보다 싼 술, 아끼는 금액 순. */
+export function dutyFreePicks(items: ListItem[], n = 20): { item: ListItem; savedKrw: number; rate: number }[] {
   return items
-    .flatMap((item) => (item.dutyFree && item.retail && item.dutyFree.krw < item.retail.krw ? [{ item, rate: 1 - item.dutyFree.krw / item.retail.krw }] : []))
-    .sort((a, b) => b.rate - a.rate)
+    .flatMap((item) => (item.dutyFree && item.retail && item.dutyFree.krw < item.retail.krw ? [{ item, savedKrw: item.retail.krw - item.dutyFree.krw, rate: 1 - item.dutyFree.krw / item.retail.krw }] : []))
+    .sort((a, b) => b.savedKrw - a.savedKrw)
     .slice(0, n);
 }
 

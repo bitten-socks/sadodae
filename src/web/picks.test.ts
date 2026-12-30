@@ -10,7 +10,7 @@ const row = (productId: string, price: number, p: Partial<RetailRow> = {}): Reta
 const pick = (rows: RetailRow[], today = TODAY) => promoPicks([item("a"), item("b"), item("c")], rows, today).map((p) => [p.item.id, p.krw, p.regularKrw]);
 
 describe("국내에서 싸게 나온 술", () => {
-  it("같은 매장의 정상가보다 싼 비율 순, 정상가를 모르면 뒤에", () => {
+  it("같은 매장의 정상가보다 아끼는 금액 순, 정상가를 모르면 뒤에", () => {
     const rows = [row("a", 90), row("a", 100, { promo: false }), row("b", 70), row("b", 100, { promo: false }), row("c", 50), row("c", 80, { promo: false, storeId: 2 })];
     assert.deepEqual(pick(rows), [["b", 70, 100], ["a", 90, 100], ["c", 50, null]]);
   });
@@ -32,15 +32,16 @@ describe("국내에서 싸게 나온 술", () => {
 });
 
 describe("면세점이 이득인 술", () => {
-  it("두 가격이 모두 있고 면세점이 더 싼 술만, 싼 비율 순", () => {
+  it("두 가격이 모두 있고 면세점이 더 싼 술만, 아끼는 금액 순", () => {
     const items = [
       item("조금", { dutyFree: won(90), retail: won(100) }),
-      item("많이", { dutyFree: won(50), retail: won(100) }),
+      item("많이", { dutyFree: won(800), retail: won(1000) }),
+      item("비율만 큼", { dutyFree: won(50), retail: won(100) }),
       item("비쌈", { dutyFree: won(110), retail: won(100) }),
       item("같음", { dutyFree: won(100), retail: won(100) }),
       item("면세점만", { dutyFree: won(10) }),
     ];
-    assert.deepEqual(dutyFreePicks(items).map((p) => p.item.id), ["많이", "조금"]);
+    assert.deepEqual(dutyFreePicks(items).map((p) => p.item.id), ["많이", "비율만 큼", "조금"]);
     assert.equal(dutyFreePicks(items, 1).length, 1);
   });
   it("날짜 표기", () => assert.equal(monthDay("2027-01-03"), "1월 3일"));

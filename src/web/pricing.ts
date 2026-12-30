@@ -225,11 +225,14 @@ export function filterItems(items: ListItem[], f: ListFilter, kind: PriceKind = 
   return { shown, hiddenWines: ok.length - shown.length };
 }
 
-/** 추천: 국내·일본 가격이 모두 있고 그 도시에서 실제로 더 싼 술, 싼 비율 순. */
+/** 일본 최저가 매장에서 사면 아끼는 돈 (판정 기준 가격과의 차이). 비교할 가격이 없으면 null */
+export const savedKrw = (i: Pick<ListItem, "domestic" | "japan">): number | null => (i.domestic && i.japan ? i.domestic.krw - i.japan.krw : null);
+
+/** 추천: 국내·일본 가격이 모두 있고 그 도시에서 실제로 더 싼 술, 아끼는 금액 순. 비율로 줄 세우면 몇만 원짜리 술만 위로 온다. */
 export function topDeals(items: ListItem[], n = 10): ListItem[] {
   return items
-    .filter((i) => i.domestic && i.japan?.savingsRate != null && i.japan.savingsRate > 0)
-    .sort((a, b) => b.japan!.savingsRate! - a.japan!.savingsRate! || byName(a, b))
+    .filter((i) => i.japan?.savingsRate != null && (savedKrw(i) ?? 0) > 0)
+    .sort((a, b) => savedKrw(b)! - savedKrw(a)! || byName(a, b))
     .slice(0, n);
 }
 

@@ -152,13 +152,13 @@ describe("목록·추천", () => {
     assert.deepEqual([parseKind(undefined, "fukuoka"), parseKind(undefined, "korea"), parseKind(undefined, "dutyfree"), parseKind("x", "tokyo")], ["retail", "retail", "dutyfree", "retail"]);
     assert.deepEqual([parseKind("dutyfree", "fukuoka"), kindQuery("dutyfree", "fukuoka"), kindQuery("retail", "fukuoka"), kindQuery("retail", "dutyfree")], ["dutyfree", "&price=dutyfree", "", "&price=retail"]);
   });
-  it("추천: 국내·일본 가격이 모두 있고 더 싼 술만, 싼 비율 순", () => {
+  it("추천: 국내·일본 가격이 모두 있고 더 싼 술만, 아끼는 금액 순", () => {
     const d = dom(100_000);
     const deals = [
-      item({ id: "a", domestic: d, japan: jp(0.1) }),
-      item({ id: "b", domestic: d, japan: jp(0.4) }),
-      item({ id: "비쌈", domestic: d, japan: jp(-0.1) }),
-      item({ id: "같음", domestic: d, japan: jp(0) }),
+      item({ id: "a", domestic: { ...d, krw: 40_000 }, japan: { ...jp(0.5), krw: 20_000 } }),
+      item({ id: "b", domestic: { ...d, krw: 400_000 }, japan: { ...jp(0.25), krw: 300_000 } }),
+      item({ id: "비쌈", domestic: d, japan: { ...jp(-0.1), krw: d.krw * 1.1 } }),
+      item({ id: "같음", domestic: d, japan: { ...jp(0), krw: d.krw } }),
       item({ id: "국내 없음", japan: jp(null) }),
       item({ id: "일본 없음", domestic: d }),
     ];
