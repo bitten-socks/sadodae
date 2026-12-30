@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { CartProvider } from "./_components/cart";
+import { Intro, Logo } from "./_components/Logo";
 import { TabBar } from "./_components/TabBar";
 import "./globals.css";
 
@@ -16,13 +17,14 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ko" className="h-full antialiased">
+    // data-intro는 첫 화면 스크립트가 React보다 먼저 붙인다
+    <html lang="ko" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full flex flex-col">
+        <Intro />
         <CartProvider>
-          {/* 로고 자리. 이름이 정해지면(§8-⑦) 이 글자를 로고로 바꾼다 */}
           <div className="mx-auto flex h-12 w-full max-w-md items-center border-b border-line px-4">
-            <Link href="/" className="text-xl font-black tracking-tight">
-              사도돼<span className="text-warm">?</span>
+            <Link href="/" aria-label="사도돼 첫 화면으로">
+              <Logo />
             </Link>
           </div>
           {children}
