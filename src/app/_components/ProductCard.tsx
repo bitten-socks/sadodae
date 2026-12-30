@@ -1,19 +1,19 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import { memo } from "react";
-import { cardPrice, kindQuery, type CardItem, type Place, type PriceKind } from "@/web/pricing";
+import { savedVsDutyFree } from "@/market/market";
+import type { MarketItem } from "@/market/queries";
+import { fmtKrwShort, fmtYen } from "@/web/pricing";
 import { rememberListLink } from "./BackLink";
-import { PriceLines, Thumb } from "./ui";
+import { MarketLabel, Thumb } from "./ui";
 
-/** 목록 카드: 고른 가격과, 일본이면 참고 엔화. 누르면 설명·가격 입력·담기가 있는 술 화면으로 간다. */
-export const ProductCard = memo(function ProductCard({ item, fxJpy, place, kind, anchor }: { item: CardItem; fxJpy: number | null; place: Place; kind: PriceKind; anchor?: string }) {
-  const href = `/p/${item.id}?city=${place}${kindQuery(kind, place)}`;
-  const p = cardPrice(item, place, fxJpy, kind);
+/** 추천 카드: 오사카 시세와 제일 싼 매장. 누르면 술 화면으로 간다. */
+export function ProductCard({ item, fxJpy }: { item: MarketItem; fxJpy: number }) {
+  const href = `/p/${item.id}`;
+  const { market } = item;
+  const saved = savedVsDutyFree(market.avgYen, item.dutyFree?.krw ?? null, fxJpy);
   return (
-    // 화면 밖 카드는 그리기를 미룬다 (content-visibility). 높이는 한 번 그린 뒤 기억한다
-    <li id={anchor} className="scroll-mt-28 rounded-xl border border-line [contain-intrinsic-size:auto_112px] [content-visibility:auto]">
-      {/* 목록이 길어 미리 받지 않는다 */}
+    <li className="rounded-xl border border-line">
       <Link href={href} prefetch={false} onClick={() => rememberListLink(href)} className="flex gap-3 p-3">
         <Thumb src={item.imageUrl} alt={item.nameKo} />
         <div className="min-w-0 flex-1">
@@ -23,26 +23,26 @@ export const ProductCard = memo(function ProductCard({ item, fxJpy, place, kind,
             </p>
             <Arrow />
           </div>
-          {item.nameJa && (
-            <p className="truncate text-xs text-muted" lang="ja">
-              {item.nameJa}
-            </p>
-          )}
-          <p className="mt-1.5">
-            <b className="text-lg font-extrabold leading-tight">{p.main}</b> <span className="text-xs text-muted">{p.note}</span>
+          <p className="mt-1">
+            <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(market.avgYen * fxJpy)}</b>{" "}
+            <span className="text-xs text-muted">
+              <MarketLabel market={market} /> {fmtYen(market.avgYen)}
+            </span>
           </p>
-          <PriceLines lines={p.lines} />
-          {(item.isLimited || item.multiBottle) && (
-            <div className="mt-1.5 flex flex-wrap gap-1">
-              {item.isLimited && <span className="tag-warm">한정·인기</span>}
-              {item.multiBottle && <span className="tag">여러 병 묶음 · 확인된 싼 병 기준</span>}
-            </div>
-          )}
+          <p className="text-[13px] text-muted">
+            {market.shops.length > 1 ? `제일 싼 곳 ${market.shops[0].storeName} ${fmtYen(market.shops[0].yen)}` : market.shops[0].storeName}
+          </p>
+          {saved != null &&
+            (saved > 0 ? (
+              <p className="mt-1.5"><span className="tag-warm">면세점보다 {fmtKrwShort(saved)} 싸요</span></p>
+            ) : (
+              <p className="text-[13px] text-muted">한국 면세점이 {fmtKrwShort(-saved)} 더 싸요</p>
+            ))}
         </div>
       </Link>
     </li>
   );
-});
+}
 
 /** 여는 동안에는 도는 표시로 바뀐다 */
 function Arrow() {

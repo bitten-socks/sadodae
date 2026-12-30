@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { chartPoints, type CardPrice, type Point } from "@/web/pricing";
+import type { Market } from "@/market/market";
 
 export function Notice({ title, body }: { title: string; body: string }) {
   return (
@@ -33,7 +33,7 @@ export function Chip({ href, active, replace, children }: { replace?: boolean; h
   );
 }
 
-/** 밑줄 탭: 큰 갈래(품목·도시) 고르기. 필터는 Chip을 쓴다. */
+/** 밑줄 탭: 큰 갈래 고르기. 필터는 Chip을 쓴다. */
 export function Tab({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
   return (
     <Link
@@ -48,13 +48,10 @@ export function Tab({ href, active, children }: { href: string; active: boolean;
   );
 }
 
-/** 큰 가격 아래의 참고 줄 (cardPrice) */
-export function PriceLines({ lines }: { lines: CardPrice["lines"] }) {
-  return lines.map((l) => (
-    <p key={l} className="text-[13px] text-muted">
-      {l}
-    </p>
-  ));
+/** 매장이 한 곳뿐이면 평균이라고 부르지 않는다 */
+export function MarketLabel({ market }: { market: Market }) {
+  const n = market.shops.length;
+  return n > 1 ? `오사카 ${n}곳 평균` : "1곳 가격";
 }
 
 /** 제품 이미지 (출처 사이트 이미지, Vercel이 캐시). 없으면 빈 상자. */
@@ -83,41 +80,4 @@ export function parseImageSource(s: string | null): { name: string; url: string 
   if (!s) return null;
   const m = s.match(/^(.*?)\s+(https?:\/\/\S+)$/);
   return m ? { name: m[1], url: m[2] } : { name: s, url: null };
-}
-
-/** 두 줄(엔화 면세가·원화) 또는 한 줄 시세 그래프. 값 축은 줄마다 따로 맞춘다. */
-export function LineChart({
-  series,
-  height = 96,
-}: {
-  series: { label: string; points: Point[]; className: string; format: (n: number) => string }[];
-  height?: number;
-}) {
-  const width = 320;
-  return (
-    <figure className="mt-2">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-24 w-full" role="img" aria-label={series.map((s) => s.label).join(", ")}>
-        {series.map((s) => (
-          <polyline
-            key={s.label}
-            points={chartPoints(s.points, width, height)}
-            fill="none"
-            strokeWidth={2}
-            strokeLinejoin="round"
-            className={s.className}
-          />
-        ))}
-      </svg>
-      <figcaption className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-        {series.map((s) => {
-          const v = s.points.map((p) => p.value);
-          return (
-            <span key={s.label}>
-              {s.label} {s.format(Math.min(...v))}~{s.format(Math.max(...v))}
-            </span>
-          );
-        })}
-      </figcaption>
-    </figure>
-  );
 }

@@ -4,9 +4,6 @@
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import type { CartLine } from "@/web/dutyFree";
 
-/** 가격 없이 골라 둔 살 술. 산 술(담은 술)과 따로 저장하고 면세 한도 계산에 넣지 않는다 (docs/flow-4.8-price-basis.md 3-3) */
-export type WishItem = Pick<CartLine, "productId" | "nameKo" | "volumeMl">;
-
 function isLine(x: unknown): x is CartLine {
   const l = x as CartLine;
   return (
@@ -21,11 +18,6 @@ function isLine(x: unknown): x is CartLine {
     typeof l.taxRefund === "boolean" &&
     (l.domesticKrw === null || typeof l.domesticKrw === "number")
   );
-}
-
-function isWish(x: unknown): x is WishItem {
-  const w = x as WishItem;
-  return !!w && typeof w.productId === "string" && typeof w.nameKo === "string" && typeof w.volumeMl === "number";
 }
 
 /** localStorage의 목록 하나. 다른 탭에서 바꾼 것도 따라간다. */
@@ -76,7 +68,6 @@ function listStore<T>(key: string, isItem: (x: unknown) => x is T) {
   };
 }
 const cart = listStore("sadodae:cart:v1", isLine);
-const wishes = listStore("sadodae:wish:v1", isWish);
 
 interface CartApi {
   lines: CartLine[];
@@ -85,15 +76,12 @@ interface CartApi {
   update: (key: string, patch: Partial<Omit<CartLine, "key">>) => void;
   remove: (key: string) => void;
   clear: () => void;
-  wish: WishItem[];
-  toggleWish: (item: WishItem) => void;
 }
 
 const CartContext = createContext<CartApi | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const lines = useSyncExternalStore(cart.subscribe, cart.read, cart.empty);
-  const wish = useSyncExternalStore(wishes.subscribe, wishes.read, wishes.empty);
   const ready = useSyncExternalStore(
     cart.subscribe,
     () => true,
@@ -101,19 +89,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
   const add = useCallback((line: Omit<CartLine, "key">) => {
     cart.write([...cart.read(), { ...line, key: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}` }]);
-    // 가격을 넣어 담았으면 살 술에서는 뺀다
-    if (wishes.read().some((w) => w.productId === line.productId)) wishes.write(wishes.read().filter((w) => w.productId !== line.productId));
   }, []);
   const update = useCallback((key: string, patch: Partial<Omit<CartLine, "key">>) => {
     cart.write(cart.read().map((l) => (l.key === key ? { ...l, ...patch } : l)));
   }, []);
   const remove = useCallback((key: string) => cart.write(cart.read().filter((l) => l.key !== key)), []);
   const clear = useCallback(() => cart.write([]), []);
-  const toggleWish = useCallback((item: WishItem) => {
-    const now = wishes.read();
-    wishes.write(now.some((w) => w.productId === item.productId) ? now.filter((w) => w.productId !== item.productId) : [...now, item]);
-  }, []);
-  const api = useMemo(() => ({ lines, ready, add, update, remove, clear, wish, toggleWish }), [lines, ready, add, update, remove, clear, wish, toggleWish]);
+  const api = useMemo(() => ({ lines, ready, add, update, remove, clear }), [lines, ready, add, update, remove, clear]);
   return <CartContext.Provider value={api}>{children}</CartContext.Provider>;
 }
 

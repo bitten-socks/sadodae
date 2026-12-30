@@ -7,7 +7,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "사도돼 (가제)",
-  description: "일본 여행에서 지금 사기 좋은 술을 스크롤만으로 찾는 서비스",
+  description: "일본 여행에서 살 만한 인기 술과 매장 시세",
 };
 
 export const viewport: Viewport = {
