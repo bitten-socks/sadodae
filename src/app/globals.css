@@ -154,24 +154,24 @@ body {
 }
 
 /* 첫 화면 (Logo.tsx의 Intro). html에 data-intro="play"가 붙은 동안만 보인다.
-   "얼마면 사도돼?" 그림은 가로 1094칸이고, 로고(704칸)는 그 가운데보다 198칸 오른쪽·212칸 아래에 있을 때 "사도돼?"와 겹친다.
-   로고가 제자리(왼쪽 16px, 폭 84px, 높이 48px 줄의 가운데)에서 그 자리로 갔다가 돌아온다. */
+   "얼마면 사도돼?" 그림은 가로 1204칸이고, 로고(776칸)는 그 가운데보다 217칸 오른쪽·207칸 아래에 있을 때 "사도돼?"와 겹친다.
+   로고가 제자리(왼쪽 16px, 폭 80px, 높이 48px 줄의 가운데)에서 그 자리로 갔다가 돌아온다. */
 .intro {
   display: none;
 }
 [data-intro="play"] {
   --ask-w: 300px;
-  --logo-scale: 2.298; /* ask-w × 704/1094 ÷ 84px */
-  --logo-x: 54.3px; /* ask-w × 198/1094 */
-  --logo-y: 58.1px; /* ask-w × 212/1094 */
+  --logo-scale: 2.417; /* ask-w × 776/1204 ÷ 80px */
+  --logo-x: 54.1px; /* ask-w × 217/1204 */
+  --logo-y: 51.6px; /* ask-w × 207/1204 */
   overflow: hidden;
 }
 @media (min-width: 640px) {
   [data-intro="play"] {
     --ask-w: 480px;
-    --logo-scale: 3.677;
-    --logo-x: 86.9px;
-    --logo-y: 93px;
+    --logo-scale: 3.867;
+    --logo-x: 86.5px;
+    --logo-y: 82.5px;
   }
 }
 [data-intro="play"] .intro {
@@ -212,7 +212,7 @@ body {
 }
 @keyframes intro-move {
   from {
-    transform: translate(calc(min(100vw, 28rem) / 2 - 58px + var(--logo-x)), calc(50dvh - 24px + var(--logo-y))) scale(var(--logo-scale));
+    transform: translate(calc(min(100vw, 28rem) / 2 - 56px + var(--logo-x)), calc(50dvh - 24px + var(--logo-y))) scale(var(--logo-scale));
   }
 }
 @keyframes intro-fade {

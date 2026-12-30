@@ -84,4 +84,4 @@
 
 ## 글꼴
 
-로고와 첫 화면의 손글씨는 **나눔손글씨 펜**(네이버, [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/nanumpenscript/OFL.txt))이다. 글꼴 파일은 싣지 않고 쓰는 글자의 모양만 그림으로 옮겼다(`src/app/_components/handwriting.ts`).
+로고와 첫 화면의 손글씨는 **감자꽃**(윤디자인, [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/gamjaflower/OFL.txt))이다. 글꼴 파일은 싣지 않고 쓰는 글자의 모양만 그림으로 옮겼다(`src/app/_components/handwriting.ts`).

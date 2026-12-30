@@ -5,7 +5,7 @@ import { ASK, LOGO, LOGO_MARK, SADODWAE } from "./handwriting";
 
 export function Logo() {
   return (
-    <svg viewBox="0 -246 704 236" className="intro-logo block w-21 overflow-visible" fill="currentColor" aria-hidden>
+    <svg viewBox="0 -246 776 276" className="intro-logo block w-20 overflow-visible" fill="currentColor" aria-hidden>
       {LOGO.map(({ d, from }, i) => (
         <path key={i} d={d} className="intro-jamo" style={{ "--from": from } as React.CSSProperties} />
       ))}
@@ -31,7 +31,7 @@ export function Intro() {
     <>
       <script dangerouslySetInnerHTML={{ __html: START }} />
       <div className="intro" aria-hidden>
-        <svg viewBox="-234 -664 1094 649" className="intro-ask" fill="currentColor">
+        <svg viewBox="-174 -655 1204 680" className="intro-ask" fill="currentColor">
           <path d={ASK} />
           <path d={SADODWAE} />
         </svg>
