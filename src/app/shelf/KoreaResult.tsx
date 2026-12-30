@@ -5,7 +5,7 @@
 import { useState } from "react";
 import type { WonResponse } from "@/app/api/shelf/route";
 import { deviceId } from "@/shelf/browserImage";
-import { inWonRange, parseWon, wonStatus, type WonLine, type WonStatus } from "@/shelf/won";
+import { farReason, inWonRange, parseWon, wonStatus, type WonLine, type WonStatus } from "@/shelf/won";
 import { fmtKrw, fmtKrwShort, fmtPct } from "@/web/pricing";
 import { monthDay } from "@/web/picks";
 import { useCart } from "../_components/cart";
@@ -20,7 +20,7 @@ function current(l: WonLine, s: State, picked: Picked | undefined): Now {
   const krw = s.kind === "edit" ? parseWon(s.raw) : l.krw;
   const product = l.product ?? l.choices.find((c) => c.productId === picked) ?? null;
   const regularKrw = l.regularKrw != null && krw != null && l.regularKrw > krw ? l.regularKrw : null;
-  return { ...l, krw, regularKrw, product, ...wonStatus(krw, product, l.choices.length > 0 && picked === undefined) };
+  return { ...l, krw, regularKrw, product, confirmReason: farReason(krw, product) ?? l.confirmReason, ...wonStatus(krw, product, l.choices.length > 0 && picked === undefined) };
 }
 
 function headline(now: Now[]): string {
@@ -41,6 +41,13 @@ export function KoreaResult({ result, previewUrl, onAgain }: { result: WonRespon
     if (l.status === "choose" || (s.kind !== "ok" && s.kind !== "edit") || l.krw == null || !inWonRange(l.krw)) return [];
     return [{ index: l.index, productId: l.product?.productId ?? null, krw: l.krw, userEdited: s.kind === "edit" }];
   });
+  /** 술을 고르면 그 술의 가격과 견줘 다시 물을지 정한다. 이미 고쳤거나 뺀 줄은 그대로 둔다 */
+  const pick = (l: WonLine, p: Picked | undefined) => {
+    setPicks((m) => ({ ...m, [l.index]: p }));
+    if (p === undefined) return;
+    const ask = farReason(l.krw, l.choices.find((c) => c.productId === p) ?? null) ?? l.confirmReason;
+    setStates((m) => m.map((s, i) => (i === l.index && (s.kind === "ok" || s.kind === "ask") ? { kind: ask ? "ask" : "ok" } : s)));
+  };
   const place = toStore(store);
   const empty = now.length === 0;
 
@@ -79,7 +86,7 @@ export function KoreaResult({ result, previewUrl, onAgain }: { result: WonRespon
             state={states[l.index]!}
             picked={picks[l.index] !== undefined}
             onState={(s) => setStates((m) => m.map((x, i) => (i === l.index ? s : x)))}
-            onPick={(p) => setPicks((m) => ({ ...m, [l.index]: p }))}
+            onPick={(p) => pick(result.won[l.index]!, p)}
           />
         ))}
       </ul>

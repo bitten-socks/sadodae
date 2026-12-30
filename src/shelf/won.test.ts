@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Domestic, ListItem } from "../web/pricing";
 import { createIdentifier, type Identified, type KnownProduct } from "./identify";
-import { buildWonLines, checkWonLines, createWonIdentifier, parseWon, promoUntil, wonRows, wonStatus, type WonItem, type WonStored } from "./won";
+import { buildWonLines, checkWonLines, createWonIdentifier, farReason, parseWon, promoUntil, wonRows, wonStatus, type WonItem, type WonStored } from "./won";
 
 const TODAY = "2026-12-29";
 const won = (krw: number): Domestic => ({ krw, price: krw, currency: "KRW", sourceName: "", observedOn: TODAY, url: null });
@@ -20,6 +20,10 @@ test("행사 마감일: 적힌 만큼만으로 날짜를 정한다", () => {
   assert.equal(promoUntil("1-3", TODAY), "2027-01-03"); // 해를 넘김
   assert.equal(promoUntil("12/27", TODAY), "2026-12-27"); // 지난 행사도 그대로 (추천에서 빠진다)
   assert.equal(promoUntil("31", TODAY), "2026-12-31");
+  assert.equal(promoUntil("27", TODAY), "2026-12-27");
+  assert.equal(promoUntil("3", TODAY), "2027-01-03"); // 월말에 찍은 다음 달 초 마감
+  assert.equal(promoUntil("2", "2027-04-29"), "2027-05-02");
+  assert.equal(promoUntil("31", "2027-04-29"), "2027-05-31"); // 이번 달에 없는 날
   for (const bad of [null, "", "2-30", "2020-01-01", "99"]) assert.equal(promoUntil(bad, TODAY), null);
 });
 
@@ -70,8 +74,18 @@ test("보내기: 사진에서 읽은 줄만 받는다", () => {
   assert.equal(checkWonLines(items, [{ ...line, krw: 100_000, userEdited: true }])!.prices[0]!.regularKrw, null); // 고친 값이 정상가보다 비쌈
   assert.equal(checkWonLines(items, [{ index: 1, productId: null, krw: 80_000, userEdited: false }])!.candidates.length, 1);
   assert.equal(checkWonLines(items, [{ index: 1, productId: "b", krw: 80_000, userEdited: false }])!.prices[0]!.productId, "b");
-  for (const bad of [{ ...line, krw: 79_000 }, { ...line, productId: "b" }, { ...line, productId: null }, { ...line, index: 9 }, { ...line, krw: 170_000, userEdited: true }]) assert.equal(checkWonLines(items, [bad]), null);
+  for (const bad of [{ ...line, krw: 79_000 }, { ...line, productId: "b" }, { ...line, productId: null }, { ...line, index: 9 }, { ...line, krw: 500, userEdited: true }]) assert.equal(checkWonLines(items, [bad]), null);
   assert.equal(checkWonLines(items, [line, line]), null);
+  // 100ml 단가를 읽은 것을 고치면 몇 배가 된다
+  assert.equal(checkWonLines([stored({ krw: 9_986, regularKrw: null })], [{ ...line, krw: 69_900, userEdited: true }])!.prices[0]!.krw, 69_900);
+});
+
+test("아는 가격과 너무 다르면 묻는다 (후보에서 고른 뒤에도)", () => {
+  assert.match(farReason(9_986, { retailKrw: 69_900, dutyFreeKrw: null })!, /많이 달라요/);
+  assert.match(farReason(9_986, { retailKrw: null, dutyFreeKrw: 69_900 })!, /많이 달라요/);
+  assert.equal(farReason(59_900, { retailKrw: 69_900, dutyFreeKrw: null }), null);
+  assert.equal(farReason(null, { retailKrw: 69_900, dutyFreeKrw: null }), null);
+  assert.equal(farReason(9_986, null), null);
 });
 
 test("행사가와 정상가는 각각 한 줄, 마감일은 행사가에만", () => {

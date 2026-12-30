@@ -181,7 +181,7 @@ async function DetailBody({ params, searchParams }: Props) {
             )}
           </PriceRow>
           <PriceRow label={`일본 면세가${item.japan ? ` (${cityLabel(item.japan.area ?? place)})` : ""}`} krw={item.japan?.krw}>
-            {item.japan && `${item.japan.storeName} ${fmtYen(item.japan.taxFreeYen)} · 세금 포함 ${fmtYen(item.japan.priceYen)} · ${daysAgo(item.japan.observedOn, today)} 확인`}
+            {item.japan && `${item.japan.storeName} ${fmtYen(item.japan.taxFreeYen)} · 세금 포함 ${fmtYen(withTax(item.japan.taxFreeYen))} · ${daysAgo(item.japan.observedOn, today)} 확인`}
           </PriceRow>
         </dl>
         {item.retailPromo && (

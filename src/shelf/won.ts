@@ -34,7 +34,7 @@ const iso = (y: number, m: number, d: number): string | null => {
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? t.toISOString().slice(0, 10) : null;
 };
-/** 표에 적힌 마감일 → 날짜. 연도가 없으면 오늘과 가장 가까운 해, 일만 있으면 이번 달. 오늘과 너무 멀면 잘못 읽은 것으로 본다 */
+/** 표에 적힌 마감일 → 날짜. 연도가 없으면 오늘과 가장 가까운 해, 일만 있으면 이번 달과 다음 달 중 가까운 날(월말에 찍은 "3일까지"는 다음 달). 오늘과 너무 멀면 잘못 읽은 것으로 본다 */
 export function promoUntil(text: string | null, today: string): string | null {
   const p = (text ?? "").match(/\d+/g)?.map(Number) ?? [];
   const now = Date.parse(today);
@@ -43,7 +43,7 @@ export function promoUntil(text: string | null, today: string): string | null {
   let out: string | null = null;
   if (p.length === 3) out = iso(p[0]! < 100 ? 2000 + p[0]! : p[0]!, p[1]!, p[2]!);
   else if (p.length === 2) out = [y - 1, y, y + 1].flatMap((year) => iso(year, p[0]!, p[1]!) ?? []).sort((a, b) => far(a) - far(b))[0] ?? null;
-  else if (p.length === 1) out = iso(y, m, p[0]!);
+  else if (p.length === 1) out = [iso(y, m, p[0]!), m === 12 ? iso(y + 1, 1, p[0]!) : iso(y, m + 1, p[0]!)].flatMap((d) => d ?? []).sort((a, b) => far(a) - far(b))[0] ?? null;
   return out && far(out) <= 180 * DAY ? out : null;
 }
 
@@ -139,11 +139,16 @@ const toProduct = (p: ListItem): WonProduct => ({
   japanKrw: p.japan?.krw ?? null,
 });
 
+/** 아는 가격과 너무 다르면 물어볼 말. 100ml당 단가나 할인액을 가격으로 읽으면 여기서 걸린다. 후보에서 술을 고른 뒤에도 화면이 다시 본다 */
+export function farReason(krw: number | null, product: Pick<WonProduct, "retailKrw" | "dutyFreeKrw"> | null): string | null {
+  const known = product?.retailKrw ?? product?.dutyFreeKrw;
+  return krw != null && known && (krw < known * 0.4 || krw > known * 2.5) ? "지금까지 확인된 가격과 많이 달라요. 가격표를 확인해 주세요" : null;
+}
+
 function reasonOf(it: WonItem, krw: number | null, product: WonProduct | null): string | null {
   if (krw == null) return "가격을 읽지 못했어요";
-  const known = product?.retailKrw ?? product?.dutyFreeKrw;
-  // 100ml당 단가나 할인액을 가격으로 읽으면 여기서 걸린다
-  if (known && (krw < known * 0.4 || krw > known * 2.5)) return "지금까지 확인된 가격과 많이 달라요. 가격표를 확인해 주세요";
+  const far = farReason(krw, product);
+  if (far) return far;
   return it.confidence === "low" ? "글씨가 흐리거나, 어느 병의 가격표인지 확실하지 않아요" : null;
 }
 
@@ -217,7 +222,8 @@ export interface CheckedWon {
   candidates: (WonPrice & { read: ReadLabel })[];
 }
 
-/** 그 사진에서 읽은 줄만 받는다 (일본의 checkConfirmLines와 같은 규칙). 하나라도 어긋나면 null */
+/** 그 사진에서 읽은 줄만 받는다 (일본의 checkConfirmLines와 비슷한 규칙). 하나라도 어긋나면 null.
+ * 고친 가격은 원래 읽은 값과 크게 달라도 받는다: 단가를 읽은 것을 고치면 몇 배가 되고, 운영자가 확인한 뒤에야 반영된다 */
 export function checkWonLines(items: WonStored[], lines: WonConfirm[]): CheckedWon | null {
   const prices = new Map<string, CheckedWon["prices"][number]>();
   const candidates: CheckedWon["candidates"] = [];
@@ -226,8 +232,7 @@ export function checkWonLines(items: WonStored[], lines: WonConfirm[]): CheckedW
     const item = items[l.index];
     if (!item || used.has(l.index) || !inWonRange(l.krw)) return null;
     used.add(l.index);
-    const ok = l.userEdited ? item.krw == null || (l.krw >= item.krw * 0.5 && l.krw <= item.krw * 2) : item.krw === l.krw;
-    if (!ok) return null;
+    if (!l.userEdited && item.krw !== l.krw) return null;
     const price: WonPrice = { krw: l.krw, regularKrw: item.regularKrw != null && item.regularKrw > l.krw ? item.regularKrw : null, promo: item.promo, promoUntil: item.promoUntil };
     if (l.productId == null) {
       if (item.productId != null || !item.read) return null;
