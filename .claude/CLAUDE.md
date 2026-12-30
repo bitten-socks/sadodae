@@ -39,6 +39,7 @@
 - 2026-12-22: 4.5단계 A main 병합 (`feat/4.5-catalog`). 100종 제한 해제. 신라 상품은 수집 때 자동 등록(`src/catalog/register.ts`), 헷갈리는 상품은 `data/registrations.json`, 이름은 `npm run enrich:names`.
 - 2026-12-22: 4.5단계 B와 4.6단계 1 main 병합 (`feat/4.5-flow`, `feat/4.6-korea-price`). 메인은 가나다 목록과 조절바, 추천은 `/deals`. 사는 곳(일본 세 도시·한국 매장·한국 면세점)에 따라 가격 단위와 비교 기준이 바뀜(`src/web/place.ts`). 국내 판매가는 매장별 최근 가격의 가운데 값(§8-⑪), 조사 양식은 `npm run survey:korea`, 사용자가 알려준 가격은 `npm run review:reports`로 확인.
 - 2026-12-23: 4.5단계 C main 병합 (`feat/4.5-shelf-open`). 사진에서 글자·가격만 읽고 술은 DB에서 찾음(`src/shelf/identify.ts`), 목록에 없는 술은 `npm run review:candidates`로 확인
+- 2026-12-30: 4.7단계 1(UI), 4.6단계 2(국내 매장 사진), 4.8·4.9단계 화면 main 병합 (`feat/4.5-ui`). 색은 `src/app/globals.css`에서만 정함. 비교 기준은 국내 판매가(행사가 포함), 추천은 아끼는 금액 순. 국내 사진 규칙은 `src/shelf/won.ts`, 보낸 가격은 확인 후 반영. 술 설명은 20종만, 국내 리워드 조건은 미정
 - Next.js 16은 학습 데이터와 API가 다르다. 코드를 쓰기 전에 `AGENTS.md`의 안내대로 `node_modules/next/dist/docs/`를 읽는다
 
 ## 개발 워크플로우
