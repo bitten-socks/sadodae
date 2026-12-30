@@ -237,7 +237,7 @@ export function savedKrw(i: Pick<ListItem, "japan" | "retail" | "dutyFree">): nu
 /** 추천: 국내 판매가와 면세점가보다 모두 싼 술(savingsRate는 둘 중 싼 쪽과의 비교), 아끼는 금액 순. 비율로 줄 세우면 몇만 원짜리 술만 위로 온다. */
 export function topDeals(items: ListItem[], n = 10): ListItem[] {
   return items
-    .filter((i) => i.japan?.savingsRate != null && (savedKrw(i) ?? 0) > 0)
+    .filter((i) => (i.japan?.savingsRate ?? 0) > 0 && (savedKrw(i) ?? 0) > 0)
     .sort((a, b) => savedKrw(b)! - savedKrw(a)! || byName(a, b))
     .slice(0, n);
 }
