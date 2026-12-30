@@ -59,5 +59,6 @@ async function main() {
 
 main().catch((err) => {
   console.error(err instanceof Error ? err.message : err);
+  if (err instanceof Error && err.cause) console.error("원인:", err.cause);
   process.exit(1);
 });

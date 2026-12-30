@@ -4,7 +4,7 @@ import Link from "next/link";
 import { refundedYen, savedVsDutyFree, type ShopPrice } from "@/market/market";
 import { inYenRange } from "@/shelf/judge";
 import { LIQUOR_ALLOWANCE, summarizeCart, type CartLine } from "@/web/dutyFree";
-import { fmtUsd } from "@/web/pricing";
+import { fmtKrwShort, fmtUsd } from "@/web/pricing";
 import { BottleGauge } from "../_components/BottleGauge";
 import { useCart } from "../_components/cart";
 import { Money } from "../_components/Money";
@@ -143,7 +143,7 @@ function Line({ l, fxJpy, best }: { l: CartLine; fxJpy: number; best: ShopPrice 
             className="w-20 bg-transparent px-1 py-2 text-base font-bold outline-none"
           />
         </label>
-        <span className="text-muted">세금 포함 · <Money krw={l.yen * fxJpy} fxJpy={fxJpy} /></span>
+        <span className="text-muted">세금 포함 · {fmtKrwShort(l.yen * fxJpy)}</span>
       </div>
       {best && (
         <p className="mt-1.5 text-xs text-muted">
