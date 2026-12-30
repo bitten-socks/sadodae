@@ -154,24 +154,24 @@ body {
 }
 
 /* 첫 화면 (Logo.tsx의 Intro). html에 data-intro="play"가 붙은 동안만 보인다.
-   손글씨 원본은 가로 1094칸(얼마면 + 로고)이고, 로고는 그중 830칸 폭에 가운데보다 140칸 오른쪽·161칸 아래에 있다.
-   로고가 제자리(왼쪽 16px, 폭 80px, 높이 48px 줄의 가운데)에서 그 자리로 갔다가 돌아온다. */
+   "얼마면 사도돼?" 그림은 가로 1094칸이고, 로고(704칸)는 그 가운데보다 198칸 오른쪽·212칸 아래에 있을 때 "사도돼?"와 겹친다.
+   로고가 제자리(왼쪽 16px, 폭 84px, 높이 48px 줄의 가운데)에서 그 자리로 갔다가 돌아온다. */
 .intro {
   display: none;
 }
 [data-intro="play"] {
   --ask-w: 300px;
-  --logo-scale: 2.845; /* ask-w × 830/1094 ÷ 80px */
-  --logo-x: 38.4px; /* ask-w × 140/1094 */
-  --logo-y: 44.1px; /* ask-w × 161/1094 */
+  --logo-scale: 2.298; /* ask-w × 704/1094 ÷ 84px */
+  --logo-x: 54.3px; /* ask-w × 198/1094 */
+  --logo-y: 58.1px; /* ask-w × 212/1094 */
   overflow: hidden;
 }
 @media (min-width: 640px) {
   [data-intro="play"] {
     --ask-w: 480px;
-    --logo-scale: 4.552;
-    --logo-x: 61.4px;
-    --logo-y: 70.6px;
+    --logo-scale: 3.677;
+    --logo-x: 86.9px;
+    --logo-y: 93px;
   }
 }
 [data-intro="play"] .intro {
@@ -182,40 +182,37 @@ body {
   align-items: center;
   justify-content: center;
   background: var(--paper);
-  animation: intro-clear 0.45s ease-in 2.75s both;
+  animation: intro-clear 0.45s ease-in 1.75s both;
 }
 [data-intro="play"] .intro-ask {
   width: var(--ask-w);
-  animation: intro-fade 0.3s ease-out 2.4s both;
+  animation: intro-fade 0.3s ease-out 1.2s both;
 }
 [data-intro="play"] .intro-logo {
   position: relative;
   z-index: 60;
-  animation: intro-move 0.7s cubic-bezier(0.6, 0, 0.2, 1) 2.45s both;
+  animation: intro-move 0.7s cubic-bezier(0.6, 0, 0.2, 1) 1.5s both;
 }
-[data-intro="play"] :is(.intro-ask, .intro-logo) path {
-  stroke-dasharray: 1 2;
-  animation: intro-write 0.15s ease-out both;
-  animation-delay: calc(0.15s + var(--i) * 0.07s);
+[data-intro="play"] .intro-jamo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation:
+    intro-show 0.3s ease-in 1.2s both,
+    intro-gather 0.7s cubic-bezier(0.6, 0, 0.2, 1) 1.5s both;
 }
-[data-intro="play"] .intro-logo path {
-  animation-duration: 0.2s;
-  animation-delay: calc(1.35s + var(--i) * 0.1s);
-}
-@keyframes intro-write {
+@keyframes intro-show {
   from {
-    stroke-dashoffset: 1.1; /* 둥근 펜 끝이 미리 점으로 보이지 않게 조금 더 민다 */
+    opacity: 0;
   }
-  to {
-    stroke-dashoffset: 0;
+}
+@keyframes intro-gather {
+  from {
+    transform: var(--from);
   }
 }
 @keyframes intro-move {
   from {
-    transform: translate(calc(min(100vw, 28rem) / 2 - 56px + var(--logo-x)), calc(50dvh - 24px + var(--logo-y))) scale(var(--logo-scale));
-  }
-  to {
-    transform: none;
+    transform: translate(calc(min(100vw, 28rem) / 2 - 58px + var(--logo-x)), calc(50dvh - 24px + var(--logo-y))) scale(var(--logo-scale));
   }
 }
 @keyframes intro-fade {

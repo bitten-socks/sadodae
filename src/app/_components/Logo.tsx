@@ -1,21 +1,15 @@
-import { ASK_STROKES, LOGO_DOT, LOGO_STROKES } from "./handwriting";
+import { ASK, LOGO, LOGO_MARK, SADODWAE } from "./handwriting";
 
-// 손글씨 로고와 첫 화면. 처음 들어오면 "얼마면 ㅅㄷㄷ?"가 한 획씩 써진 뒤 로고만 제자리로 옮겨 간다.
+// 손글씨 로고와 첫 화면. 처음 들어오면 "얼마면 사도돼?"가 한꺼번에 보이고, 잠시 뒤 자음과 물음표(ㅅㄷㄷ?)만 남아 로고 자리로 옮겨 간다.
 // 옮겨 가는 것은 위쪽의 진짜 로고 자체다. 움직임은 globals.css의 intro-*, 그림의 크기·위치도 거기서 맞춘다.
-
-function Stroke({ d, i, width = 21 }: { d: string; i: number; width?: number }) {
-  return <path d={d} pathLength={1} strokeWidth={width} style={{ "--i": i } as React.CSSProperties} />;
-}
-
-const PEN = { fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 export function Logo() {
   return (
-    <svg viewBox="740 695 830 312" className="intro-logo block w-20" {...PEN} aria-hidden>
-      {LOGO_STROKES.map((d, i) => (
-        <Stroke key={d} d={d} i={i} />
+    <svg viewBox="0 -246 704 236" className="intro-logo block w-21 overflow-visible" fill="currentColor" aria-hidden>
+      {LOGO.map(({ d, from }, i) => (
+        <path key={i} d={d} className="intro-jamo" style={{ "--from": from } as React.CSSProperties} />
       ))}
-      <Stroke d={LOGO_DOT} i={LOGO_STROKES.length} width={27} />
+      <path d={LOGO_MARK} />
     </svg>
   );
 }
@@ -37,10 +31,9 @@ export function Intro() {
     <>
       <script dangerouslySetInnerHTML={{ __html: START }} />
       <div className="intro" aria-hidden>
-        <svg viewBox="468 380 1094 620" className="intro-ask" {...PEN}>
-          {ASK_STROKES.map((d, i) => (
-            <Stroke key={d} d={d} i={i} />
-          ))}
+        <svg viewBox="-234 -664 1094 649" className="intro-ask" fill="currentColor">
+          <path d={ASK} />
+          <path d={SADODWAE} />
         </svg>
       </div>
     </>

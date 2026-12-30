@@ -81,3 +81,7 @@
 - `.github/workflows/collect.yml`이 매일 03:00 KST에 돈다. 출처 하나라도 실패하거나, 가격이 생긴 제품 수가 직전 성공 실행의 절반 아래면 종료 코드 1
 - 예약 워크플로가 실패하면 GitHub가 저장소 소유자에게 이메일을 보낸다
 - 실행 기록은 `collect_runs` 테이블, 실행 요약(출처별 수, 새 별칭, 가격 없는 제품)은 Actions 실행 화면에 남는다
+
+## 글꼴
+
+로고와 첫 화면의 손글씨는 **나눔손글씨 펜**(네이버, [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/nanumpenscript/OFL.txt))이다. 글꼴 파일은 싣지 않고 쓰는 글자의 모양만 그림으로 옮겼다(`src/app/_components/handwriting.ts`).
