@@ -235,9 +235,13 @@ function Deal({ item, rank, today, href }: { item: ListItem; rank: number; today
           <p className="text-[15px] font-bold leading-snug">
             {item.nameKo} <span className="text-[13px] font-normal text-muted">{item.volumeMl}ml</span>
           </p>
-          <p className="mt-1 whitespace-nowrap">
-            <b className="text-lg font-extrabold leading-tight">{fmtKrwShort(j.krw)}</b> <span className="text-xs text-muted">면세 {fmtYen(j.taxFreeYen)}</span>
-          </p>
+          <div className="mt-1 flex justify-between gap-2">
+            <p className="whitespace-nowrap">
+              <b className="block text-lg font-extrabold leading-tight">{fmtKrwShort(j.krw)}</b>
+              <span className="text-xs text-muted">면세 {fmtYen(j.taxFreeYen)}</span>
+            </p>
+            <Saved krw={savedKrw(item)!} rate={japanSaving(item)!} />
+          </div>
           <p className="mt-0.5 text-xs text-muted">
             {domesticLabel(base)} {fmtKrwShort(base.krw)}
             {item.retail && item.dutyFree && <span className="whitespace-nowrap"> · 면세점가 {fmtKrwShort(item.dutyFree.krw)}</span>}
@@ -246,7 +250,6 @@ function Deal({ item, rank, today, href }: { item: ListItem; rank: number; today
             {j.storeName} · {daysAgo(j.observedOn, today)} 확인
           </p>
         </div>
-        <Saved krw={savedKrw(item)!} rate={japanSaving(item)!} />
       </Link>
     </li>
   );
