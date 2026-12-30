@@ -162,13 +162,13 @@ body {
 [data-intro="play"] {
   --ask-w: 300px;
   --logo-scale: 2.419; /* ask-w × 842/1243 ÷ 84px */
-  --logo-x: 49.0px; /* ask-w × 203/1243 */
-  --logo-y: 50.0px; /* ask-w × 207/1243 */
+  --logo-x: 49px; /* ask-w × 203/1243 */
+  --logo-y: 50px; /* ask-w × 207/1243 */
   overflow: hidden;
 }
 @media (min-width: 640px) {
   [data-intro="play"] {
-    --ask-w: 484px;
+    --ask-w: 480px;
     --logo-scale: 3.871;
     --logo-x: 78.4px;
     --logo-y: 79.9px;
