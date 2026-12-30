@@ -111,7 +111,7 @@ function TripCart({ lines, fxJpy, fxUsd, dutyFreeFirst }: { lines: CartLine[]; f
       <section className={`mt-4 rounded-2xl border p-4 ${s.over ? "border-danger bg-danger-tint" : "border-warm-line bg-warm-tint"}`} aria-live="polite">
         <h2 className="font-bold">{s.over ? "⚠ 주류 면세 한도를 넘었어요" : "주류 면세 한도 안이에요"}</h2>
         <div className="flex items-center gap-4">
-          <BottleGauge ratio={s.volumeMl / LIQUOR_ALLOWANCE.volumeMl} over={s.overVolume} className="mt-3 h-36" />
+          <BottleGauge ratio={s.volumeMl / LIQUOR_ALLOWANCE.volumeMl} tone={s.overVolume ? "danger" : "warm"} className="mt-3 h-36" />
           <div className="min-w-0 flex-1">
             <Meter
               label="용량"

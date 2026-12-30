@@ -100,3 +100,55 @@ body {
 @utility band {
   @apply -mx-4 mt-6 border-t-8 border-card px-4 pt-6;
 }
+
+/* 담기 병의 찰랑임 (BottleGauge). 움직임 줄이기를 켠 사람에게는 멈춘 그림으로 보인다 */
+.bottle-wave,
+.bottle-wave-back,
+.bottle-sway,
+.bottle-slosh {
+  transform-origin: 32px 136px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bottle-wave {
+    animation: bottle-flow 3s linear infinite;
+  }
+  .bottle-wave-back {
+    animation: bottle-flow 4.4s linear infinite reverse;
+  }
+  .bottle-sway {
+    animation: bottle-sway 1.9s ease-in-out infinite alternate;
+  }
+  .bottle-slosh {
+    animation: bottle-slosh 2.2s ease-in-out;
+  }
+}
+@keyframes bottle-flow {
+  to {
+    transform: translateX(-64px);
+  }
+}
+@keyframes bottle-sway {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(2deg);
+  }
+}
+@keyframes bottle-slosh {
+  12% {
+    transform: rotate(9deg);
+  }
+  32% {
+    transform: rotate(-7deg);
+  }
+  52% {
+    transform: rotate(4.5deg);
+  }
+  72% {
+    transform: rotate(-2.5deg);
+  }
+  88% {
+    transform: rotate(1deg);
+  }
+}

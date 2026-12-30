@@ -28,7 +28,7 @@ export function CartBar({ fxJpy, fxUsd, korea = false }: { fxJpy: number; fxUsd:
         s.over ? "bg-danger text-paper" : "bg-banner text-white"
       }`}
     >
-      <BottleGauge ratio={s.volumeMl / LIQUOR_ALLOWANCE.volumeMl} over={s.overVolume} className="h-12" />
+      <BottleGauge ratio={s.volumeMl / LIQUOR_ALLOWANCE.volumeMl} tone={s.over ? "light" : "warm"} className="h-12" />
       <span className="font-bold">담은 술 {s.count}병</span>
       <span className="ml-auto tabular-nums">
         {(s.volumeMl / 1000).toFixed(2)}L / {LIQUOR_ALLOWANCE.volumeMl / 1000}L · {fmtUsd(Math.round(s.paidUsd))} / $
