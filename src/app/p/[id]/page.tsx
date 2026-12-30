@@ -15,6 +15,7 @@ import { googleMapUrl, storePlace } from "@/web/storePlaces";
 
 // 술 화면: 오사카 시세 → 어느 매장이 싼지 → 이 가격이면 사도 되는지 (docs/spec-travel.md §3)
 const REFUND_GUIDE = "https://www.mlit.go.jp/kankocho/tax-free/page01_000001_00021.html";
+const REFUND_FROM = withTaxYen(REFUND_MIN_YEN, false); // 세금 포함으로 환급받을 수 있는 가장 적은 금액
 
 // 인기 술만 미리 만들고, 나머지는 처음 열 때 만든다
 export function generateStaticParams() {
@@ -76,12 +77,15 @@ async function DetailBody({ params }: Props) {
               </p>
             )}
             <p className="mt-2">
-              <b className="text-2xl font-extrabold leading-tight">{fmtKrwShort(market.avgYen * fxJpy)}</b>{" "}
-              <span className="text-xs text-muted">
+              <b className="text-2xl font-extrabold leading-tight">{fmtKrwShort(market.avgYen * fxJpy)}</b>
+              <span className="block text-[13px] text-muted">
                 <MarketLabel market={market} /> {fmtYen(market.avgYen)}
               </span>
             </p>
-            <p className="text-[13px] text-muted">환급받으면 약 {fmtKrwShort(refundedYen(market.avgYen) * fxJpy)}</p>
+            <p className="text-[13px] text-muted">
+              환급받으면 약 {fmtKrwShort(refundedYen(market.avgYen) * fxJpy)}
+              {market.avgYen < REFUND_FROM && <span className="block text-xs">이 술만 한 병 사면 환급이 안 돼요. 한 매장에서 {fmtYen(REFUND_FROM)}부터예요</span>}
+            </p>
           </div>
         </div>
         <RangeBar market={market} />
@@ -133,7 +137,7 @@ async function DetailBody({ params }: Props) {
       <section className="band text-sm">
         <h2 className="section-title">세금은 출국할 때 돌려받아요</h2>
         <p className="mt-1">
-          매장에서는 세금 포함 가격을 내고, 공항 세관에서 확인을 받은 뒤 소비세를 환급받아요. 한 매장에서 하루에 {fmtYen(withTaxYen(REFUND_MIN_YEN, false))}(세금 별도 {fmtYen(REFUND_MIN_YEN)}) 이상 사야 해요.
+          매장에서는 세금 포함 가격을 내고, 공항 세관에서 확인을 받은 뒤 소비세를 환급받아요. 한 매장에서 하루에 {fmtYen(REFUND_FROM)}(세금 별도 {fmtYen(REFUND_MIN_YEN)}) 이상 사야 해요.
         </p>
         <p className="mt-1 text-xs text-muted">
           돌려받는 방법과 수수료는 매장마다 다를 수 있으니 살 때 확인하세요.{" "}
