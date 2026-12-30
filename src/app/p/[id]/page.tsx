@@ -4,11 +4,13 @@ import { Suspense } from "react";
 import catalogJson from "../../../../data/catalog.json";
 import { BackLink } from "../../_components/BackLink";
 import { CartBar } from "../../_components/CartBar";
+import { CheapestStore } from "../../_components/CheapestStore";
 import { PriceCheck } from "../../_components/PriceCheck";
 import { Chip, LineChart, loadFailNotice, parseImageSource, PriceLines, Thumb } from "../../_components/ui";
 import { describe } from "@/web/describe";
 import { resolvePlace } from "@/web/place";
 import { getProductDetail, type AreaSummary, type HistoryPoint, type StorePrice } from "@/web/queries";
+import { googleMapUrl, storePlace } from "@/web/storePlaces";
 import { withTax } from "@/web/stores";
 import {
   cardPrice,
@@ -121,6 +123,8 @@ async function DetailBody({ params, searchParams }: Props) {
           </div>
         </div>
       </header>
+
+      {japan && <CheapestStore city={cityLabel(place)} stores={cityStores} domestic={d} today={today} />}
 
       <section className="mt-6">
         <h2 className="section-title">{about.general ? `${typeLabel}, 이런 술이에요` : "어떤 술인가요?"}</h2>
@@ -286,6 +290,10 @@ function KoreaJapanStores({ stores, today }: { stores: StorePrice[]; today: stri
 function StoreList({ stores, today }: { stores: StorePrice[]; today: string }) {
   const list = [...stores].sort((a, b) => a.taxFreeYen - b.taxFreeYen);
   const gap = (s: StorePrice) => withTax(s.taxFreeYen) - withTax(list[0].taxFreeYen);
+  const mapUrl = (s: StorePrice) => {
+    const p = storePlace(s.area, s.storeName);
+    return p && googleMapUrl(p);
+  };
   return (
     <>
       <ul className="mt-2 divide-y divide-line rounded-xl border border-line text-sm">
@@ -303,6 +311,12 @@ function StoreList({ stores, today }: { stores: StorePrice[]; today: string }) {
               </p>
               <p className="text-xs text-muted">
                 {daysAgo(s.observedOn, today)} · 면세 {fmtYen(s.taxFreeYen)} = {fmtKrwShort(s.krw)}
+                {mapUrl(s) && (
+                  <>
+                    {" · "}
+                    <a href={mapUrl(s)!} target="_blank" rel="noopener noreferrer" className="underline">지도</a>
+                  </>
+                )}
               </p>
             </div>
             <div className="shrink-0 text-right">
