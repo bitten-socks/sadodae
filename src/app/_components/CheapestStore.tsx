@@ -1,6 +1,7 @@
+import Image from "next/image";
 import { daysAgo, domesticLabel, fmtKrwShort, fmtYen, type Domestic } from "@/web/pricing";
 import type { StorePrice } from "@/web/queries";
-import { cheapestStore, embedMapUrl, googleDirectionsUrl, googleMapUrl, storePlace } from "@/web/storePlaces";
+import { cheapestStore, googleDirectionsUrl, googleMapUrl, storePlace } from "@/web/storePlaces";
 
 /** 일본에서 볼 때: 고른 도시에서 이 술이 가장 싼 매장 한 곳과 그 위치 */
 export function CheapestStore({ city, stores, domestic, today }: { city: string; stores: StorePrice[]; domestic: Domestic | null; today: string }) {
@@ -34,8 +35,9 @@ export function CheapestStore({ city, stores, domestic, today }: { city: string;
       </div>
       {place && (
         <>
-          {/* 지도 위에서도 화면이 스크롤되게 만질 수 없게 두고, 자세한 지도는 Google 지도로 연다 */}
-          <iframe src={embedMapUrl(place)} title={`${s.storeName} 위치`} loading="lazy" tabIndex={-1} className="pointer-events-none block h-44 w-full border-y border-line" />
+          <a href={googleMapUrl(place)} target="_blank" rel="noopener noreferrer" className="block border-y border-line">
+            <Image src={`/store-maps/${place.map}.webp`} alt={`${s.storeName} 위치 지도. 누르면 구글 지도가 열려요`} width={500} height={256} unoptimized className="block h-auto w-full" />
+          </a>
           <p className="px-4 pt-2 text-xs text-muted">
             <span lang="ja">{place.nameJa}{place.address && ` · ${place.address}`}</span> · 지도{" "}
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">© OpenStreetMap</a>
