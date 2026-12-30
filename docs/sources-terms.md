@@ -84,4 +84,4 @@
 
 ## 글꼴
 
-로고와 첫 화면의 손글씨는 **감자꽃**(윤디자인, [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/gamjaflower/OFL.txt))이다. 글꼴 파일은 싣지 않고 쓰는 글자의 모양만 그림으로 옮겼다(`src/app/_components/handwriting.ts`).
+로고와 첫 화면의 손글씨는 **귀욤뭉이**((주)와이즈폰트)이다. [공식 배포 페이지](https://freefontpick.tdtd.io/wisefont/cutedoggy)의 라이선스 요약(2026-12-30 확인)에서 웹사이트와 BI/CI(로고·브랜드명·슬로건) 사용은 허용, **글꼴 파일의 수정·복제·재배포는 금지**다. 그래서 글꼴 파일은 저장소나 앱에 넣지 않고 쓰는 글자의 모양만 그림으로 옮겼다(`src/app/_components/handwriting.ts`).
