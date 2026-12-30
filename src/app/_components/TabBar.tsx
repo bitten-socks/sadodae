@@ -56,12 +56,12 @@ function Bar({ path, place }: { path: string; place: Place | null }) {
             aria-current={active ? "page" : undefined}
             className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${active ? "font-bold" : "font-medium text-muted"}`}
           >
-            <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg viewBox="0 0 24 24" className={`box-content size-6 rounded-full px-3.5 py-0.5 ${active ? "bg-amber text-on-amber" : ""}`} fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d={t.icon} />
             </svg>
             {t.label}
             {t.href === "/cart" && count > 0 && (
-              <span className="absolute left-1/2 top-1 ml-2 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-paper">
+              <span className="absolute left-1/2 top-0.5 ml-2 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-paper">
                 {count}
                 <span className="sr-only">병</span>
               </span>

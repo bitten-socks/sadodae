@@ -219,7 +219,7 @@ export function ShelfApp({ initialCity, initialMode, korea = false, children }: 
               aria-selected={mode === m}
               disabled={stage !== "setup"}
               onClick={() => setMode(m)}
-              className={`h-11 flex-1 border-b-2 ${mode === m ? "border-ink font-bold" : "border-transparent text-muted"}`}
+              className={`h-11 flex-1 border-b-3 ${mode === m ? "border-amber font-bold" : "border-transparent text-muted"}`}
             >
               {label}
             </button>

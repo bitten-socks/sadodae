@@ -13,6 +13,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#f4b04a", // 휴대폰 브라우저의 위쪽 띠도 로고 띠와 같은 색(globals.css의 --amber)
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -22,10 +23,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-full flex flex-col">
         <Intro />
         <CartProvider>
-          <div className="mx-auto flex h-12 w-full max-w-md items-center border-b border-line px-4">
-            <Link href="/" aria-label="사도돼 첫 화면으로">
-              <Logo />
-            </Link>
+          <div className="bg-amber text-on-amber">
+            <div className="mx-auto flex h-12 w-full max-w-md items-center px-4">
+              <Link href="/" aria-label="사도돼 첫 화면으로">
+                <Logo />
+              </Link>
+            </div>
           </div>
           {children}
           <TabBar />

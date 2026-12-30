@@ -147,7 +147,7 @@ export function GanadaBar({ letters }: { letters: Letter[] }) {
         <div
           ref={bubbleRef}
           aria-hidden
-          className={`pointer-events-none absolute right-14 top-0 flex size-20 items-center justify-center rounded-full bg-ink text-4xl font-bold text-paper shadow-lg will-change-transform ${dragging ? "opacity-100" : "opacity-0"}`}
+          className={`pointer-events-none absolute right-14 top-0 flex size-20 items-center justify-center rounded-full bg-amber text-4xl font-bold text-on-amber shadow-lg will-change-transform ${dragging ? "opacity-100" : "opacity-0"}`}
         >
           {dragging}
         </div>
@@ -169,7 +169,7 @@ export function GanadaBar({ letters }: { letters: Letter[] }) {
               className={`flex size-5 items-center justify-center rounded-full ${
                 dragging === l ? "scale-125 " : ""
               }${
-                current === l ? "bg-ink font-bold text-paper" : "text-muted"
+                current === l ? "bg-amber font-bold text-on-amber" : "text-muted"
               }`}
             >
               {l}

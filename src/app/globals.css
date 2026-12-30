@@ -10,6 +10,7 @@
   --outline: #dddddd;
   --muted: #6b6b6b;
   --accent: #c2410c; /* 싼 가격 강조 */
+  --amber: #f4b04a; /* 브랜드 색. 바탕은 흰색으로 두고 첫 화면·로고 띠·지금 고른 것에만 쓴다 */
   --warm: #d9892b; /* 적정가·면세 한도 */
   --warm-ink: #8a4b0f;
   --warm-tint: #fff4e6;
@@ -29,6 +30,7 @@
     --outline: #48423c;
     --muted: #a8a199;
     --accent: #f59361;
+    --amber: #dd9a37;
     --warm: #d9892b;
     --warm-ink: #f0b76a;
     --warm-tint: #2e2317;
@@ -48,6 +50,8 @@
   --color-outline: var(--outline);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-amber: var(--amber);
+  --color-on-amber: #2a1a0c; /* 앰버 위의 글자·로고 */
   --color-warm: var(--warm);
   --color-warm-ink: var(--warm-ink);
   --color-warm-tint: var(--warm-tint);
@@ -181,7 +185,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--paper);
+  background: var(--amber);
+  color: var(--color-on-amber);
   animation: intro-clear 0.5s ease-in 2.4s both;
 }
 [data-intro="play"] .intro-ask {
