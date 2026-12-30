@@ -23,12 +23,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-full flex flex-col">
         <Intro />
         <CartProvider>
-          <div className="bg-amber text-on-amber">
-            <div className="mx-auto flex h-12 w-full max-w-md items-center px-4">
-              <Link href="/" aria-label="사도돼 첫 화면으로">
-                <Logo />
-              </Link>
-            </div>
+          <div className="mx-auto flex h-12 w-full max-w-md items-center bg-amber px-4 text-on-amber">
+            <Link href="/" aria-label="사도돼 첫 화면으로">
+              <Logo />
+            </Link>
           </div>
           {children}
           <TabBar />
