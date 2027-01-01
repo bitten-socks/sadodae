@@ -52,7 +52,7 @@ export function CheckApp({ city, names, stores, fxJpy }: { city: City; names: Na
         if (shot) {
           const { drinks } = await postUpdate({ submissionId: shot.result.submissionId, city });
           const byId = new Map(drinks.map((d) => [d.id, d]));
-          const fresh = (d: DrinkInfo): DrinkInfo => byId.get(d.id) ?? { ...d, market: null };
+          const fresh = (d: DrinkInfo): DrinkInfo => byId.get(d.id) ?? { ...d, market: null, airports: [] };
           const lines = shot.result.lines.map((l) => ({ ...l, drink: l.drink && fresh(l.drink), choices: l.choices.map(fresh) }));
           if (alive) setShot({ ...shot, city, result: { ...shot.result, lines } });
         } else if (picked) {
