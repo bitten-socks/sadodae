@@ -157,6 +157,26 @@ body {
   }
 }
 
+/* 첫 화면 병 그림의 색 (Viewfinder). 카메라 위에도 그리므로 어두운 화면에서도 바뀌지 않는다 */
+.view-art {
+  --art-glass: #ffe1ad;
+  --art-liquid: #f7b247;
+  --art-label: #fffdf6;
+  --art-ink: #393430;
+  --art-edge: #171009; /* 흰 선·꺾쇠 바깥의 어두운 선 */
+  --art-bracket: #ffc258;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .view-wave {
+    animation: view-wave 6s linear infinite;
+  }
+}
+@keyframes view-wave {
+  to {
+    transform: translateX(-160px);
+  }
+}
+
 /* 첫 화면의 찍는 틀 (Viewfinder): 읽는 동안 빛 띠가 사진 위를 오르내린다. 움직임 줄이기를 켠 사람에게는 나오지 않는다 */
 .view-beam {
   display: none;
