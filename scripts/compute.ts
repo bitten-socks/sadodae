@@ -3,11 +3,12 @@
 // 가격 원본(prices)은 읽기만 한다. 같은 계산일을 다시 돌리면 그날 계산 결과만 바꿔 쓴다.
 // 매일 수집 뒤 GitHub Actions에서, 직접 조사 가격을 넣은 뒤 손으로 실행한다.
 import { config } from "dotenv";
-import { and, eq, gte, isNull, lte } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, notInArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { kstDate } from "../src/collectors/pipeline";
 import { fairPrices, fairStorePrices, fxRates, prices, products, sources, stores } from "../src/db/schema";
+import { AIRPORT_SOURCES } from "../src/pricing/airport";
 import { computeFairPrices, HISTORY_DAYS, type City, type Currency, type FxRow, type Offer } from "../src/pricing/fair";
 
 config({ path: ".env.local" });
@@ -63,7 +64,7 @@ async function main() {
       .from(prices)
       .innerJoin(sources, eq(sources.id, prices.sourceId))
       .leftJoin(stores, eq(stores.id, prices.storeId))
-      .where(and(isNull(prices.voidedAt), gte(prices.collectedOn, from), lte(prices.collectedOn, date)));
+      .where(and(isNull(prices.voidedAt), notInArray(prices.sourceId, AIRPORT_SOURCES), gte(prices.collectedOn, from), lte(prices.collectedOn, date)));
     const offers: Offer[] = [];
     for (const r of rows) {
       if (!CURRENCIES.has(r.currency)) {

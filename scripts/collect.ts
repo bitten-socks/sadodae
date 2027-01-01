@@ -114,13 +114,16 @@ async function main() {
 
     for (const collector of collectors) {
       const sourceName = sources.find((s) => s.id === collector.sourceId)?.name ?? collector.sourceId;
-      const runId = dryRun ? 0 : await startRun(db, collector.sourceId);
+      let runId = 0; // 0 = 실행 기록 없음 (dry run이거나 기록을 시작하지 못함)
       let result: MatchResult | null = null;
       let inserted = 0;
       let error: string | null = null;
       let problem: string | null = null;
-      const prev = await previousCovered(db, collector.sourceId, runId);
+      let prev: number | null = null;
       try {
+        // 출처 행이 없는 등 DB 문제도 그 출처만 실패로 처리한다
+        if (!dryRun) runId = await startRun(db, collector.sourceId);
+        prev = await previousCovered(db, collector.sourceId, runId);
         const offers = await collector.collect({
           products: catalog.products,
           fetch: createPoliteFetch({ minIntervalMs: collector.minIntervalMs }),
@@ -179,7 +182,7 @@ async function main() {
       const stats = result?.stats ?? { fetched: 0, matched: 0, productsCovered: 0 };
       const judged = judgeRun(stats, error, prev);
       const verdict = judged.status !== "failed" && problem ? { status: "partial" as const, reason: problem } : judged;
-      if (!dryRun) await finishRun(db, runId, verdict.status, stats, verdict.status === "ok" ? null : verdict.reason);
+      if (runId) await finishRun(db, runId, verdict.status, stats, verdict.status === "ok" ? null : verdict.reason);
       if (verdict.status !== "ok") failed = true;
 
       const mark = verdict.status === "ok" ? "✅" : verdict.status === "partial" ? "⚠️ " + verdict.reason : "❌ " + verdict.reason;
