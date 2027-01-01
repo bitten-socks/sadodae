@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { cityName } from "@/market/city";
 import { currentCity } from "@/market/currentCity";
+import { DOMESTIC_CHECKED_ON } from "@/market/domestic";
 import { BUDGETS, budgetOf, savedVsDutyFree, type Budget } from "@/market/market";
 import { POPULAR_CHECKED_ON, POPULAR_SOURCES, popularItems } from "@/market/popular";
 import { getMarket } from "@/market/queries";
@@ -71,6 +72,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
 
       <footer className="mt-5 text-xs text-muted">
         <p>대표가는 매장마다 마지막으로 확인한 세금 포함 가격의 평균이에요. 가격은 바뀔 수 있어요.</p>
+        <p className="mt-1">국내 구매가는 국내 면세점에 없는 술만 {DOMESTIC_CHECKED_ON}에 확인한 참고 가격이에요.</p>
         <p className="mt-1">
           {fxOn} 환율 · 1엔 {fxJpy.toFixed(2)}원
         </p>

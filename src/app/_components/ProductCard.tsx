@@ -21,7 +21,7 @@ export function ProductCard({ item, city, fxJpy }: { city: City; item: MarketIte
             </p>
             <Arrow />
           </div>
-          <PriceLines city={city} market={item.market} dutyFreeKrw={item.dutyFree?.krw ?? null} fxJpy={fxJpy} />
+          <PriceLines id={item.id} city={city} market={item.market} dutyFreeKrw={item.dutyFree?.krw ?? null} fxJpy={fxJpy} />
         </div>
       </Link>
     </li>

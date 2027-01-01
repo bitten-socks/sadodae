@@ -11,6 +11,7 @@ import { loadFailNotice, parseImageSource, Thumb } from "../../_components/ui";
 import { cityName, DEFAULT_CITY, type City } from "@/market/city";
 import { currentCity } from "@/market/currentCity";
 import { REFUND_MIN_YEN, refundedYen, withTaxYen, type Market } from "@/market/market";
+import { DOMESTIC_CHECKED_ON, notInDutyFree } from "@/market/domestic";
 import { popularIds } from "@/market/popular";
 import { getMarket } from "@/market/queries";
 import { describe } from "@/web/describe";
@@ -79,7 +80,7 @@ async function DetailBody({ params }: Props) {
                 {item.nameJa}
               </p>
             )}
-            <PriceLines city={city} market={market} dutyFreeKrw={dutyFree?.krw ?? null} fxJpy={fxJpy} />
+            <PriceLines id={item.id} city={city} market={market} dutyFreeKrw={dutyFree?.krw ?? null} fxJpy={fxJpy} />
             {market && (
               <p className="mt-1 text-[13px] text-muted">
                 환급받으면 <Money yen={refundedYen(market.avgYen)} fxJpy={fxJpy} />
@@ -113,6 +114,8 @@ async function DetailBody({ params }: Props) {
           {dutyFree.usd != null && ` ${fmtUsd(dutyFree.usd)}`} · 온라인몰 가격이에요
         </p>
       )}
+
+      {!dutyFree && notInDutyFree(item.id)?.krw != null && <p className="mt-2 text-xs text-muted">국내 구매가는 {DOMESTIC_CHECKED_ON}에 확인한 참고 가격이에요. 매장마다 다를 수 있어요.</p>}
 
       <section className="band">
         <h2 className="section-title">이 가격이면 사도 돼?</h2>
