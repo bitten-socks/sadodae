@@ -163,18 +163,7 @@ body {
   --art-liquid: #f7b247;
   --art-label: #fffdf6;
   --art-ink: #393430;
-  --art-edge: #171009; /* 흰 선·꺾쇠 바깥의 어두운 선 */
-  --art-bracket: #ffc258;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .view-wave {
-    animation: view-wave 6s linear infinite;
-  }
-}
-@keyframes view-wave {
-  to {
-    transform: translateX(-160px);
-  }
+  --art-edge: #171009; /* 흰 선 바깥의 어두운 선 */
 }
 
 /* 첫 화면의 찍는 틀 (Viewfinder): 읽는 동안 빛 띠가 사진 위를 오르내린다. 움직임 줄이기를 켠 사람에게는 나오지 않는다 */
