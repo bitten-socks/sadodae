@@ -1,14 +1,19 @@
 import type { City } from "@/market/city";
 import type { Market } from "@/market/market";
 import { googleDirectionsUrl, googleMapUrl, storePlace } from "@/web/storePlaces";
+import { MapViewer } from "./MapViewer";
 import { Money } from "./Money";
 import { StoreMap } from "./StoreMap";
 
-/** 이 지역에서 이 술이 가장 싼 매장과, 가격을 확인한 매장이 모두 보이는 지도. 지도와 버튼은 가장 싼 매장으로 이어진다 */
+/** 이 지역에서 이 술이 가장 싼 매장과, 가격을 확인한 매장이 모두 보이는 지도. 지도를 누르면 사이트 안에서 크게 열리고, 아래 버튼은 가장 싼 매장의 구글 지도로 이어진다 */
 export function CheapestStore({ city, market, fxJpy }: { city: City; market: Market; fxJpy: number }) {
   const s = market.shops[0];
   const place = storePlace(city, s.storeName);
-  const others = market.shops.slice(1).flatMap((o) => storePlace(city, o.storeName) ?? []);
+  const shops = market.shops.flatMap((o) => {
+    const p = storePlace(city, o.storeName);
+    return p ? [{ name: o.storeName, branch: p.branch, lat: p.lat, lng: p.lng, price: <Money yen={o.yen} fxJpy={fxJpy} />, mapUrl: googleMapUrl(p), directionsUrl: googleDirectionsUrl(p) }] : [];
+  });
+  const others = shops.slice(1); // 지도는 제일 싼 곳의 위치를 알 때만 보이므로 첫 매장이 제일 싼 곳이다
   return (
     <section className="mt-3 overflow-hidden rounded-xl border border-line">
       <div className="flex items-start justify-between gap-3 px-4 py-3">
@@ -28,9 +33,9 @@ export function CheapestStore({ city, market, fxJpy }: { city: City; market: Mar
       </div>
       {place && (
         <>
-          <a href={googleMapUrl(place)} target="_blank" rel="noopener noreferrer" className="block border-y border-line">
-            <StoreMap best={place} others={others} label={`${s.storeName} 위치 지도${others.length > 0 ? `. 다른 매장 ${others.length}곳도 표시돼 있어요` : ""}. 누르면 구글 지도에서 이 매장이 열려요`} />
-          </a>
+          <MapViewer shops={shops}>
+            <StoreMap best={place} others={others} />
+          </MapViewer>
           {others.length > 0 && (
             <p className="flex flex-wrap gap-x-3 px-4 pt-2 text-xs font-semibold">
               <span className="flex items-center gap-1.5">
