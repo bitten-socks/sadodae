@@ -1,9 +1,10 @@
 import { daysAgo, domesticLabel, fmtKrwShort, fmtYen, type Domestic } from "@/web/pricing";
 import type { StorePrice } from "@/web/queries";
-import { cheapestStore, googleDirectionsUrl, googleMapUrl, storePlace } from "@/web/storePlaces";
+import { cheapestStore, googleDirectionsUrl, googleMapUrl, storePlace, type StorePlace } from "@/web/storePlaces";
+import { MapViewer, type MapShop } from "./MapViewer";
 import { StoreMap } from "./StoreMap";
 
-/** 일본에서 볼 때: 고른 도시에서 이 술이 가장 싼 매장과, 가격을 확인한 매장이 모두 보이는 지도. 지도와 버튼은 가장 싼 매장으로 이어진다 */
+/** 일본에서 볼 때: 고른 도시에서 이 술이 가장 싼 매장과, 가격을 확인한 매장이 모두 보이는 지도. 지도를 누르면 사이트 안에서 크게 열리고, 아래 버튼은 가장 싼 매장의 구글 지도로 이어진다 */
 export function CheapestStore({ city, stores, domestic, today }: { city: string; stores: StorePrice[]; domestic: Domestic | null; today: string }) {
   const s = cheapestStore(stores);
   if (!s) {
@@ -15,8 +16,19 @@ export function CheapestStore({ city, stores, domestic, today }: { city: string;
     );
   }
   const place = storePlace(s.area, s.storeName);
-  // 사진으로 등록된 매장이 조사한 매장과 이름이 같을 수 있어 같은 위치는 한 번만 표시한다
-  const others = [...new Set(stores.flatMap((o) => storePlace(o.area, o.storeName) ?? []))].filter((p) => p !== place);
+  // 사진으로 등록된 매장이 조사한 매장과 이름이 같을 수 있어 같은 위치는 가장 싼 가격으로 한 번만 표시한다
+  const shops = new Map<StorePlace, MapShop>();
+  for (const o of [s, ...[...stores].sort((a, b) => a.taxFreeYen - b.taxFreeYen)]) {
+    const p = storePlace(o.area, o.storeName);
+    if (!p || shops.has(p)) continue;
+    const price = (
+      <>
+        {fmtYen(o.taxFreeYen)} <span className="block text-xs font-normal text-muted">면세 · 약 {fmtKrwShort(o.krw)}</span>
+      </>
+    );
+    shops.set(p, { name: o.storeName, branch: p.branch, lat: p.lat, lng: p.lng, price, mapUrl: googleMapUrl(p), directionsUrl: googleDirectionsUrl(p) });
+  }
+  const others = [...shops.keys()].filter((p) => p !== place);
   return (
     <section className="mt-3 overflow-hidden rounded-xl border border-line">
       <div className="flex items-start justify-between gap-3 px-4 py-3">
@@ -37,9 +49,9 @@ export function CheapestStore({ city, stores, domestic, today }: { city: string;
       </div>
       {place && (
         <>
-          <a href={googleMapUrl(place)} target="_blank" rel="noopener noreferrer" className="block border-y border-line">
-            <StoreMap best={place} others={others} label={`${s.storeName} 위치 지도${others.length > 0 ? `. 다른 매장 ${others.length}곳도 표시돼 있어요` : ""}. 누르면 구글 지도에서 이 매장이 열려요`} />
-          </a>
+          <MapViewer shops={[...shops.values()]}>
+            <StoreMap best={place} others={others} />
+          </MapViewer>
           {others.length > 0 && (
             <p className="flex flex-wrap gap-x-3 px-4 pt-2 text-xs font-semibold">
               <span className="flex items-center gap-1.5">
