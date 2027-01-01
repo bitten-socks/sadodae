@@ -1,9 +1,8 @@
 // 일본 매장의 위치 (data/store-places.json). 조사 영상 설명의 지도 링크나 공개된 주소로 확인한 매장만 넣는다.
-// 매장이 늘면 도시와 DB의 매장 이름으로 한 줄 더하고 npm run store:maps를 돌린다. 위치를 모르는 매장은 지도 없이 이름만 보여 준다.
+// 매장이 늘면 도시와 DB의 매장 이름으로 한 줄 더하고 npm run store:maps로 지도 조각을 받는다. 위치를 모르는 매장은 지도 없이 이름만 보여 준다.
 import data from "../../data/store-places.json";
 
 export interface StorePlace {
-  map: string; // 지도 그림 이름 (public/store-maps, npm run store:maps로 만든다)
   branch?: string; // 정확한 지점이나 층
   nameJa: string; // 간판·지도에 나오는 이름
   address?: string;

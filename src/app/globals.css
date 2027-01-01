@@ -18,6 +18,8 @@
   --danger: #b3261e;
   --danger-tint: #fdecea;
   --banner: #2b2420;
+  --map-best: #dc2626; /* 지도에서 제일 싼 매장. 지도 그림은 늘 밝으므로 어두운 화면에서도 같은 색 */
+  --map-other: #2563eb; /* 지도의 다른 매장 */
 }
 
 @media (prefers-color-scheme: dark) {
