@@ -13,7 +13,7 @@ const CORNERS = [
 export function Viewfinder({ live, photo, busy, children }: { live: boolean; photo: string | null; busy: boolean; children: ReactNode }) {
   const drawn = !live && !photo; // 그림이 보이는 때
   return (
-    <div className={`relative h-[50dvh] max-h-[460px] min-h-72 overflow-hidden rounded-[28px] ${drawn ? "bg-warm-tint" : "bg-black"}`}>
+    <div className={`relative h-[46dvh] max-h-[460px] min-h-64 overflow-hidden rounded-[28px] ${drawn ? "bg-warm-tint" : "bg-black"}`}>
       {children}
       {photo && (
         <>
@@ -73,8 +73,8 @@ function Bottle() {
         <rect x="60" y="40" width="120" height="190" fill="#fff" opacity="0.75" />
         <path className="view-wave" d="M40 98q20-7 40 0t40 0 40 0 40 0 40 0 40 0V240H40z" fill={url("liquid")} />
         {/* 각진 유리의 면 */}
-        <path d="M70 84h22v140H70z" fill="#fff" opacity="0.14" />
-        <path d="M148 84h22v140h-22z" fill="var(--art-glass-shade)" opacity="0.16" />
+        <path d="M70 60h22v164H70z" fill="#fff" opacity="0.14" />
+        <path d="M148 60h22v164h-22z" fill="var(--art-glass-shade)" opacity="0.16" />
         <path d="M70 206h100v16H70z" fill="var(--art-glass-shade)" opacity="0.14" />
       </g>
       <rect x="77" y="104" width="6" height="92" rx="3" fill={url("shine")} />
