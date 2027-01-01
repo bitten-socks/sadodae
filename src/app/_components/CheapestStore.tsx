@@ -16,7 +16,7 @@ export function CheapestStore({ city, stores, domestic, today }: { city: string;
   }
   const place = storePlace(s.area, s.storeName);
   // 사진으로 등록된 매장이 조사한 매장과 이름이 같을 수 있어 같은 위치는 한 번만 표시한다
-  const others = [...new Set(stores.map((o) => storePlace(o.area, o.storeName)))].filter((p) => p != null && p !== place);
+  const others = [...new Set(stores.flatMap((o) => storePlace(o.area, o.storeName) ?? []))].filter((p) => p !== place);
   return (
     <section className="mt-3 overflow-hidden rounded-xl border border-line">
       <div className="flex items-start justify-between gap-3 px-4 py-3">
