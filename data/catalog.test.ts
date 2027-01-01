@@ -82,10 +82,12 @@ describe("data/sources.json", () => {
         "biccamera",
         "dailyshot",
         "fuk_dfs",
+        "hnd_dfs",
         "hyundai_dfs",
         "kix_dfs",
         "lotte_dfs",
         "manual_survey",
+        "nrt_dfs",
         "price_report",
         "rakuten_ichiba",
         "shelf_photo",
@@ -109,7 +111,8 @@ describe("data/sources.json", () => {
     const auto = sources.filter((s) => s.collect === "auto").map((s) => s.id).sort();
     // 라쿠텐은 API 키 발급이 막혀 2026-12-18부터 끔 (docs/sources-terms.md)
     // 후쿠오카공항은 이용규약 제12조가 상품 정보 사용을 금지해 끔
-    assert.deepEqual(auto, ["hnd_dfs", "kix_dfs", "nrt_dfs", "shilla_dfs"]);
+    // 하네다·나리타공항은 GitHub 서버 접속이 막혀(403) 2027-01-02부터 끔
+    assert.deepEqual(auto, ["kix_dfs", "shilla_dfs"]);
   });
 
   it("통화가 국가와 맞다", () => {
