@@ -125,11 +125,14 @@ export async function saveResult(
         .values(
           result.newProducts.slice(i, i + 500).map((p) => ({
             id: p.id,
-            origin: "auto" as const,
+            origin: p.origin ?? ("auto" as const),
             category: p.category,
             brand: p.brand,
             nameKo: p.nameKo,
-            namesVerified: false,
+            nameJa: p.nameJa ?? null,
+            nameEn: p.nameEn ?? null,
+            isLimited: p.isLimited ?? false,
+            namesVerified: p.origin === "reviewed",
             volumeMl: p.volumeMl,
             ageYears: p.ageYears,
             matchNames: p.matchNames,

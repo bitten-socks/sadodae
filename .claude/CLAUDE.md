@@ -41,6 +41,7 @@
 - 2026-12-23: 4.5단계 C main 병합 (`feat/4.5-shelf-open`). 사진에서 글자·가격만 읽고 술은 DB에서 찾음(`src/shelf/identify.ts`), 목록에 없는 술은 `npm run review:candidates`로 확인
 - 2026-12-30: 4.7단계 1(UI), 4.6단계 2(국내 매장 사진), 4.8·4.9단계 화면 main 병합 (`feat/4.5-ui`). 색은 `src/app/globals.css`에서만 정함. 비교 기준은 국내 판매가(행사가 포함), 추천은 아끼는 금액 순. 국내 사진 규칙은 `src/shelf/won.ts`, 보낸 가격은 확인 후 반영. 술 설명은 20종만, 국내 리워드 조건은 미정
 - 2027-01-01: 일본 조사 가격 유효기간을 30일에서 60일로 임시로 늘려 main 병합 (`feat/4.6-fresh-60`, 기준 문서 §8-②ⓓ). 새 매장 세 곳의 지도 추가. 여행자용 버전은 `travel` 브랜치(`docs/spec-travel.md`)에서 따로 운영
+- 2027-01-01: 4.10단계 main 병합 (`feat/4.10-airport`). 간사이·하네다·나리타공항 면세점 가격을 매일 수집해 시내와 따로 보여 줌(§8-⑭). 상품은 `data/airport-items.json`에 확인해 적은 것만 저장
 - Next.js 16은 학습 데이터와 API가 다르다. 코드를 쓰기 전에 `AGENTS.md`의 안내대로 `node_modules/next/dist/docs/`를 읽는다
 
 ## 개발 워크플로우

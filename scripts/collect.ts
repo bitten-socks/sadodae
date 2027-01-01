@@ -9,11 +9,15 @@ import { config } from "dotenv";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import sourcesJson from "../data/sources.json";
+import airportItemsJson from "../data/airport-items.json";
 import registrationsJson from "../data/registrations.json";
 import type { CatalogSource } from "../src/catalog/aliases";
 import { mergeRegistrations, planRegistrations, registrationProblem, splitDecided, withoutNew, type Decisions, type ReviewItem } from "../src/catalog/register";
+import { planAirport, type AirportItems, type AirportReview } from "../src/collectors/airportItems";
 import { fetchFxRates } from "../src/collectors/fx";
 import { createPoliteFetch } from "../src/collectors/http";
+import { hanedaCollector, naritaCollector } from "../src/collectors/japanDutyFree";
+import { kixCollector } from "../src/collectors/kix";
 import { judgeRun, kstDate, matchOffers, type MatchResult } from "../src/collectors/pipeline";
 import { rakutenCollector } from "../src/collectors/rakuten";
 import {
@@ -27,11 +31,13 @@ import {
 } from "../src/collectors/save";
 import { shillaCollector } from "../src/collectors/shilla";
 import type { Collector } from "../src/collectors/types";
+import { isAirportSource } from "../src/pricing/airport";
 
 config({ path: ".env.local" });
 
-const COLLECTORS: Collector[] = [shillaCollector, rakutenCollector];
+const COLLECTORS: Collector[] = [shillaCollector, rakutenCollector, kixCollector, hanedaCollector, naritaCollector];
 const sources = sourcesJson as CatalogSource[];
+const airport = airportItemsJson as unknown as AirportItems;
 const registrations = registrationsJson as Record<string, Decisions>;
 /** 처음 본 술을 자동 등록하는 출처 (품목·용량을 알려 주는 곳만) */
 const REGISTER_SOURCES = new Set(["shilla_dfs"]);
@@ -45,7 +51,7 @@ function parseArgs(argv: string[]) {
     else if (argv[i] === "--allow-new") allowNew = true;
     else if (argv[i] === "--source") {
       const v = argv[++i];
-      if (!v || v.startsWith("--")) throw new Error("--source 뒤에 출처 id가 필요합니다 (shilla_dfs, rakuten_ichiba, fx)");
+      if (!v || v.startsWith("--")) throw new Error("--source 뒤에 출처 id가 필요합니다 (shilla_dfs, rakuten_ichiba, kix_dfs, hnd_dfs, nrt_dfs, fx)");
       selected.push(v);
     }
     else throw new Error(`모르는 인자: ${argv[i]}`);
@@ -58,6 +64,13 @@ const REVIEW_TEXT: Record<ReviewItem["reason"], string> = {
   similar: "비슷한 술이 있음",
   changed: "이미 등록한 상품의 용량·이름이 바뀜",
   unknown_product: "registrations.json에 적힌 제품이 없음",
+};
+
+const AIRPORT_TEXT: Record<AirportReview["reason"], string> = {
+  new: "처음 본 상품",
+  renamed: "같은 상품코드의 이름이 바뀜",
+  volume: "이어진 술과 용량이 다름",
+  unknown_product: "airport-items.json에 적힌 술이 없음",
 };
 
 async function main() {
@@ -97,32 +110,44 @@ async function main() {
     summary.push("", "| 출처 | 상태 | 받은 상품 | 묶인 상품 | 가격 생긴 제품 | 새로 등록한 술 | 새 가격 행 |", "|---|---|---|---|---|---|---|");
     const aliasLines: string[] = [];
     const reviewLines: string[] = [];
+    const airportLines: string[] = [];
 
     for (const collector of collectors) {
       const sourceName = sources.find((s) => s.id === collector.sourceId)?.name ?? collector.sourceId;
-      const runId = dryRun ? 0 : await startRun(db, collector.sourceId);
+      let runId = 0; // 0 = 실행 기록 없음 (dry run이거나 기록을 시작하지 못함)
       let result: MatchResult | null = null;
       let inserted = 0;
       let error: string | null = null;
       let problem: string | null = null;
-      const prev = await previousCovered(db, collector.sourceId, runId);
+      let prev: number | null = null;
       try {
+        // 출처 행이 없는 등 DB 문제도 그 출처만 실패로 처리한다
+        if (!dryRun) runId = await startRun(db, collector.sourceId);
+        prev = await previousCovered(db, collector.sourceId, runId);
         const offers = await collector.collect({
           products: catalog.products,
           fetch: createPoliteFetch({ minIntervalMs: collector.minIntervalMs }),
           log,
           env: process.env,
         });
+        const isAirport = isAirportSource(collector.sourceId);
         const registers = REGISTER_SOURCES.has(collector.sourceId);
         const { decided, rest } = splitDecided(offers, registers ? registrations[collector.sourceId] : {});
-        result = matchOffers(
-          collector.sourceId,
-          rest,
-          catalog.matcher,
-          catalog.knownFor(collector.sourceId),
-          catalog.withoutImage,
-        );
-        result.stats.fetched = offers.length;
+        if (isAirport) {
+          // 공항 상품은 이름으로 묶지 않고 사람이 확인한 상품코드만 쓴다
+          const plan = planAirport(offers, airport.items[collector.sourceId] ?? {}, airport.products, catalog.existing);
+          result = plan.result;
+          for (const r of plan.review) airportLines.push(`- ${sourceName} ${r.sku} ${r.name} — ${AIRPORT_TEXT[r.reason]}`);
+        } else {
+          result = matchOffers(
+            collector.sourceId,
+            rest,
+            catalog.matcher,
+            catalog.knownFor(collector.sourceId),
+            catalog.withoutImage,
+          );
+          result.stats.fetched = offers.length;
+        }
         if (registers) {
           const pending = [...result.unmatched, ...decided.filter((o) => Number.isFinite(o.price) && o.price > 0)];
           let plan = planRegistrations(collector.sourceId, pending, catalog.existing, registrations[collector.sourceId]);
@@ -157,7 +182,7 @@ async function main() {
       const stats = result?.stats ?? { fetched: 0, matched: 0, productsCovered: 0 };
       const judged = judgeRun(stats, error, prev);
       const verdict = judged.status !== "failed" && problem ? { status: "partial" as const, reason: problem } : judged;
-      if (!dryRun) await finishRun(db, runId, verdict.status, stats, verdict.status === "ok" ? null : verdict.reason);
+      if (runId) await finishRun(db, runId, verdict.status, stats, verdict.status === "ok" ? null : verdict.reason);
       if (verdict.status !== "ok") failed = true;
 
       const mark = verdict.status === "ok" ? "✅" : verdict.status === "partial" ? "⚠️ " + verdict.reason : "❌ " + verdict.reason;
@@ -177,8 +202,11 @@ async function main() {
     if (reviewLines.length > 0) {
       summary.push("", `### 등록하지 않고 남긴 상품 ${reviewLines.length}개 (data/registrations.json에 정한다)`, "", ...reviewLines);
     }
+    if (airportLines.length > 0) {
+      summary.push("", `### 확인할 공항 면세점 상품 ${airportLines.length}개 (저장하지 않음, data/airport-items.json에 정한다)`, "", ...airportLines);
+    }
     if (!dryRun) {
-      const missing = await productsWithoutPrice(db, collectedOn, [...autoIds]);
+      const missing = await productsWithoutPrice(db, collectedOn, [...autoIds].filter((id) => !isAirportSource(id)));
       summary.push("", `### 첫 100종 중 오늘 자동 수집 가격이 없는 제품 ${missing.length}종`, "", missing.join(", "));
     }
   } finally {

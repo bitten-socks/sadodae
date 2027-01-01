@@ -18,6 +18,11 @@ export interface NewProduct {
   matchNames: string[];
   imageUrl: string | null;
   imagePageUrl: string | null;
+  /** 사람이 확인해 올리는 술 (공항 면세점, src/collectors/airportItems.ts). 없으면 자동 등록 */
+  origin?: "reviewed";
+  isLimited?: boolean;
+  nameJa?: string | null;
+  nameEn?: string | null;
 }
 
 export interface ExistingProduct {
