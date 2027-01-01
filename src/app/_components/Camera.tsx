@@ -5,7 +5,7 @@
 // 비추는 영상은 어디에도 보내지 않는다. 찍은 한 장만 줄여서 보내고, 그 사진도 저장하지 않는다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PhotoResponse } from "@/app/api/shelf/route";
-import type { City } from "@/market/city";
+import { cityName, type City } from "@/market/city";
 import { captureFrame, deviceId, preparePhoto, toBitmap } from "@/shelf/browserImage";
 import { Viewfinder } from "./Viewfinder";
 
@@ -191,31 +191,27 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
   };
 
   const live = cam === "on";
+  const shutter = live ? "찍기" : cam === "opening" ? "켜는 중…" : rested ? "다시 켜기" : "카메라 켜기";
   return (
-    <section className="mt-4">
+    <section className="pt-5">
+      <header>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-[22px] font-extrabold leading-tight">이 가격이면 사도 돼?</h1>
+          {/* 틀 안은 비워 두고 카메라 스위치는 제목 옆에 둔다 */}
+          <button type="button" role="switch" aria-checked={live} onClick={live ? turnOff : turnOn} disabled={busy || cam === "opening"} className="-my-2 flex min-h-11 shrink-0 items-center gap-1.5 text-xs font-semibold text-muted disabled:opacity-40">
+            카메라
+            <span className={`flex h-6 w-10 items-center rounded-full p-0.5 transition-colors motion-reduce:transition-none ${live ? "bg-amber" : "bg-outline"}`} aria-hidden>
+              <span className={`size-5 rounded-full bg-white transition-transform motion-reduce:transition-none ${live ? "translate-x-4" : ""}`} />
+            </span>
+          </button>
+        </div>
+        <p className="mb-4 mt-1 text-sm text-muted">병과 가격표를 함께 담으면 {cityName(city)} 시세와 국내 면세점가를 알려 드려요.</p>
+      </header>
       <Viewfinder live={live} photo={frozen} busy={busy}>
         <video ref={videoRef} playsInline muted aria-label="카메라 화면" className={`absolute inset-0 size-full object-cover ${live ? "" : "invisible"}`} />
         {/* 그림 어디를 눌러도 켜진다. 아래 버튼과 같은 일이라 화면 읽기에는 알리지 않는다 */}
         {!live && !busy && <button type="button" tabIndex={-1} aria-hidden onClick={turnOn} disabled={cam === "opening"} className="absolute inset-0 z-10" />}
       </Viewfinder>
-      <div className="relative z-20 -mt-14 flex h-14 items-center justify-center px-3">
-        {busy ? (
-          <p className="rounded-full bg-charcoal px-4 py-2 text-sm font-semibold text-white" role="status">
-            {slow ? "조금 더 걸리고 있어요…" : "술과 가격표를 읽는 중…"}
-          </p>
-        ) : live ? (
-          <button type="button" onClick={turnOff} className="min-h-10 rounded-full bg-charcoal/80 px-4 text-[13px] font-semibold text-white">
-            카메라 끄기
-          </button>
-        ) : (
-          cam !== "blocked" && (
-            <button type="button" onClick={turnOn} disabled={cam === "opening"} className="min-h-10 rounded-full bg-paper px-4 text-[13px] font-semibold text-ink">
-              {cam === "opening" ? "카메라를 켜는 중…" : rested ? "잠시 꺼 뒀어요. 다시 켜기" : "눌러서 카메라 켜기"}
-            </button>
-          )
-        )}
-      </div>
-
       {cam === "blocked" && !busy && (
         <div className="mt-3 rounded-xl bg-card p-4 text-sm" role="alert">
           <p>카메라를 켤 수 없어요. 브라우저 설정에서 카메라를 허용하거나, 휴대폰 기본 카메라로 찍어 주세요.</p>
@@ -231,25 +227,29 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
         </p>
       )}
 
-      <div className="mt-3 grid grid-cols-3 items-center">
-        <Side label="앨범" icon="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01" onClick={() => fileRef.current?.click()} disabled={busy} />
-        <button
-          type="button"
-          onClick={live ? shoot : turnOn}
-          disabled={busy || cam === "opening"}
-          aria-label={live ? "술 찍기" : "카메라 켜기"}
-          className="mx-auto flex size-19 items-center justify-center rounded-full border-4 border-amber bg-paper transition-transform active:scale-95 disabled:opacity-40 motion-reduce:transition-none"
-        >
-          <span className="flex size-15 items-center justify-center rounded-full bg-amber text-on-amber">
-            <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />
-            </svg>
-          </span>
-        </button>
-        <Side label="이름으로 찾기" icon="M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20" onClick={onName} disabled={busy} />
-      </div>
+      {busy ? (
+        <p className="mt-3 flex h-26 items-center justify-center gap-2.5 font-bold" role="status">
+          <span className="size-2.5 rounded-full bg-amber motion-safe:animate-ping" aria-hidden />
+          {slow ? "조금 더 걸리고 있어요…" : "술과 가격표를 읽는 중…"}
+        </p>
+      ) : (
+        <div className="mt-3 grid h-26 grid-cols-3 items-center">
+          <Side label="앨범" icon="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01" onClick={() => fileRef.current?.click()} />
+          <button type="button" onClick={live ? shoot : turnOn} disabled={cam === "opening"} className="group mx-auto flex flex-col items-center gap-1 text-[13px] font-bold disabled:opacity-50">
+            <span className="flex size-19 items-center justify-center rounded-full border-[3px] border-amber transition-transform group-active:scale-95 motion-reduce:transition-none">
+              <span className="flex size-15 items-center justify-center rounded-full bg-amber text-on-amber">
+                <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />
+                </svg>
+              </span>
+            </span>
+            {shutter}
+          </button>
+          <Side label="이름으로 찾기" icon="M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20" onClick={onName} />
+        </div>
+      )}
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/heic,image/webp" className="hidden" onChange={onPick} />
-      <ul className="mt-4 space-y-1 text-xs text-muted">
+      <ul className="mt-3 space-y-1 text-xs text-muted">
         <li>📵 촬영 금지 매장에서는 찍지 말아 주세요. 사람이 나오지 않게 찍어 주세요.</li>
         <li>비추는 화면은 보내지 않고, 찍은 사진도 저장하지 않아요. 읽은 술 이름과 가격은 시세를 만드는 데 써요.</li>
       </ul>
@@ -257,9 +257,9 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
   );
 }
 
-function Side({ label, icon, onClick, disabled }: { label: string; icon: string; onClick: () => void; disabled: boolean }) {
+function Side({ label, icon, onClick }: { label: string; icon: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="mx-auto flex min-h-14 flex-col items-center justify-center gap-1 px-2 text-[13px] font-semibold disabled:opacity-40">
+    <button type="button" onClick={onClick} className="mx-auto flex min-h-14 flex-col items-center justify-center gap-1 px-2 text-[13px] font-semibold">
       <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d={icon} />
       </svg>

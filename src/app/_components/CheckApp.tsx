@@ -114,10 +114,6 @@ export function CheckApp({ city, names, stores, fxJpy }: { city: City; names: Na
   }
   return (
     <>
-      <header className="pt-5">
-        <h1 className="text-[22px] font-extrabold leading-tight">이 가격이면 사도 돼?</h1>
-        <p className="mt-1 text-sm text-muted">병과 가격표를 함께 담으면 {cityName(city)} 시세와 국내 면세점가를 알려 드려요.</p>
-      </header>
       <Camera
         city={city}
         onName={() => nameInput.current?.focus()}
