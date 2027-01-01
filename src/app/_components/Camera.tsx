@@ -13,6 +13,12 @@ type Cam = "off" | "opening" | "on" | "blocked";
 
 /** 찍지 않고 이만큼 지나면 배터리를 아끼려고 끈다 */
 const REST_MS = 90_000;
+/** 보통 6초쯤 걸린다. 이만큼 지나면 더 걸린다고 알리고, 끝내 답이 없으면 멈춘다 */
+const SLOW_MS = 12_000;
+const GIVE_UP_MS = 30_000;
+
+const sendError = (e: unknown) =>
+  new Error(e instanceof DOMException && e.name === "TimeoutError" ? "시간이 너무 오래 걸려 멈췄어요. 다시 찍어 주세요" : "인터넷 연결을 확인하고 다시 찍어 주세요");
 /** 직접 끈 사람에게는 다시 켤 때까지 저절로 켜지 않는다 (촬영 금지 매장) */
 const OFF_KEY = "sadodae:camera-off:v1";
 let allowedNow = false; // 이 화면을 연 뒤 한 번 허용했다. 아이폰은 허용 여부를 미리 알려 주지 않을 수 있다
@@ -43,6 +49,7 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
   const [cam, setCam] = useState<Cam>("off");
   const [rested, setRested] = useState(false);
   const [busy, setBusy] = useState(false); // 찍기부터 답이 올 때까지
+  const [slow, setSlow] = useState(false);
   const [frozen, setFrozen] = useState<string | null>(null); // 읽는 동안 보여 줄 찍은 사진
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false); // 화면이 다시 그려지기 전의 연타도 막는다
@@ -110,6 +117,15 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
   }, [resume, stop]);
 
   useEffect(() => {
+    if (!busy) return;
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => {
+      clearTimeout(t);
+      setSlow(false);
+    };
+  }, [busy]);
+
+  useEffect(() => {
     if (cam !== "on" || busy) return;
     const t = setTimeout(() => {
       stop();
@@ -138,8 +154,8 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
       fd.set("city", city);
       fd.set("hash", p.hash);
       fd.set("image", p.images[0], "photo.jpg");
-      const res = await fetch("/api/shelf", { method: "POST", body: fd }).catch(() => Promise.reject(new Error("인터넷 연결을 확인하고 다시 찍어 주세요")));
-      const j = await res.json().catch(() => ({ error: "응답을 읽지 못했어요" }));
+      const res = await fetch("/api/shelf", { method: "POST", body: fd, signal: AbortSignal.timeout(GIVE_UP_MS) }).catch((e) => Promise.reject(sendError(e)));
+      const j = await res.json().catch(() => ({ error: "사진을 읽지 못했어요. 다시 찍어 주세요" }));
       if (!res.ok) throw new Error(j.error ?? "사진을 읽지 못했어요");
       onResult(j as PhotoResponse, previewUrl);
     } catch (e) {
@@ -179,11 +195,13 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
     <section className="mt-4">
       <Viewfinder live={live} photo={frozen} busy={busy}>
         <video ref={videoRef} playsInline muted aria-label="카메라 화면" className={`absolute inset-0 size-full object-cover ${live ? "" : "invisible"}`} />
+        {/* 그림 어디를 눌러도 켜진다. 아래 버튼과 같은 일이라 화면 읽기에는 알리지 않는다 */}
+        {!live && !busy && <button type="button" tabIndex={-1} aria-hidden onClick={turnOn} disabled={cam === "opening"} className="absolute inset-0 z-10" />}
       </Viewfinder>
-      <div className="relative -mt-14 flex h-14 items-center justify-center px-3">
+      <div className="relative z-20 -mt-14 flex h-14 items-center justify-center px-3">
         {busy ? (
           <p className="rounded-full bg-charcoal px-4 py-2 text-sm font-semibold text-white" role="status">
-            술과 가격표를 읽는 중…
+            {slow ? "조금 더 걸리고 있어요…" : "술과 가격표를 읽는 중…"}
           </p>
         ) : live ? (
           <button type="button" onClick={turnOff} className="min-h-10 rounded-full bg-charcoal/80 px-4 text-[13px] font-semibold text-white">

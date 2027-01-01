@@ -21,7 +21,7 @@ export function Viewfinder({ live, photo, busy, children }: { live: boolean; pho
               <rect x="84" y="141" width="32" height="6" rx="3" className="fill-warm opacity-40" />
             </>
           )}
-          <rect x="54" y="208" width="92" height="36" rx="8" className={live ? "fill-white opacity-20" : "fill-white"} />
+          <rect x="54" y="208" width="92" height="36" rx="8" className={live ? "fill-black/35 stroke-white" : "fill-white"} strokeWidth={live ? 1.5 : 0} strokeDasharray="6 5" />
           <text x="100" y="232" textAnchor="middle" fontSize="17" fontWeight="700" className={live ? "fill-white" : "fill-[#c2410c]"}>
             {live ? "가격표" : "¥ ?"}
           </text>
