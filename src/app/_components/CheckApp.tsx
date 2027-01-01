@@ -40,6 +40,7 @@ export function CheckApp({ city, names, stores, fxJpy }: { city: City; names: Na
   const [shot, setShot] = useState<Shot | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [failed, setFailed] = useState<City | null>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const now = shot?.city ?? picked?.city ?? city;
 
   // 결과를 보다가 지역을 바꾸면, 결과는 두고 그 지역 시세로 바꾼다. 사진 기록의 지역도 함께 바뀐다
@@ -113,18 +114,19 @@ export function CheckApp({ city, names, stores, fxJpy }: { city: City; names: Na
   }
   return (
     <>
-      <header className="pt-6">
+      <header className="pt-5">
         <h1 className="text-[22px] font-extrabold leading-tight">이 가격이면 사도 돼?</h1>
-        <p className="mt-1 text-sm text-muted">술 한 병과 가격표를 함께 찍으면 {cityName(city)} 시세와 국내 면세점가를 알려 드려요.</p>
+        <p className="mt-1 text-sm text-muted">병과 가격표를 함께 담으면 {cityName(city)} 시세와 국내 면세점가를 알려 드려요.</p>
       </header>
       <Camera
         city={city}
+        onName={() => nameInput.current?.focus()}
         onResult={(result, previewUrl) => {
           setShot({ result, previewUrl, city }); // 보낼 때의 지역. 그사이 바꿨으면 위에서 새 시세로 맞춘다
           window.scrollTo(0, 0);
         }}
       />
-      <ByName city={city} names={names} onPick={pickByName} />
+      <ByName inputRef={nameInput} city={city} names={names} onPick={pickByName} />
     </>
   );
 }
@@ -256,7 +258,7 @@ function Read({ index, line: l, city, fxJpy, onLine, onNone }: ReadProps) {
 const plain = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const MAX_SHOWN = 8;
 
-function ByName({ city, names, onPick }: { city: City; names: NameItem[]; onPick: (d: DrinkInfo) => void }) {
+function ByName({ inputRef, city, names, onPick }: { inputRef: React.RefObject<HTMLInputElement | null>; city: City; names: NameItem[]; onPick: (d: DrinkInfo) => void }) {
   const id = useId();
   const [q, setQ] = useState("");
   const [state, setState] = useState<{ busy: string | null; error: string | null }>({ busy: null, error: null });
@@ -277,7 +279,7 @@ function ByName({ city, names, onPick }: { city: City; names: NameItem[]; onPick
         <label htmlFor={id}>이름으로 찾기</label>
       </h2>
       <p className="mt-0.5 text-sm text-muted">촬영 금지 매장에서는 이름으로 확인해 주세요.</p>
-      <input id={id} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" placeholder="예: 야마자키" className="field mt-2 w-full" />
+      <input ref={inputRef} id={id} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" placeholder="예: 야마자키" className="field mt-2 w-full scroll-mt-40" />
       {key && hits.length === 0 && <p className="mt-2 text-sm text-muted">아직 가격을 아는 술 중에는 없어요.</p>}
       {state.error && (
         <p className="mt-2 text-sm text-danger" role="alert">

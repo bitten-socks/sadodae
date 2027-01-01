@@ -1,173 +1,251 @@
 "use client";
 
-// 술 한 병과 가격표를 찍어 서버에 보낸다. 원본은 기기 밖으로 나가지 않고, 줄인 사진도 저장하지 않는다.
+// 첫 화면의 뷰파인더: 틀 안에 실제 카메라가 보이고, 그 자리에서 찍는다.
+// 처음 온 사람에게는 그림을 보여 주고, 누르면 허용 창이 뜬다. 이미 허용했으면 열자마자 켠다.
+// 비추는 영상은 어디에도 보내지 않는다. 찍은 한 장만 줄여서 보내고, 그 사진도 저장하지 않는다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PhotoResponse } from "@/app/api/shelf/route";
 import type { City } from "@/market/city";
 import { captureFrame, deviceId, preparePhoto, toBitmap } from "@/shelf/browserImage";
+import { Viewfinder } from "./Viewfinder";
 
-type Stage = "setup" | "camera" | "working";
+type Cam = "off" | "opening" | "on" | "blocked";
 
-export function Camera({ city, onResult }: { city: City; onResult: (r: PhotoResponse, previewUrl: string) => void }) {
-  const [stage, setStage] = useState<Stage>("setup");
+/** 찍지 않고 이만큼 지나면 배터리를 아끼려고 끈다 */
+const REST_MS = 90_000;
+/** 직접 끈 사람에게는 다시 켤 때까지 저절로 켜지 않는다 (촬영 금지 매장) */
+const OFF_KEY = "sadodae:camera-off:v1";
+let allowedNow = false; // 이 화면을 연 뒤 한 번 허용했다. 아이폰은 허용 여부를 미리 알려 주지 않을 수 있다
+
+const readOff = () => {
+  try {
+    return localStorage.getItem(OFF_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+const writeOff = (off: boolean) => {
+  try {
+    if (off) localStorage.setItem(OFF_KEY, "1");
+    else localStorage.removeItem(OFF_KEY);
+  } catch {}
+};
+async function alreadyAllowed(): Promise<boolean> {
+  if (allowedNow) return true;
+  try {
+    return (await navigator.permissions.query({ name: "camera" as PermissionName })).state === "granted";
+  } catch {
+    return false; // 물어볼 수 없는 브라우저: 누를 때까지 기다린다
+  }
+}
+
+export function Camera({ city, onResult, onName }: { city: City; onResult: (r: PhotoResponse, previewUrl: string) => void; onName: () => void }) {
+  const [cam, setCam] = useState<Cam>("off");
+  const [rested, setRested] = useState(false);
+  const [busy, setBusy] = useState(false); // 찍기부터 답이 올 때까지
+  const [frozen, setFrozen] = useState<string | null>(null); // 읽는 동안 보여 줄 찍은 사진
   const [error, setError] = useState<string | null>(null);
-  const [camError, setCamError] = useState(false);
-  const [shooting, setShooting] = useState(false);
-  const shootingRef = useRef(false); // 화면이 다시 그려지기 전의 연타도 막는다
-  const camSeq = useRef(0); // 카메라를 열거나 닫을 때마다 +1. 늦게 온 영상·사진이 지금 것인지 가린다
+  const busyRef = useRef(false); // 화면이 다시 그려지기 전의 연타도 막는다
+  const camSeq = useRef(0); // 카메라를 열거나 닫을 때마다 +1. 늦게 온 영상이 지금 것인지 가린다
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const stopCamera = useCallback(() => {
+  const stop = useCallback(() => {
     camSeq.current++;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    setCam((c) => (c === "blocked" ? c : "off"));
   }, []);
-  // 다른 탭에 갔다 오면 화면은 그대로인데 영상은 꺼져 있다. 처음 화면으로 돌려놓는다
-  useEffect(
-    () => () => {
-      stopCamera();
-      setStage((s) => (s === "camera" ? "setup" : s));
-    },
-    [stopCamera],
-  );
 
-  const openCamera = async () => {
+  const start = useCallback(async () => {
+    if (busyRef.current) return;
+    stop();
+    const seq = camSeq.current;
     setError(null);
-    setCamError(false);
-    setStage("camera");
-    const seq = ++camSeq.current;
+    setRested(false);
+    setCam("opening");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" }, width: { ideal: 4096 }, height: { ideal: 3072 } },
         audio: false,
       });
-      // 권한 창이 떠 있는 동안 취소했거나 화면을 나갔으면 바로 끈다
+      allowedNow = true;
+      // 허용 창이 떠 있는 동안 화면을 나갔거나 사진을 골랐으면 바로 끈다
       if (seq !== camSeq.current) return stream.getTracks().forEach((t) => t.stop());
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
+      // 다른 앱이 카메라를 가져가면 멈춘 영상이 남지 않게
+      stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+        if (streamRef.current === stream) stop();
+      });
+      const v = videoRef.current;
+      if (v) {
+        v.srcObject = stream;
+        await v.play().catch(() => {});
       }
+      if (seq === camSeq.current) setCam("on");
     } catch {
-      if (seq === camSeq.current) setCamError(true);
+      if (seq === camSeq.current) setCam("blocked");
     }
-  };
+  }, [stop]);
 
-  const send = async (src: ImageBitmap | HTMLCanvasElement, capture: "live" | "file") => {
-    stopCamera();
-    setStage("working");
+  const resume = useCallback(async () => {
+    const seq = camSeq.current;
+    if (readOff() || busyRef.current || document.hidden || !(await alreadyAllowed())) return;
+    if (seq === camSeq.current) await start();
+  }, [start]);
+
+  // 이 화면이 보이는 동안만 켠다. 다른 탭·앱으로 가면 끄고, 돌아오면 다시 켠다
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.hidden) stop();
+      else void resume();
+    };
+    void resume();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      stop();
+    };
+  }, [resume, stop]);
+
+  useEffect(() => {
+    if (cam !== "on" || busy) return;
+    const t = setTimeout(() => {
+      stop();
+      setRested(true);
+    }, REST_MS);
+    return () => clearTimeout(t);
+  }, [cam, busy, stop]);
+
+  /** 사진 한 장을 준비해 보낸다. 준비가 끝나면 카메라를 끄고 찍은 사진을 틀 안에 멈춰 둔다 */
+  const read = async (take: () => Promise<ImageBitmap | HTMLCanvasElement>, capture: "live" | "file", failText: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
     setError(null);
     let previewUrl: string | null = null;
     try {
-      const p = await preparePhoto(src, "single");
+      const p = await take()
+        .then((src) => preparePhoto(src, "single"))
+        .catch(() => Promise.reject(new Error(failText)));
       previewUrl = p.previewUrl;
+      setFrozen(previewUrl);
+      stop();
       const fd = new FormData();
       fd.set("deviceId", deviceId());
       fd.set("capture", capture);
       fd.set("city", city);
       fd.set("hash", p.hash);
       fd.set("image", p.images[0], "photo.jpg");
-      const res = await fetch("/api/shelf", { method: "POST", body: fd });
+      const res = await fetch("/api/shelf", { method: "POST", body: fd }).catch(() => Promise.reject(new Error("인터넷 연결을 확인하고 다시 찍어 주세요")));
       const j = await res.json().catch(() => ({ error: "응답을 읽지 못했어요" }));
       if (!res.ok) throw new Error(j.error ?? "사진을 읽지 못했어요");
-      onResult(j as PhotoResponse, p.previewUrl);
+      onResult(j as PhotoResponse, previewUrl);
     } catch (e) {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setFrozen(null);
+      busyRef.current = false;
+      setBusy(false);
+      await resume();
       setError(e instanceof Error ? e.message : "사진을 읽지 못했어요");
-      setStage("setup");
     }
   };
 
-  const shoot = async () => {
+  const shoot = () => {
     const v = videoRef.current;
-    if (!v || !v.videoWidth || shootingRef.current) return;
-    shootingRef.current = true;
-    setShooting(true);
-    const seq = camSeq.current;
-    try {
-      const shot = await captureFrame(v, streamRef.current?.getVideoTracks()[0] ?? null);
-      if (seq !== camSeq.current) return; // 찍는 사이에 취소함
-      await send(shot, "live");
-    } catch {
-      if (seq !== camSeq.current) return;
-      stopCamera();
-      setError("사진을 찍지 못했어요. 다시 시도해 주세요");
-      setStage("setup");
-    } finally {
-      shootingRef.current = false;
-      setShooting(false);
-    }
+    if (!v || !v.videoWidth) return;
+    v.pause(); // 찍은 순간에 멈춘다
+    void read(() => captureFrame(v, streamRef.current?.getVideoTracks()[0] ?? null), "live", "사진을 찍지 못했어요. 다시 찍어 주세요");
   };
-
+  const turnOn = () => {
+    writeOff(false);
+    void start();
+  };
+  const turnOff = () => {
+    writeOff(true);
+    setRested(false);
+    stop();
+  };
   /** 입력값을 비워야 같은 사진을 다시 골라도 change가 생긴다 */
-  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = "";
-    if (!f) return;
-    try {
-      await send(await toBitmap(f), "file");
-    } catch {
-      setError("이 사진은 열 수 없어요");
-      setStage("setup");
-    }
+    if (f) void read(() => toBitmap(f), "file", "이 사진은 열 수 없어요");
   };
 
-  if (stage === "working") {
-    return (
-      <p className="mt-4 rounded-xl bg-card px-4 py-10 text-center text-sm text-muted" aria-live="polite">
-        술과 가격표를 읽는 중… (10초쯤)
-      </p>
-    );
-  }
-  if (stage === "camera") {
-    return camError ? (
-      <div className="mt-4 rounded-xl bg-card p-4 text-sm">
-        <p>카메라를 열 수 없어요. 브라우저 설정에서 카메라를 허용하거나, 기본 카메라로 찍어 올려 주세요.</p>
-        <label className="btn-primary mt-3 cursor-pointer">
-          기본 카메라로 찍기
-          <input type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
-        </label>
-        <button type="button" onClick={() => setStage("setup")} className="mt-2 w-full py-2 text-sm text-muted underline">
-          돌아가기
-        </button>
-      </div>
-    ) : (
-      <div className="mt-4">
-        <div className="relative overflow-hidden rounded-xl bg-black">
-          <video ref={videoRef} playsInline muted className="aspect-[3/4] w-full object-cover" />
-          <div className="pointer-events-none absolute inset-x-[25%] inset-y-[10%] rounded-lg border-2 border-white/70" aria-hidden />
-        </div>
-        <div className="mt-3 flex gap-2">
-          <button type="button" onClick={() => (stopCamera(), setStage("setup"))} className="btn-outline w-auto shrink-0">
-            취소
-          </button>
-          <button type="button" onClick={shoot} disabled={shooting} className="btn-primary">
-            {shooting ? "찍는 중…" : "찍기"}
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const live = cam === "on";
   return (
     <section className="mt-4">
-      <button type="button" onClick={openCamera} className="flex w-full flex-col items-center gap-2 rounded-2xl bg-ink px-4 py-9 text-paper">
-        <svg viewBox="0 0 24 24" className="size-12" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />
-        </svg>
-        <span className="text-xl font-extrabold">술 찍기</span>
-        <span className="text-sm opacity-80">한 병과 가격표가 함께 나오게</span>
-      </button>
-      <button type="button" onClick={() => fileRef.current?.click()} className="btn-outline mt-2">
-        앨범에서 고르기
-      </button>
+      <Viewfinder live={live} photo={frozen} busy={busy}>
+        <video ref={videoRef} playsInline muted aria-label="카메라 화면" className={`absolute inset-0 size-full object-cover ${live ? "" : "invisible"}`} />
+      </Viewfinder>
+      <div className="relative -mt-14 flex h-14 items-center justify-center px-3">
+        {busy ? (
+          <p className="rounded-full bg-charcoal px-4 py-2 text-sm font-semibold text-white" role="status">
+            술과 가격표를 읽는 중…
+          </p>
+        ) : live ? (
+          <button type="button" onClick={turnOff} className="min-h-10 rounded-full bg-charcoal/80 px-4 text-[13px] font-semibold text-white">
+            카메라 끄기
+          </button>
+        ) : (
+          cam !== "blocked" && (
+            <button type="button" onClick={turnOn} disabled={cam === "opening"} className="min-h-10 rounded-full bg-paper px-4 text-[13px] font-semibold text-ink">
+              {cam === "opening" ? "카메라를 켜는 중…" : rested ? "잠시 꺼 뒀어요. 다시 켜기" : "눌러서 카메라 켜기"}
+            </button>
+          )
+        )}
+      </div>
+
+      {cam === "blocked" && !busy && (
+        <div className="mt-3 rounded-xl bg-card p-4 text-sm" role="alert">
+          <p>카메라를 켤 수 없어요. 브라우저 설정에서 카메라를 허용하거나, 휴대폰 기본 카메라로 찍어 주세요.</p>
+          <label className="btn-primary mt-3 cursor-pointer focus-within:outline-2">
+            기본 카메라로 찍기
+            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPick} />
+          </label>
+        </div>
+      )}
+      {error && (
+        <p className="mt-3 rounded-lg bg-danger-tint p-3 text-sm text-danger" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-3 grid grid-cols-3 items-center">
+        <Side label="앨범" icon="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01" onClick={() => fileRef.current?.click()} disabled={busy} />
+        <button
+          type="button"
+          onClick={live ? shoot : turnOn}
+          disabled={busy || cam === "opening"}
+          aria-label={live ? "술 찍기" : "카메라 켜기"}
+          className="mx-auto flex size-19 items-center justify-center rounded-full border-4 border-amber bg-paper transition-transform active:scale-95 disabled:opacity-40 motion-reduce:transition-none"
+        >
+          <span className="flex size-15 items-center justify-center rounded-full bg-amber text-on-amber">
+            <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />
+            </svg>
+          </span>
+        </button>
+        <Side label="이름으로 찾기" icon="M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20" onClick={onName} disabled={busy} />
+      </div>
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/heic,image/webp" className="hidden" onChange={onPick} />
-      {error && <p className="mt-3 rounded-lg bg-danger-tint p-3 text-sm text-danger" role="alert">{error}</p>}
-      <ul className="mt-3 space-y-1 text-xs text-muted">
+      <ul className="mt-4 space-y-1 text-xs text-muted">
         <li>📵 촬영 금지 매장에서는 찍지 말아 주세요. 사람이 나오지 않게 찍어 주세요.</li>
-        <li>사진은 저장하지 않아요. 읽은 술 이름과 가격은 시세를 만드는 데 써요.</li>
+        <li>비추는 화면은 보내지 않고, 찍은 사진도 저장하지 않아요. 읽은 술 이름과 가격은 시세를 만드는 데 써요.</li>
       </ul>
     </section>
+  );
+}
+
+function Side({ label, icon, onClick, disabled }: { label: string; icon: string; onClick: () => void; disabled: boolean }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className="mx-auto flex min-h-14 flex-col items-center justify-center gap-1 px-2 text-[13px] font-semibold disabled:opacity-40">
+      <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={icon} />
+      </svg>
+      {label}
+    </button>
   );
 }

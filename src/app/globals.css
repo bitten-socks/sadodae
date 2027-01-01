@@ -157,6 +157,25 @@ body {
   }
 }
 
+/* 첫 화면 찍는 틀 위를 오르내리는 선 (Viewfinder). 움직임 줄이기를 켠 사람에게는 보이지 않는다 */
+.scan-line {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scan-line {
+    display: block;
+    animation: scan-line 3.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes scan-line {
+  from {
+    top: 10%;
+  }
+  to {
+    top: 80%;
+  }
+}
+
 /* 첫 화면 (Logo.tsx의 Intro). html에 data-intro="play"가 붙은 동안만 보인다.
    "얼마면 사도돼?" 그림은 가로 1243칸이고, 로고(842칸)는 그 가운데보다 203칸 오른쪽·207칸 아래에 있을 때 "사도돼?"와 겹친다.
    로고가 제자리(왼쪽 16px, 폭 84px, 높이 48px 줄의 가운데)에서 그 자리로 갔다가 돌아온다. */
