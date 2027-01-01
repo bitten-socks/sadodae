@@ -13,12 +13,12 @@ export function StoreMap({ best, others, label }: { best: Point; others: Point[]
       <g stroke="#fff">
         {others.map((p) => {
           const { x, y } = placeOn(view, p);
-          return <circle key={`${p.lat},${p.lng}`} cx={x} cy={y} r="9" fill="var(--map-other)" strokeWidth="3" />;
+          return <circle key={`${p.lat},${p.lng}`} cx={x} cy={y} r="7" fill="var(--map-other)" strokeWidth="2" />;
         })}
-        {/* 핀 모양은 북쪽의 가까운 매장을 가려서 동그라미로 둔다 */}
-        <circle cx={b.x} cy={b.y} r="15" fill="var(--map-best)" strokeWidth="4" />
+        {/* 200m쯤 떨어진 매장도 가려지지 않게 핀 모양 대신 작은 동그라미로 둔다 */}
+        <circle cx={b.x} cy={b.y} r="12" fill="var(--map-best)" strokeWidth="3" />
       </g>
-      <circle cx={b.x} cy={b.y} r="5" fill="#fff" />
+      <circle cx={b.x} cy={b.y} r="4" fill="#fff" />
     </svg>
   );
 }

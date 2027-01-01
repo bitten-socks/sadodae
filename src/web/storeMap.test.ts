@@ -23,6 +23,9 @@ test("어느 매장 조합이든 모두 지도 안에 있고 필요한 조각이
         const { x, y } = placeOn(view, p);
         assert.ok(x >= 20 && x <= view.width - 20 && y >= 20 && y <= view.height - 20, p.nameJa);
       }
+      // 표시(StoreMap의 반지름 12와 7)가 가까운 매장을 완전히 가리지 않는다
+      const at = set.map((p) => placeOn(view, p));
+      at.forEach((a, i) => at.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 14, set.map((p) => p.nameJa).join())));
       for (const t of tilesOf(view)) assert.ok(existsSync(`public${t.path}`), `${t.path}: npm run store:maps`);
     }
   }
