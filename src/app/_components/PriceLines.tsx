@@ -48,8 +48,7 @@ export function PriceLines({ id, city, market, dutyFreeKrw, airport, fxJpy }: { 
             <dd className="text-sm">
               <b className="font-bold"><Money yen={airport.yen} fxJpy={fxJpy} /></b>{" "}
               <span className="inline-block text-xs text-muted">
-                면세
-                {gap != null && (gap === 0 ? " · 환급받은 시내와 같아요" : <> · {gap > 0 ? "환급받은 시내가" : "공항이"} <Money yen={Math.abs(gap)} fxJpy={fxJpy} /> 싸요</>)}
+                {gap == null ? "면세" : gap === 0 ? "시내와 비슷해요" : <>{gap > 0 ? "환급받으면 시내가" : "공항이"} <Money yen={Math.abs(gap)} fxJpy={fxJpy} /> 싸요</>}
               </span>
             </dd>
           </>

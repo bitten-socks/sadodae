@@ -10,5 +10,11 @@ export type { AirportPrice };
 export const airportsIn = (rows: AirportRow[], productId: string, city: City): AirportPrice[] =>
   airportPrices(rows, productId, []).filter((p) => AIRPORTS[p.sourceId].city === city);
 
-/** 공항 가격이 시내에서 환급받은 대표가보다 얼마나 비싼가 (엔). 이미 면세가라 세금을 다시 빼지 않는다. 음수면 공항이 싸다 */
-export const airportGapYen = (airport: AirportPrice, market: Market): number => Math.round(airport.yen) - Math.round(refundedYen(market.avgYen));
+/** 차이가 공항 가격의 이만큼 이내면 비슷한 것으로 본다 */
+const SIMILAR = 0.05;
+
+/** 공항 가격이 시내에서 환급받은 대표가보다 얼마나 비싼가 (엔). 이미 면세가라 세금을 다시 빼지 않는다. 음수면 공항이 싸고, 비슷하면 0 */
+export const airportGapYen = (airport: AirportPrice, market: Market): number => {
+  const gap = Math.round(airport.yen) - Math.round(refundedYen(market.avgYen));
+  return Math.abs(gap) <= airport.yen * SIMILAR ? 0 : gap;
+};

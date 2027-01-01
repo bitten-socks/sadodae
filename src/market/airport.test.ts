@@ -15,6 +15,7 @@ describe("공항 면세점 가격", () => {
   it("시내는 환급받은 대표가로, 공항은 그대로 견준다", () => {
     const [kix] = airportsIn(rows, "a", "osaka");
     assert.equal(airportGapYen(kix, { avgYen: 22000, shops: [] }), 4300); // 환급받으면 20,000엔
-    assert.equal(airportGapYen(kix, { avgYen: 27500, shops: [] }), -700); // 세금 포함 27,500엔이면 공항이 싸다
+    assert.equal(airportGapYen(kix, { avgYen: 33000, shops: [] }), -5700); // 환급받아도 30,000엔이면 공항이 싸다
+    assert.equal(airportGapYen(kix, { avgYen: 27500, shops: [] }), 0); // 25,000엔: 5% 이내는 비슷한 것으로
   });
 });
