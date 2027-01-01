@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { cameraTiles, fitCamera, panBy, screenOf, zoomAround, type Camera, type Point } from "@/web/storeMap";
 
 export interface MapShop extends Point {
@@ -92,6 +92,17 @@ function BigMap({ shops, onClose }: { shops: MapShop[]; onClose: () => void }) {
     const middle = { x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 };
     move((c) => zoomAround(panBy(c, { x: by.x / 2, y: by.y / 2 }), Math.log2(spread), middle));
   }
+  /** 표시가 겹치면 누른 자리에서 가장 가까운 매장을 고른다. 키보드로 누르면(detail 0) 자리가 없으므로 그 매장 */
+  function pick(e: MouseEvent, s: MapShop) {
+    if (e.detail === 0) return setPicked(s);
+    const at = fromCenter(e.currentTarget, e); // 누른 표시의 가운데에서 잰 자리
+    const mark = screenOf(cam, s, size.w, size.h);
+    const far = (p: MapShop) => {
+      const { x, y } = screenOf(cam, p, size.w, size.h);
+      return Math.hypot(x - mark.x - at.x, y - mark.y - at.y);
+    };
+    setPicked(shops.reduce((a, b) => (far(b) < far(a) ? b : a)));
+  }
   const release = (e: PointerEvent) => fingers.current.delete(e.pointerId);
 
   return (
@@ -126,7 +137,7 @@ function BigMap({ shops, onClose }: { shops: MapShop[]; onClose: () => void }) {
                 <button
                   key={s.name}
                   type="button"
-                  onClick={() => setPicked(s)}
+                  onClick={(e) => pick(e, s)}
                   aria-pressed={on}
                   aria-label={s === best ? `${s.name}, 제일 싼 곳` : s.name}
                   className={`absolute flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center ${on ? "z-10" : ""}`}
