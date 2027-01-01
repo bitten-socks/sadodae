@@ -161,7 +161,7 @@ async function JapanPicks({ city }: { city: City }) {
       {deals.length > 0 && (
         <section className="mt-5">
           <h2 className="section-title">{cityName}에서 지금 싼 술</h2>
-          <p className="text-xs text-muted">최근 30일 안에 매장에서 확인한 가격이에요. 국내 판매가보다 많이 아끼는 순서예요. 국내 판매가를 모르면 면세점가와 비교해요.</p>
+          <p className="text-xs text-muted">최근 60일 안에 매장에서 확인한 가격이에요. 국내 판매가보다 많이 아끼는 순서예요. 국내 판매가를 모르면 면세점가와 비교해요.</p>
           <ol className="mt-2 flex flex-col gap-2">
             {deals.map((d, i) => (
               <Deal key={d.id} item={d} rank={i + 1} today={computedOn ?? ""} href={`/p/${d.id}${q}`} />

@@ -310,7 +310,7 @@ async function cachedProductDetail(id: string, place: Place): Promise<LoadResult
   }
 }
 
-/** 담기의 매장 비교용: 일본 세 도시 매장별 가격 (최근 계산, 30일 안에 확인한 것) */
+/** 담기의 매장 비교용: 일본 세 도시 매장별 가격 (최근 계산, 60일 안에 확인한 것) */
 async function cachedStorePrices(): Promise<LoadResult<CityStorePrice[]>> {
   "use cache";
   cacheLife("hours");

@@ -82,11 +82,20 @@ describe("적정가 판정", () => {
     assert.equal(area(empty, "all").holdReason, "no_data");
   });
 
-  it("30일 지난 가격은 쓰지 않는다 (30일째는 씀)", () => {
-    assert.equal(area(run([offer({ date: "2026-11-19" }), shilla()]), "fukuoka").status, "fair");
-    const old = run([offer({ date: "2026-11-18" }), shilla()]);
+  it("일본 조사 가격은 60일 지나면 쓰지 않는다 (60일째는 씀)", () => {
+    assert.equal(area(run([offer({ date: "2026-10-20" }), shilla()]), "fukuoka").status, "fair");
+    const old = run([offer({ date: "2026-10-19" }), shilla()]);
     assert.equal(old.areas.find((r) => r.area === "fukuoka"), undefined);
     assert.equal(area(old, "all").holdReason, "no_japan");
+  });
+
+  it("면세점가와 국내 행사가, 매일 수집하는 일본 가격은 그대로 30일까지", () => {
+    const krwPromo = (date: string) => offer({ storeId: 9, city: null, currency: "KRW", price: 90000, sku: "p1:promo", promo: true, date });
+    for (const [date, used] of [["2026-11-19", true], ["2026-11-18", false]] as const) {
+      assert.equal(area(run([shilla({ date })]), "all").dutyFree != null, used);
+      assert.equal(area(run([krwPromo(date)]), "all").retailPromo != null, used);
+      assert.equal(area(run([offer({ date, daily: true }), shilla()]), "all").best != null, used);
+    }
   });
 
   it("매일 자동 수집 가격은 그 출처의 최근 수집일에 있는 상품만 쓴다 (내려간 상품 제외)", () => {

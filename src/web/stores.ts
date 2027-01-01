@@ -1,7 +1,7 @@
 // 고른 술 묶음을 어느 매장에서 사면 싼지 (spec §8-⑬, docs/flow-4.8-price-basis.md 3-3). 순수 계산.
 // - 매장 2곳 이상에서 확인된 술만 비교한다. 고른 술 중 그런 술이 하나라도 있으면 비교를 연다
 // - 합계는 비교하는 술이 모두 확인된 매장끼리만 견준다. 일부만 있으면 "1종만 확인"으로 적는다
-// - 가격은 모두 세금 포함으로 맞춘다. 30일 지난 가격은 계산 단계(src/pricing/fair.ts)에서 이미 빠져 있다
+// - 가격은 모두 세금 포함으로 맞춘다. 60일 지난 가격은 계산 단계(src/pricing/fair.ts)에서 이미 빠져 있다
 import { JP_CONSUMPTION_TAX } from "../pricing/fair";
 import type { City } from "./pricing";
 

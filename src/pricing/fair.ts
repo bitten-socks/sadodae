@@ -4,7 +4,7 @@
 //   ⓐ 일본 가격이 국내 기준가보다 20% 이상 싸면 적정가
 //   ⓑ 일본 가격은 관광객 면세가(세금 포함가 ÷ 1.1) 기준
 //   ⓒ 같은 도시 최저가 +10% 이내 매장 가격만 적정가
-//   ⓓ 직접 조사·매대 사진 가격은 30일 지난 것까지 사용.
+//   ⓓ 일본에서 직접 조사한 가격·매대 사진 가격은 60일 지난 것까지 사용 (2027-01-01 데이터가 부족해 30일에서 늘림).
 //      매일 자동 수집하는 가격(daily)은 그 출처의 가장 최근 수집일 가격만 쓴다 — 사이트에서 내려간 상품을 계속 쓰지 않게
 //   ⓔ 병이 여러 개인 제품은 국내·일본 각각 최저가끼리 비교, "여러 병 묶음" 표시
 //   ⓕ 국내 가격이 없으면 판정 보류
@@ -18,7 +18,8 @@
 
 export const FAIR_SAVINGS_RATE = 0.2;
 export const CITY_TOLERANCE = 0.1;
-export const FRESH_DAYS = 30;
+export const FRESH_DAYS = 30; // 면세점가, 국내 행사가, 매일 자동 수집하는 가격
+export const JP_FRESH_DAYS = 60; // 일본 직접 조사·매대 사진 가격 (§8-②ⓓ)
 export const HISTORY_DAYS = 90;
 export const JP_CONSUMPTION_TAX = 0.1; // 주류는 표준세율 10% (경감세율 대상 아님)
 
@@ -151,6 +152,7 @@ export function taxFreeYen(price: number, taxIncluded: boolean | null): number {
 const storeKeyOf = (o: Offer) => (o.storeId != null ? `store:${o.storeId}` : `source:${o.sourceId}`);
 const offerKeyOf = (o: Offer) => `${storeKeyOf(o)}|${o.sku}`;
 const isJapan = (o: Offer) => o.currency === "JPY";
+const freshDaysOf = (o: Offer) => (isJapan(o) && !o.daily ? JP_FRESH_DAYS : FRESH_DAYS);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
@@ -203,14 +205,14 @@ function retailOf(history: Offer[]): RetailPrice | null {
 }
 
 /**
- * 같은 매장·상품은 가장 최근 것만. 30일보다 오래되었거나 asOf 이후면 버린다.
+ * 같은 매장·상품은 가장 최근 것만. 쓸 수 있는 기간(일본 조사 60일, 나머지 30일)이 지났거나 asOf 이후면 버린다.
  * 매일 자동 수집하는 가격은 그 출처의 가장 최근 수집일에 있는 것만 남긴다.
  */
 function latestFresh(offers: Offer[], asOf: string, dailyLatest: Map<string, string>): Offer[] {
   const latest = new Map<string, Offer>();
   for (const o of offers) {
     const age = daysBetween(o.date, asOf);
-    if (age < 0 || age > FRESH_DAYS) continue;
+    if (age < 0 || age > freshDaysOf(o)) continue;
     if (o.daily && o.date !== dailyLatest.get(o.sourceId)) continue;
     const k = offerKeyOf(o);
     const prev = latest.get(k);
