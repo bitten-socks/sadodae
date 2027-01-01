@@ -205,7 +205,7 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
             </span>
           </button>
         </div>
-        <p className="mb-4 mt-1 text-sm text-muted">병과 가격표를 함께 담으면 {cityName(city)} 시세와 국내 면세점가를 알려 드려요.</p>
+        <p className="mb-4 mt-1 text-sm text-muted">병과 가격표를 담으면 {cityName(city)} 시세를 알려 드려요.</p>
       </header>
       <Viewfinder live={live} photo={frozen} busy={busy}>
         <video ref={videoRef} playsInline muted aria-label="카메라 화면" className={`absolute inset-0 size-full object-cover ${live ? "" : "invisible"}`} />
@@ -250,7 +250,8 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
       )}
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/heic,image/webp" className="hidden" onChange={onPick} />
       <ul className="mt-3 space-y-1 text-xs text-muted">
-        <li>📵 촬영 금지 매장에서는 찍지 말아 주세요. 사람이 나오지 않게 찍어 주세요.</li>
+        <li>📵 촬영 금지 매장에서는 찍지 말아 주세요.</li>
+        <li>사람이 나오지 않게 찍어 주세요.</li>
         <li>비추는 화면은 보내지 않고, 찍은 사진도 저장하지 않아요. 읽은 술 이름과 가격은 시세를 만드는 데 써요.</li>
       </ul>
     </section>

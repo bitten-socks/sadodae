@@ -62,6 +62,11 @@ function Bottle() {
           <stop offset="0" stopColor="#fff" stopOpacity="0.85" />
           <stop offset="1" stopColor="#fff" stopOpacity="0.1" />
         </linearGradient>
+        {/* 술이 찬 곳에만 그늘이 지게 위쪽은 비운다 */}
+        <linearGradient id={`${id}shade`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0.25" stopColor="var(--art-glass-shade)" stopOpacity="0" />
+          <stop offset="0.5" stopColor="var(--art-glass-shade)" stopOpacity="0.18" />
+        </linearGradient>
         <clipPath id={`${id}glass`}>
           <path d={GLASS} />
         </clipPath>
@@ -74,7 +79,7 @@ function Bottle() {
         <path className="view-wave" d="M40 98q20-7 40 0t40 0 40 0 40 0 40 0 40 0V240H40z" fill={url("liquid")} />
         {/* 각진 유리의 면 */}
         <path d="M70 60h22v164H70z" fill="#fff" opacity="0.14" />
-        <path d="M148 60h22v164h-22z" fill="var(--art-glass-shade)" opacity="0.16" />
+        <path d="M148 60h22v164h-22z" fill={url("shade")} />
         <path d="M70 206h100v16H70z" fill="var(--art-glass-shade)" opacity="0.14" />
       </g>
       <rect x="77" y="104" width="6" height="92" rx="3" fill={url("shine")} />
