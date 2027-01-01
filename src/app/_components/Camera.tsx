@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PhotoResponse } from "@/app/api/shelf/route";
 import { cityName, type City } from "@/market/city";
-import { captureFrame, deviceId, preparePhoto, toBitmap } from "@/shelf/browserImage";
+import { captureFrame, cropToView, deviceId, preparePhoto, toBitmap } from "@/shelf/browserImage";
 import { Viewfinder } from "./Viewfinder";
 
 type Cam = "off" | "opening" | "on" | "blocked";
@@ -52,6 +52,7 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
   const [slow, setSlow] = useState(false);
   const [frozen, setFrozen] = useState<string | null>(null); // 읽는 동안 보여 줄 찍은 사진
   const [error, setError] = useState<string | null>(null);
+  const shownRef = useRef(false); // 이 화면이 보이는 동안만 참. 떠난 뒤에 끝난 일이 카메라를 켜지 않게
   const busyRef = useRef(false); // 화면이 다시 그려지기 전의 연타도 막는다
   const camSeq = useRef(0); // 카메라를 열거나 닫을 때마다 +1. 늦게 온 영상이 지금 것인지 가린다
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -69,7 +70,6 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
     if (busyRef.current) return;
     stop();
     const seq = camSeq.current;
-    setError(null);
     setRested(false);
     setCam("opening");
     try {
@@ -98,7 +98,7 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
 
   const resume = useCallback(async () => {
     const seq = camSeq.current;
-    if (readOff() || busyRef.current || document.hidden || !(await alreadyAllowed())) return;
+    if (!shownRef.current || readOff() || busyRef.current || document.hidden || !(await alreadyAllowed())) return;
     if (seq === camSeq.current) await start();
   }, [start]);
 
@@ -108,9 +108,11 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
       if (document.hidden) stop();
       else void resume();
     };
+    shownRef.current = true;
     void resume();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      shownRef.current = false;
       document.removeEventListener("visibilitychange", onVisible);
       stop();
     };
@@ -155,16 +157,17 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
       fd.set("hash", p.hash);
       fd.set("image", p.images[0], "photo.jpg");
       const res = await fetch("/api/shelf", { method: "POST", body: fd, signal: AbortSignal.timeout(GIVE_UP_MS) }).catch((e) => Promise.reject(sendError(e)));
-      const j = await res.json().catch(() => ({ error: "사진을 읽지 못했어요. 다시 찍어 주세요" }));
-      if (!res.ok) throw new Error(j.error ?? "사진을 읽지 못했어요");
+      // 답을 받는 중에 끊기거나 시간이 다 되면 200이어도 쓸 수 없다
+      const j = await res.json().catch((e) => (res.ok ? Promise.reject(sendError(e)) : null));
+      if (!res.ok) throw new Error(j?.error ?? "사진을 읽지 못했어요. 다시 찍어 주세요");
       onResult(j as PhotoResponse, previewUrl);
     } catch (e) {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setFrozen(null);
       busyRef.current = false;
       setBusy(false);
-      await resume();
       setError(e instanceof Error ? e.message : "사진을 읽지 못했어요");
+      void resume();
     }
   };
 
@@ -172,10 +175,11 @@ export function Camera({ city, onResult, onName }: { city: City; onResult: (r: P
     const v = videoRef.current;
     if (!v || !v.videoWidth) return;
     v.pause(); // 찍은 순간에 멈춘다
-    void read(() => captureFrame(v, streamRef.current?.getVideoTracks()[0] ?? null), "live", "사진을 찍지 못했어요. 다시 찍어 주세요");
+    void read(() => captureFrame(v, streamRef.current?.getVideoTracks()[0] ?? null).then((shot) => cropToView(shot, v)), "live", "사진을 찍지 못했어요. 다시 찍어 주세요");
   };
   const turnOn = () => {
     writeOff(false);
+    setError(null);
     void start();
   };
   const turnOff = () => {

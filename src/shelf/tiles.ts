@@ -32,6 +32,13 @@ export function fitSize(w: number, h: number, spec: SizeSpec): { w: number; h: n
   return { w: tw, h: th };
 }
 
+/** object-cover로 그 비율(가로÷세로)의 틀에 보이는 가운데 부분 */
+export function coverRect(w: number, h: number, aspect: number): { x: number; y: number; w: number; h: number } {
+  const cw = Math.max(1, Math.round(Math.min(w, h * aspect)));
+  const ch = Math.max(1, Math.round(Math.min(h, w / aspect)));
+  return { x: Math.round((w - cw) / 2), y: Math.round((h - ch) / 2), w: cw, h: ch };
+}
+
 export interface Rect {
   x: number;
   y: number;

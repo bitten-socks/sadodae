@@ -13,7 +13,8 @@ const CORNERS = [
 export function Viewfinder({ live, photo, busy, children }: { live: boolean; photo: string | null; busy: boolean; children: ReactNode }) {
   const drawn = !live && !photo; // 그림이 보이는 때
   return (
-    <div className={`relative h-[46dvh] max-h-[460px] min-h-64 overflow-hidden rounded-[28px] ${drawn ? "bg-card" : "bg-black"}`}>
+    // 376px: 제목, 셔터, 담기 줄, 탭이 차지하는 높이. 작은 화면에서도 셔터가 담기 줄에 가리지 않게
+    <div className={`relative h-[min(46dvh,calc(100dvh-376px))] max-h-[460px] min-h-44 overflow-hidden rounded-[28px] ${drawn ? "bg-card" : "bg-black"}`}>
       {children}
       {photo && (
         <>

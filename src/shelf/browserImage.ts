@@ -2,7 +2,7 @@
 // 원본은 기기 밖으로 보내지 않는다. 서버에는 줄인 JPEG와 지문(dHash)만 간다.
 import { dHashFromRgba, HASH_H, HASH_W } from "./hash";
 import type { ShelfMode } from "./recognize";
-import { fitSize, shelfPlan, SIZES } from "./tiles";
+import { coverRect, fitSize, shelfPlan, SIZES } from "./tiles";
 
 export interface PreparedPhoto {
   images: Blob[];
@@ -76,6 +76,17 @@ export async function captureFrame(video: HTMLVideoElement, track: MediaStreamTr
   }
   const { c, ctx } = canvas(video.videoWidth, video.videoHeight);
   ctx.drawImage(video, 0, 0);
+  return c;
+}
+
+/** 화면의 틀에 보이던 부분만 남긴다. 영상은 object-cover로 잘려 보이므로, 사용자가 보지 못한 옆 술이나 사람을 보내지 않게 한다 */
+export function cropToView(shot: ImageBitmap | HTMLCanvasElement, video: HTMLVideoElement): ImageBitmap | HTMLCanvasElement {
+  const { clientWidth: vw, clientHeight: vh } = video;
+  // 사진이 영상과 다른 방향으로 나오는 기기에서는 어디가 보였는지 알 수 없어 그대로 쓴다
+  if (!vw || !vh || shot.width > shot.height !== video.videoWidth > video.videoHeight) return shot;
+  const r = coverRect(shot.width, shot.height, vw / vh);
+  const { c, ctx } = canvas(r.w, r.h);
+  ctx.drawImage(shot, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
   return c;
 }
 

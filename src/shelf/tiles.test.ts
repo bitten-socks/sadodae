@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitSize, shelfLabel, shelfPlan, SIZES, tileRects, visualTokens } from "./tiles";
+import { coverRect, fitSize, shelfLabel, shelfPlan, SIZES, tileRects, visualTokens } from "./tiles";
 
 test("2×2 조각은 사진 안에 있고 서로 10% 겹친다", () => {
   for (const [w, h] of [[4000, 3000], [2160, 2880], [3024, 4032]] as const) {
@@ -36,4 +36,10 @@ test("조각 이름은 우리가 만드는 것만 받는다", () => {
   assert.equal(shelfLabel("위 왼쪽".repeat(1000)), undefined);
   assert.equal(shelfLabel(""), undefined);
   assert.equal(shelfLabel(undefined), undefined);
+});
+
+test("coverRect: 틀에 보이는 가운데 부분만", () => {
+  assert.deepEqual(coverRect(3000, 4000, 1.2), { x: 0, y: 750, w: 3000, h: 2500 }); // 세로 사진은 위아래를 자른다
+  assert.deepEqual(coverRect(4000, 3000, 1), { x: 500, y: 0, w: 3000, h: 3000 }); // 가로 사진은 양옆을 자른다
+  assert.deepEqual(coverRect(1200, 1000, 1.2), { x: 0, y: 0, w: 1200, h: 1000 }); // 비율이 같으면 그대로
 });
