@@ -1,7 +1,6 @@
 {
   "osaka": {
     "울트라위스키 오사카": {
-      "map": "osaka-ultra-market",
       "branch": "울트라마켓 2층",
       "nameJa": "ウルトラマーケット",
       "address": "大阪市浪速区日本橋4-8-10",
@@ -9,7 +8,6 @@
       "lng": 135.505966
     },
     "빅카메라 오사카": {
-      "map": "osaka-bic-camera-namba",
       "branch": "난바점",
       "nameJa": "ビックカメラなんば店",
       "lat": 34.6666726,
@@ -17,14 +15,12 @@
       "cid": "216803566655904902"
     },
     "오사카 위스키 샵": {
-      "map": "osaka-whisky-shop",
       "nameJa": "愛華貿易株式会社",
       "lat": 34.6778908,
       "lng": 135.5012686,
       "cid": "2186622761750752009"
     },
     "리쿼 마운틴 오사카": {
-      "map": "osaka-liquor-mountain-umeda",
       "branch": "우메다점",
       "nameJa": "リカーマウンテン 梅田店",
       "address": "大阪市北区曾根崎新地1-10-1",
@@ -33,7 +29,6 @@
       "cid": "4151991324962212035"
     },
     "킹그램 리쿼 오사카": {
-      "map": "osaka-kingram-namba",
       "branch": "난바점 3층",
       "nameJa": "キングラムリカーなんば店",
       "address": "大阪市中央区難波千日前7-10 COCONAMBA 3F",
@@ -44,7 +39,6 @@
   },
   "tokyo": {
     "킹그램 리쿼 칸다점": {
-      "map": "tokyo-kingram-kanda",
       "nameJa": "キングラムリカー 神田店",
       "address": "千代田区神田多町2-3-1 第1ニサワビル",
       "lat": 35.6927475,

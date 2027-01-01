@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { test } from "node:test";
 import data from "../../data/store-places.json";
 import { cheapestStore, googleDirectionsUrl, googleMapUrl, storePlace, type StorePlace } from "./storePlaces";
@@ -15,7 +14,7 @@ test("위치를 모르는 매장은 null", () => {
   assert.equal(storePlace("fukuoka", "빅카메라 오사카"), null);
 });
 
-test("저장한 위치는 그 도시 안에 있고 지도 그림이 있다", () => {
+test("저장한 위치는 그 도시 안에 있다", () => {
   const center: Record<string, [number, number]> = { osaka: [34.68, 135.5], fukuoka: [33.59, 130.41], tokyo: [35.68, 139.75] };
   for (const [area, list] of Object.entries(data as Record<string, Record<string, StorePlace>>)) {
     for (const [name, p] of Object.entries(list)) {
@@ -23,7 +22,6 @@ test("저장한 위치는 그 도시 안에 있고 지도 그림이 있다", () 
       assert.ok(Math.abs(p.lat - lat) < 0.2 && Math.abs(p.lng - lng) < 0.2, name);
       assert.ok(p.cid ? /^\d+$/.test(p.cid) : p.address, name);
       assert.ok(new URL(googleMapUrl(p)).hostname === "www.google.com" && googleDirectionsUrl(p).endsWith(`${p.lat},${p.lng}`));
-      assert.ok(existsSync(`public/store-maps/${p.map}.webp`), `${name}: npm run store:maps`);
     }
   }
 });

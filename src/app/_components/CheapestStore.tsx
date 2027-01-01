@@ -1,13 +1,14 @@
-import Image from "next/image";
 import type { City } from "@/market/city";
 import type { Market } from "@/market/market";
 import { googleDirectionsUrl, googleMapUrl, storePlace } from "@/web/storePlaces";
 import { Money } from "./Money";
+import { StoreMap } from "./StoreMap";
 
-/** 이 지역에서 이 술이 가장 싼 매장 한 곳과 그 위치 */
+/** 이 지역에서 이 술이 가장 싼 매장과, 가격을 확인한 매장이 모두 보이는 지도. 지도와 버튼은 가장 싼 매장으로 이어진다 */
 export function CheapestStore({ city, market, fxJpy }: { city: City; market: Market; fxJpy: number }) {
   const s = market.shops[0];
   const place = storePlace(city, s.storeName);
+  const others = market.shops.slice(1).flatMap((o) => storePlace(city, o.storeName) ?? []);
   return (
     <section className="mt-3 overflow-hidden rounded-xl border border-line">
       <div className="flex items-start justify-between gap-3 px-4 py-3">
@@ -28,8 +29,20 @@ export function CheapestStore({ city, market, fxJpy }: { city: City; market: Mar
       {place && (
         <>
           <a href={googleMapUrl(place)} target="_blank" rel="noopener noreferrer" className="block border-y border-line">
-            <Image src={`/store-maps/${place.map}.webp`} alt={`${s.storeName} 위치 지도. 누르면 구글 지도가 열려요`} width={500} height={256} unoptimized className="block h-auto w-full" />
+            <StoreMap best={place} others={others} label={`${s.storeName} 위치 지도${others.length > 0 ? `. 다른 매장 ${others.length}곳도 표시돼 있어요` : ""}. 누르면 구글 지도에서 이 매장이 열려요`} />
           </a>
+          {others.length > 0 && (
+            <p className="flex flex-wrap gap-x-3 px-4 pt-2 text-xs font-semibold">
+              <span className="flex items-center gap-1.5">
+                <span className="size-3 rounded-full bg-(--map-best)" aria-hidden />
+                제일 싼 곳
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-(--map-other)" aria-hidden />
+                다른 매장 {others.length}곳
+              </span>
+            </p>
+          )}
           <p className="px-4 pt-2 text-xs text-muted">
             <span lang="ja">{place.nameJa}{place.address && ` · ${place.address}`}</span> · 지도{" "}
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">© OpenStreetMap</a>
