@@ -1,12 +1,14 @@
-import { savedVsDutyFree, type Market } from "@/market/market";
-import { notInDutyFree } from "@/market/domestic";
+import { savedVsKorea, type Market } from "@/market/market";
+import { koreaPrice, notInDutyFree } from "@/market/domestic";
 import { cityName, type City } from "@/market/city";
 import { Money } from "./Money";
 import { MarketLabel } from "./ui";
 
-/** 지역 대표가와 국내 면세점가. 면세점에 없는 술은 없다고 적고 국내 구매가를 참고로 보여 준다. 추천 카드, 술 화면, 가격 확인 결과가 같이 쓴다 */
+/** 지역 대표가와 국내 면세점가. 면세점에 없는 술은 없다고 적고 국내 구매가와 견준다. 추천 카드, 술 화면, 가격 확인 결과가 같이 쓴다 */
 export function PriceLines({ id, city, market, dutyFreeKrw, fxJpy }: { id: string; city: City; market: Market | null; dutyFreeKrw: number | null; fxJpy: number }) {
-  const saved = market && savedVsDutyFree(market.avgYen, dutyFreeKrw, fxJpy);
+  const korea = koreaPrice(id, dutyFreeKrw);
+  const saved = market && savedVsKorea(market.avgYen, korea?.krw, fxJpy);
+  const where = korea?.from === "domestic" ? "국내 구매가" : "면세점";
   const absent = dutyFreeKrw == null ? notInDutyFree(id) : null;
   return (
     <div className="mt-1">
@@ -31,9 +33,7 @@ export function PriceLines({ id, city, market, dutyFreeKrw, fxJpy }: { id: strin
             <dt className="text-xs font-semibold text-muted">국내 구매가</dt>
             <dd className="text-sm">
               {absent.krw != null ? (
-                <>
-                  <b className="font-bold"><Money krw={absent.krw} fxJpy={fxJpy} /></b> <span className="text-xs text-muted">참고</span>
-                </>
+                <b className="font-bold"><Money krw={absent.krw} fxJpy={fxJpy} /></b>
               ) : (
                 <span className="text-muted">정보 없음</span>
               )}
@@ -45,12 +45,12 @@ export function PriceLines({ id, city, market, dutyFreeKrw, fxJpy }: { id: strin
         (saved > 0 ? (
           <p className="mt-1.5">
             <span className="tag-warm">
-              환급받으면 면세점보다 <Money krw={saved} fxJpy={fxJpy} /> 싸요
+              환급받으면 {where}보다 <Money krw={saved} fxJpy={fxJpy} /> 싸요
             </span>
           </p>
         ) : (
           <p className="mt-1 text-[13px] text-muted">
-            환급받아도 한국 면세점이 <Money krw={-saved} fxJpy={fxJpy} /> 더 싸요
+            환급받아도 {korea?.from === "domestic" ? "국내 구매가가" : "한국 면세점이"} <Money krw={-saved} fxJpy={fxJpy} /> 더 싸요
           </p>
         ))}
     </div>

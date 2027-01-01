@@ -14,7 +14,7 @@ test("인기 술마다 근거 자료가 있고, 자료는 모두 쓰인다", () 
   for (const s of Object.values(data.sources)) assert.equal(new URL(s.url).protocol, "https:");
 });
 
-test("많이 아끼는 순 → 면세점가를 모르는 술(많이 언급된 순, 같으면 싼 순) → 면세점이 더 싼 술. 인기가 아닌 술은 빠진다", () => {
+test("많이 아끼는 순 → 한국 가격을 모르는 술(많이 언급된 순, 같으면 싼 순) → 한국이 더 싼 술. 인기가 아닌 술은 빠진다", () => {
   const at = (id: string, avgYen: number, saved: number | null) => ({ id, market: { avgYen }, saved });
   const list = popularItems(
     [

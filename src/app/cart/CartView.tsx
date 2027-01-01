@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { refundedYen, savedVsDutyFree, type ShopPrice } from "@/market/market";
+import { koreaPrice } from "@/market/domestic";
+import { refundedYen, savedVsKorea, type ShopPrice } from "@/market/market";
 import { inYenRange } from "@/shelf/judge";
 import { LIQUOR_ALLOWANCE, summarizeCart, type CartLine } from "@/web/dutyFree";
 import { fmtKrwShort, fmtUsd } from "@/web/pricing";
@@ -26,9 +27,13 @@ export function CartView({ fxJpy, fxUsd, fxOn, best }: { fxJpy: number; fxUsd: n
   }
   const s = summarizeCart(lines, fxJpy, fxUsd);
   const totalYen = lines.reduce((sum, l) => sum + l.yen, 0);
-  // 면세점가를 아는 술만 견준다
-  const known = lines.filter((l) => l.dutyFreeKrw != null);
-  const saved = known.reduce((sum, l) => sum + savedVsDutyFree(l.yen, l.dutyFreeKrw!, fxJpy)!, 0);
+  // 한국 가격을 아는 술만 견준다. 면세점에 없는 술은 국내 구매가로
+  const known = lines.flatMap((l) => {
+    const korea = koreaPrice(l.productId, l.dutyFreeKrw);
+    return korea ? [{ from: korea.from, saved: savedVsKorea(l.yen, korea.krw, fxJpy)! }] : [];
+  });
+  const saved = known.reduce((sum, k) => sum + k.saved, 0);
+  const dutyFreeOnly = known.every((k) => k.from === "dutyfree");
 
   return (
     <>
@@ -41,8 +46,8 @@ export function CartView({ fxJpy, fxUsd, fxOn, best }: { fxJpy: number; fxUsd: n
         </p>
         {known.length > 0 && (
           <p className="mt-1 text-sm font-semibold">
-            {known.length < lines.length && `면세점가를 아는 ${known.length}병은 `}
-            {saved >= 0 ? "환급받으면 한국 면세점보다 " : "환급받아도 한국 면세점이 "}
+            {known.length < lines.length && `한국 가격을 아는 ${known.length}병은 `}
+            {saved >= 0 ? `환급받으면 한국${dutyFreeOnly ? " 면세점" : "에서 살 때"}보다 ` : `환급받아도 한국${dutyFreeOnly ? " 면세점이" : "에서 사는 게"} `}
             <Money krw={Math.abs(saved)} fxJpy={fxJpy} /> {saved >= 0 ? "싸요" : "더 싸요"}
           </p>
         )}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { budgetOf, buildMarkets, judgeTag, refundedYen, savedVsDutyFree, type MarketRow } from "./market";
+import { budgetOf, buildMarkets, judgeTag, refundedYen, savedVsKorea, type MarketRow } from "./market";
 
 const row = (storeName: string, price: number, p: Partial<MarketRow> = {}): MarketRow => ({ productId: "a", storeName, date: "2026-12-18", price, taxIncluded: true, ...p });
 
@@ -28,11 +28,11 @@ test("판정 경계: 평균 이하, +10%까지, 그보다 비쌈", () => {
   assert.equal(judgeTag(11001, m), "elsewhere");
 });
 
-test("면세점과 비교: 환급받은 가격으로, 면세점가를 모르면 null", () => {
+test("한국 가격과 비교: 환급받은 가격으로, 한국 가격을 모르면 null", () => {
   assert.equal(Math.round(refundedYen(11000)), 10000);
-  assert.equal(Math.round(savedVsDutyFree(11000, 100_000, 8)!), 20_000);
-  assert.ok(savedVsDutyFree(11000, 70_000, 8)! < 0);
-  assert.equal(savedVsDutyFree(11000, null, 8), null);
+  assert.equal(Math.round(savedVsKorea(11000, 100_000, 8)!), 20_000);
+  assert.ok(savedVsKorea(11000, 70_000, 8)! < 0);
+  assert.equal(savedVsKorea(11000, null, 8), null);
 });
 
 test("예산 경계", () => {

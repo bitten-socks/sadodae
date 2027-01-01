@@ -56,9 +56,9 @@ export function judgeTag(yen: number, m: Market): Verdict {
   return yen <= Math.round(m.avgYen * (1 + NEAR_AVERAGE)) ? "near" : "elsewhere";
 }
 
-/** 환급받은 가격이 한국 면세점가보다 얼마나 싼가 (원). 비싸면 음수, 면세점가를 모르면 null */
-export const savedVsDutyFree = (yen: number, dutyFreeKrw: number | null, fxJpy: number): number | null =>
-  dutyFreeKrw == null ? null : dutyFreeKrw - refundedYen(yen) * fxJpy;
+/** 환급받은 가격이 한국 가격(koreaPrice)보다 얼마나 싼가 (원). 비싸면 음수, 한국 가격을 모르면 null */
+export const savedVsKorea = (yen: number, koreaKrw: number | null | undefined, fxJpy: number): number | null =>
+  koreaKrw == null ? null : koreaKrw - refundedYen(yen) * fxJpy;
 
 export type Budget = "low" | "mid" | "high";
 export const BUDGETS: { id: Budget; label: string }[] = [

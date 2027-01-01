@@ -4,7 +4,8 @@
 // 술 화면, 가격 확인의 이름 고르기와 사진 결과가 같이 쓴다.
 import { useEffect, useId, useState } from "react";
 import { cityName, type City } from "@/market/city";
-import { judgeTag, refundedYen, savedVsDutyFree, withTaxYen, type Market, type Verdict } from "@/market/market";
+import { koreaPrice } from "@/market/domestic";
+import { judgeTag, refundedYen, savedVsKorea, withTaxYen, type Market, type Verdict } from "@/market/market";
 import { parseYen } from "@/shelf/judge";
 import { fmtYen } from "@/web/pricing";
 import { useCart } from "./cart";
@@ -104,22 +105,24 @@ export function PriceCheck({ item, city, fxJpy, initialYen = null, planned = fal
 
 function Answer({ yen, item, city, fxJpy }: { yen: number; item: PriceTarget; city: City; fxJpy: number }) {
   const m = item.market;
-  const saved = savedVsDutyFree(yen, item.dutyFreeKrw, fxJpy);
+  const korea = koreaPrice(item.id, item.dutyFreeKrw);
+  const saved = savedVsKorea(yen, korea?.krw, fxJpy);
+  const domestic = korea?.from === "domestic"; // 면세점에서 살 수 없는 술
   const amounts = (
     <p className="text-muted">
       <Money yen={yen} fxJpy={fxJpy} /> (<Money yen={yen} fxJpy={fxJpy} sub />) · 환급받으면 <Money yen={refundedYen(yen)} fxJpy={fxJpy} />
     </p>
   );
-  const vsDutyFree = saved != null && (
+  const vsKorea = saved != null && (
     <p className="mt-1 font-semibold">
-      {saved >= 0 ? "환급받으면 한국 면세점보다 " : "환급받아도 한국 면세점이 "}
+      {saved >= 0 ? `환급받으면 ${domestic ? "국내 구매가" : "한국 면세점"}보다 ` : `환급받아도 ${domestic ? "국내 구매가가" : "한국 면세점이"} `}
       <Money krw={Math.abs(saved)} fxJpy={fxJpy} /> {saved >= 0 ? "싸요" : "더 싸요"}
     </p>
   );
   if (!m) {
     return (
       <div className="mt-3 text-sm">
-        {vsDutyFree}
+        {vsKorea}
         {amounts}
         <p className="mt-0.5 text-muted">아직 이 술의 {cityName(city)} 시세를 모으는 중이라, 다른 매장보다 싼지는 알려 드리지 못해요.</p>
       </div>
@@ -152,7 +155,7 @@ function Answer({ yen, item, city, fxJpy }: { yen: number; item: PriceTarget; ci
           제일 싼 곳은 {best.storeName}, <Money yen={yen - best.yen} fxJpy={fxJpy} /> 차이예요
         </p>
       )}
-      {vsDutyFree}
+      {vsKorea}
       {amounts}
     </div>
   );

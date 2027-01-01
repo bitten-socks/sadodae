@@ -115,7 +115,7 @@ async function DetailBody({ params }: Props) {
         </p>
       )}
 
-      {!dutyFree && notInDutyFree(item.id)?.krw != null && <p className="mt-2 text-xs text-muted">국내 구매가는 {DOMESTIC_CHECKED_ON}에 확인한 참고 가격이에요. 매장마다 다를 수 있어요.</p>}
+      {!dutyFree && notInDutyFree(item.id)?.krw != null && <p className="mt-2 text-xs text-muted">국내 구매가는 {DOMESTIC_CHECKED_ON}에 확인한 가격이에요. 매장마다 다를 수 있어요.</p>}
 
       <section className="band">
         <h2 className="section-title">이 가격이면 사도 돼?</h2>
