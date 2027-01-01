@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import sharp from "sharp";
 import data from "../data/store-places.json";
-import { mapView, subsets, tilesOf } from "../src/web/storeMap";
+import { cases, mapView, tilesOf } from "../src/web/storeMap";
 import type { StorePlace } from "../src/web/storePlaces";
 
 const OUT = "public/map-tiles";
@@ -30,7 +30,7 @@ async function tile(zoom: number, x: number, y: number): Promise<Buffer> {
 async function main() {
   mkdirSync(OUT, { recursive: true });
   const cities = Object.values(data as Record<string, Record<string, StorePlace>>).map((c) => Object.values(c));
-  const need = new Map(cities.flatMap((places) => subsets(places).flatMap((s) => tilesOf(mapView(s)))).map((t) => [`public${t.path}`, t]));
+  const need = new Map(cities.flatMap((places) => cases(places).flatMap((c) => tilesOf(mapView(c.best, c.others)))).map((t) => [`public${t.path}`, t]));
   let added = 0;
   for (const [file, t] of need) {
     if (existsSync(file)) continue;
