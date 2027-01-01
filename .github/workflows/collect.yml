@@ -8,9 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: "한 출처만 (shilla_dfs / rakuten_ichiba / fx). 비우면 전부"
+        description: "한 출처만 (shilla_dfs / rakuten_ichiba / kix_dfs / hnd_dfs / nrt_dfs / fx). 비우면 전부"
         required: false
         default: ""
+      dry_run:
+        description: "시험 실행: DB에 저장하지 않고 결과만 출력"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,15 +41,15 @@ jobs:
           RAKUTEN_ACCESS_KEY: ${{ secrets.RAKUTEN_ACCESS_KEY }}
           RAKUTEN_REFERER: ${{ secrets.RAKUTEN_REFERER }}
           SOURCE: ${{ inputs.source }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          if [ -n "$SOURCE" ]; then
-            npm run collect -- --source "$SOURCE"
-          else
-            npm run collect
-          fi
+          args=()
+          if [ -n "$SOURCE" ]; then args+=(--source "$SOURCE"); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          npm run collect -- "${args[@]}"
       # 수집이 일부 실패해도 쌓여 있는 가격으로 적정가는 다시 계산한다 (spec §8-②)
       - name: 적정가 계산
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.dry_run }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: npm run compute

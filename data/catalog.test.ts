@@ -75,15 +75,19 @@ describe("data/catalog.json", () => {
 });
 
 describe("data/sources.json", () => {
-  it("면세점 4곳, 데일리샷, 일본 체인 3곳, 라쿠텐, 직접 조사, 매대 사진, 사용자 제보", () => {
+  it("면세점 4곳, 데일리샷, 일본 체인 3곳, 라쿠텐, 직접 조사, 매대 사진, 사용자 제보, 일본 공항 면세점 4곳", () => {
     assert.deepEqual(
       sources.map((s) => s.id).sort(),
       [
         "biccamera",
         "dailyshot",
+        "fuk_dfs",
+        "hnd_dfs",
         "hyundai_dfs",
+        "kix_dfs",
         "lotte_dfs",
         "manual_survey",
+        "nrt_dfs",
         "price_report",
         "rakuten_ichiba",
         "shelf_photo",
@@ -106,7 +110,8 @@ describe("data/sources.json", () => {
   it("robots.txt·약관상 수집하지 않기로 한 곳은 자동 수집이 꺼져 있다", () => {
     const auto = sources.filter((s) => s.collect === "auto").map((s) => s.id).sort();
     // 라쿠텐은 API 키 발급이 막혀 2026-12-18부터 끔 (docs/sources-terms.md)
-    assert.deepEqual(auto, ["shilla_dfs"]);
+    // 후쿠오카공항은 이용규약 제12조가 상품 정보 사용을 금지해 끔
+    assert.deepEqual(auto, ["hnd_dfs", "kix_dfs", "nrt_dfs", "shilla_dfs"]);
   });
 
   it("통화가 국가와 맞다", () => {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { AIRPORT_SOURCES } from "./airport";
 import { computeFairPrices, createFxLookup, daysBetween, taxFreeYen, type FxRow, type Offer } from "./fair";
 
 const ASOF = "2026-12-19";
@@ -239,5 +240,17 @@ describe("국내 가격 범위 (최근 90일)", () => {
       shilla({ date: "2026-12-18", price: 160, sku: "S2" }), // 같은 날은 최저만
     ]);
     assert.deepEqual(area(out, "fukuoka").domestic90d, { minKrw: 150000, maxKrw: 170000, days: 2 });
+  });
+});
+
+describe("일본 공항 면세점 (§8-⑭)", () => {
+  it("공항 가격이 아무리 싸도, 병이 여러 개여도 계산 결과가 그대로다", () => {
+    const base = [offer({}), offer({ storeId: 2, city: "osaka", price: 12000 }), shilla()];
+    const airport = AIRPORT_SOURCES.flatMap((sourceId) =>
+      ["A", "B"].map((sku) => offer({ sourceId, sourceName: sourceId, storeId: null, storeName: null, city: null, sku, price: 100, taxIncluded: false, daily: true })),
+    );
+    assert.deepEqual(run([...airport, ...base]), run(base));
+    // 공항 가격만 있는 술은 가격이 없는 술로 남는다
+    assert.equal(area(run(airport), "all").holdReason, "no_data");
   });
 });

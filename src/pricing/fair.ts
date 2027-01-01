@@ -13,8 +13,12 @@
 //   행사가도 시세라 넣는다 (2026-12-29 바꿈). 같은 매장의 정상가와 행사가는 각각 가격 하나로 센다.
 //   국내 기준가는 면세점가(달러, 최저)와 국내 판매가(가운데 값) 중 싼 쪽
 //
+// 일본 공항 면세점 가격은 시내 가격이 아니라서 계산에 넣지 않는다 (§8-⑭, airport.ts).
+//
 // 원화 환산은 오늘(asOf) 환율을 쓴다 — 여행자가 지금 사면 내는 돈.
 // 시세 분리는 같은 매장·같은 상품의 90일 안 첫 가격과 지금 가격을 비교한다.
+
+import { isAirportSource } from "./airport";
 
 export const FAIR_SAVINGS_RATE = 0.2;
 export const CITY_TOLERANCE = 0.1;
@@ -235,6 +239,7 @@ function hasMultiBottle(offers: Offer[]): boolean {
 
 export function computeFairPrices(input: FairInput): FairOutput {
   const { asOf } = input;
+  const cityOffers = input.offers.filter((o) => !isAirportSource(o.sourceId));
   const fxAt = createFxLookup(input.fx);
   const fxJpy = fxAt("JPY", asOf);
   const fxUsd = fxAt("USD", asOf);
@@ -242,7 +247,7 @@ export function computeFairPrices(input: FairInput): FairOutput {
   const toKrwToday = (currency: Currency, amount: number) => amount * fxAt(currency, asOf)!;
 
   const byProduct = new Map<string, Offer[]>();
-  for (const o of input.offers) {
+  for (const o of cityOffers) {
     if (daysBetween(o.date, asOf) < 0 || daysBetween(o.date, asOf) > HISTORY_DAYS) continue;
     const list = byProduct.get(o.productId) ?? [];
     list.push(o);
@@ -251,7 +256,7 @@ export function computeFairPrices(input: FairInput): FairOutput {
 
   const areas: AreaResult[] = [];
   const stores: StoreResult[] = [];
-  const dailyLatest = latestDailyDates(input.offers, asOf);
+  const dailyLatest = latestDailyDates(cityOffers, asOf);
 
   for (const productId of input.productIds) {
     const history = byProduct.get(productId) ?? [];

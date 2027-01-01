@@ -7,9 +7,10 @@ import { CartBar } from "../../_components/CartBar";
 import { CheapestStore } from "../../_components/CheapestStore";
 import { PriceCheck } from "../../_components/PriceCheck";
 import { Chip, LineChart, loadFailNotice, parseImageSource, PriceLines, Thumb } from "../../_components/ui";
+import { airportPrices, type AirportPrice } from "@/web/airport";
 import { describe } from "@/web/describe";
 import { resolvePlace } from "@/web/place";
-import { getProductDetail, type AreaSummary, type HistoryPoint, type StorePrice } from "@/web/queries";
+import { getAirportRows, getProductDetail, type AreaSummary, type HistoryPoint, type StorePrice } from "@/web/queries";
 import { googleMapUrl, storePlace } from "@/web/storePlaces";
 import { withTax } from "@/web/stores";
 import {
@@ -68,7 +69,7 @@ async function DetailBody({ params, searchParams }: Props) {
   const [{ id }, q] = await Promise.all([params, searchParams]);
   const place = await resolvePlace(q.city);
   const japan = isCity(place);
-  const res = await getProductDetail(id, place);
+  const [res, airportRes] = await Promise.all([getProductDetail(id, place), getAirportRows()]);
   if (!res.ok) return loadFailNotice(res.reason);
   if (!res.data) notFound();
   const { item, areas, stores, history, fxJpy, fxUsd, computedOn } = res.data;
@@ -87,6 +88,8 @@ async function DetailBody({ params, searchParams }: Props) {
   const typeLabel = item.subcategory ? SUBCATEGORY_LABEL[item.subcategory] : CATEGORIES.find((c) => c.id === item.category)!.label;
   const online = areas.find((a) => a.area === "online");
   const onlineStores = stores.filter((s) => s.area === "online");
+  // 공항 가격을 못 읽어도 나머지 화면은 그대로 보여 준다
+  const airports = airportRes.ok ? airportPrices(airportRes.data, item.id, stores) : [];
 
   return (
     <>
@@ -113,6 +116,10 @@ async function DetailBody({ params, searchParams }: Props) {
               {p.main ? (
                 <>
                   <b className="text-2xl font-extrabold leading-tight">{p.main}</b> {p.note && <span className="text-xs text-muted">{p.note}</span>}
+                </>
+              ) : airports.length > 0 ? (
+                <>
+                  <b className="text-2xl font-extrabold leading-tight">{fmtYen(airports[0].yen)}</b> <span className="text-xs text-muted">{airports[0].label} 면세점</span>
                 </>
               ) : (
                 <span className="text-sm text-muted">가격 모으는 중</span>
@@ -235,6 +242,8 @@ async function DetailBody({ params, searchParams }: Props) {
         </p>
       </section>
 
+      {airports.length > 0 && <AirportStores prices={airports} fxJpy={fxJpy} today={today} />}
+
       {/* 한국 가격 추이 */}
       <DomesticHistory history={history.filter((h) => h.area === "all" && h.domesticKrw != null)} />
 
@@ -336,6 +345,44 @@ function StoreList({ stores, today }: { stores: StorePrice[]; today: string }) {
       <p className="mt-1.5 text-xs text-muted">매장에 없거나 값이 바뀌었을 수 있고, 상자가 있는지에 따라서도 가격이 달라요.</p>
     </>
   );
+}
+
+/** 시내 매장 가격과 섞지 않고 따로 보여 준다 (spec §8-⑭) */
+function AirportStores({ prices, fxJpy, today }: { prices: AirportPrice[]; fxJpy: number | null; today: string }) {
+  return (
+    <section className="band">
+      <h2 className="section-title">일본 공항 면세점</h2>
+      <ul className="mt-2 divide-y divide-line rounded-xl border border-line text-sm">
+        {prices.map((p) => (
+          <li key={p.sourceId} className="flex items-start justify-between gap-2 p-3">
+            <div className="min-w-0">
+              <p className="font-bold">
+                {p.url ? (
+                  <a href={p.url} target="_blank" rel="noopener noreferrer" className="underline">
+                    {p.label} 면세점
+                  </a>
+                ) : (
+                  `${p.label} 면세점`
+                )}
+              </p>
+              <p className="text-xs text-muted">{daysAgo(p.on, today)} 확인{p.regularYen != null && ` · 행사가, 정가 ${fmtYen(p.regularYen)}`}</p>
+              {p.city && <p className="mt-0.5 text-xs">{cityGapText(p.city)}</p>}
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="text-base font-extrabold tabular-nums">{fmtYen(p.yen)}</p>
+              {fxJpy && <p className="text-xs text-muted">{fmtKrwShort(p.yen * fxJpy)}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-xs text-muted">출국할 때 공항에서 사는 면세 가격이에요. 시내는 면세를 받았을 때의 가격으로 견줬어요.</p>
+    </section>
+  );
+}
+
+function cityGapText({ label, gapYen }: { label: string; gapYen: number }) {
+  if (gapYen === 0) return `${label} 시내와 같아요`;
+  return gapYen > 0 ? <>{label} 시내가 <b>{fmtYen(gapYen)}</b> 싸요</> : <>{label} 시내보다 <b>{fmtYen(-gapYen)}</b> 싸요</>;
 }
 
 function Trend({ area, history }: { area: AreaSummary; history: HistoryPoint[] }) {

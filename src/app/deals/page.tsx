@@ -4,10 +4,12 @@ import { Suspense } from "react";
 import { CartBar } from "../_components/CartBar";
 import { NavSelect } from "../_components/NavSelect";
 import { loadFailNotice, Notice, Thumb } from "../_components/ui";
+import airportItems from "../../../data/airport-items.json";
+import { airportOnly } from "@/web/airport";
 import { resolvePlace } from "@/web/place";
 import { describe, japanPicks } from "@/web/describe";
 import { dutyFreePicks, monthDay, promoPicks, type PromoPick } from "@/web/picks";
-import { getListData, getRetailRows } from "@/web/queries";
+import { getAirportRows, getListData, getRetailRows } from "@/web/queries";
 import { CITIES, compareBase, daysAgo, isCity, domesticLabel, fmtKrwShort, fmtPct, fmtSourcePrice, fmtYen, japanSaving, PLACES, savedKrw, suggestedYen, topDeals, type City, type ListItem, type Place } from "@/web/pricing";
 
 // 추천: 사는 곳에 맞춘다 (docs/flow-4.9-place-ux.md). 국내 주류매장은 싸게 나온 술, 면세점은 면세점이 이득인 술.
@@ -16,6 +18,8 @@ import { CITIES, compareBase, daysAgo, isCity, domesticLabel, fmtKrwShort, fmtPc
 export const metadata: Metadata = { title: "추천 · 사도돼" };
 
 type Query = { city?: string };
+
+const AIRPORT_LIMITED = new Set((airportItems.products as { id: string }[]).map((p) => p.id));
 
 export default function DealsPage({ searchParams }: { searchParams: Promise<Query> }) {
   return (
@@ -148,11 +152,12 @@ function Row({ item, href, saved, rate, children }: { item: ListItem; href: stri
 }
 
 async function JapanPicks({ city }: { city: City }) {
-  const res = await getListData(city);
+  const [res, airportRes] = await Promise.all([getListData(city), getAirportRows()]);
   if (!res.ok) return loadFailNotice(res.reason);
   const { items, fxJpy, fxUsd, computedOn } = res.data;
   const deals = topDeals(items);
   const picks = fxJpy ? japanPicks(items) : [];
+  const limited = airportRes.ok ? airportOnly(items, airportRes.data, city, AIRPORT_LIMITED) : [];
   const cityName = CITIES.find((c) => c.id === city)!.label;
   const q = `?city=${city}`;
 
@@ -194,6 +199,27 @@ async function JapanPicks({ city }: { city: City }) {
             사진으로 확인하기
           </Link>
         </div>
+      )}
+
+      {limited.length > 0 && (
+        <section className="mt-5">
+          <h2 className="section-title">공항 면세점에서만 파는 술</h2>
+          <p className="text-xs text-muted">시내에서 확인된 가격이 없는 면세점 한정판이에요. 출국할 때 공항에서 살 수 있어요.</p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {limited.map(({ item, prices }) => (
+              <Row key={item.id} item={item} href={`/p/${item.id}${q}`} saved={null} rate={null}>
+                {prices.map((p) => (
+                  <p key={p.sourceId} className="mt-0.5">
+                    <b className="text-lg font-extrabold leading-tight">{fmtYen(p.yen)}</b>{" "}
+                    <span className="text-xs text-muted">
+                      {fxJpy && `${fmtKrwShort(p.yen * fxJpy)} · `}{p.label} · {daysAgo(p.on, computedOn ?? p.on)} 확인
+                    </span>
+                  </p>
+                ))}
+              </Row>
+            ))}
+          </ul>
+        </section>
       )}
       {FOOT}
       {fxJpy && fxUsd && <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />}

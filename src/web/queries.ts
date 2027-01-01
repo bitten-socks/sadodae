@@ -1,10 +1,12 @@
 // 3단계 화면이 읽는 데이터. 데이터는 하루 1회(03:00 KST 수집·계산) 바뀌므로 1시간 캐시한다.
 // 직접 조사 후 `npm run compute`를 돌리면 1시간 안에 화면에 반영된다.
-import { and, asc, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, max } from "drizzle-orm";
 import { cacheLife } from "next/cache";
 import { getDb } from "@/db/client";
 import { fairPrices, fairStorePrices, prices, products } from "@/db/schema";
+import { AIRPORT_SOURCES } from "@/pricing/airport";
 import { loadKnown } from "@/shelf/known";
+import { AIRPORT_FRESH_DAYS, latestAirportRows, type AirportRow } from "./airport";
 import type { RetailRow } from "./picks";
 import type { CityStorePrice } from "./stores";
 import { isCity, type City, type Place, type Domestic, type JapanBest, type ListItem } from "./pricing";
@@ -26,6 +28,7 @@ export const getProductDetail = (id: string, place: Place) => uncachedError(cach
 export const getLatestFx = () => uncachedError(cachedLatestFx());
 export const getStorePrices = () => uncachedError(cachedStorePrices());
 export const getRetailRows = () => uncachedError(cachedRetailRows());
+export const getAirportRows = () => uncachedError(cachedAirportRows());
 export const getKnownProducts = () => uncachedError(cachedKnownProducts());
 
 /** 사진에서 읽은 이름을 견줄 술 목록 (src/shelf/known.ts) */
@@ -352,6 +355,34 @@ async function cachedRetailRows(): Promise<LoadResult<RetailRow[]>> {
     return { ok: true, data: rows };
   } catch (err) {
     console.error("getRetailRows failed", err);
+    throw err;
+  }
+}
+
+/** 일본 공항 면세점 가격: 공항마다 가장 최근 수집일의 것. 시내 가격과 섞지 않게 따로 읽는다 (spec §8-⑭) */
+async function cachedAirportRows(): Promise<LoadResult<AirportRow[]>> {
+  "use cache";
+  cacheLife("hours");
+  const db = getDb();
+  if (!db) return { ok: false, reason: "no_db" };
+  try {
+    const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10); // 수집일은 KST
+    const since = new Date(Date.parse(today) - AIRPORT_FRESH_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const where = and(inArray(prices.sourceId, AIRPORT_SOURCES), isNull(prices.voidedAt), gte(prices.collectedOn, since));
+    const latest = db
+      .select({ sourceId: prices.sourceId, on: max(prices.collectedOn).as("latest_on") })
+      .from(prices)
+      .where(where)
+      .groupBy(prices.sourceId)
+      .as("latest");
+    const rows = await db
+      .select({ productId: prices.productId, sourceId: prices.sourceId, price: prices.price, listPrice: prices.listPrice, on: prices.collectedOn, url: prices.url })
+      .from(prices)
+      .innerJoin(latest, and(eq(latest.sourceId, prices.sourceId), eq(latest.on, prices.collectedOn)))
+      .where(where);
+    return { ok: true, data: latestAirportRows(rows, today) };
+  } catch (err) {
+    console.error("getAirportRows failed", err);
     throw err;
   }
 }
