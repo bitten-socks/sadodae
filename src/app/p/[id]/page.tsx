@@ -53,7 +53,7 @@ async function DetailBody({ params }: Props) {
   const { items, fxJpy, fxUsd, fxOn } = res.data;
   const item = items.find((i) => i.id === id);
   if (!item) notFound();
-  const { market, dutyFree } = item;
+  const { market, dutyFree, airports } = item;
   const img = parseImageSource(item.imageSource);
   const about = describe(item);
 
@@ -80,7 +80,7 @@ async function DetailBody({ params }: Props) {
                 {item.nameJa}
               </p>
             )}
-            <PriceLines id={item.id} city={city} market={market} dutyFreeKrw={dutyFree?.krw ?? null} fxJpy={fxJpy} />
+            <PriceLines id={item.id} city={city} market={market} dutyFreeKrw={dutyFree?.krw ?? null} airport={airports[0]} fxJpy={fxJpy} />
             {market && (
               <p className="mt-1 text-[13px] text-muted">
                 환급받으면 <Money yen={refundedYen(market.avgYen)} fxJpy={fxJpy} />
@@ -116,6 +116,27 @@ async function DetailBody({ params }: Props) {
       )}
 
       {!dutyFree && notInDutyFree(item.id)?.krw != null && <p className="mt-2 text-xs text-muted">국내 구매가는 {DOMESTIC_CHECKED_ON}에 확인한 가격이에요. 매장마다 다를 수 있어요.</p>}
+
+      {airports.length > 0 && (
+        <p className="mt-2 text-xs text-muted">
+          공항 면세점가:{" "}
+          {airports.map((a, n) => (
+            <span key={a.sourceId}>
+              {n > 0 && ", "}
+              {a.url ? (
+                <a href={a.url} target="_blank" rel="noopener noreferrer" className="underline">
+                  {a.label}
+                </a>
+              ) : (
+                a.label
+              )}{" "}
+              {fmtYen(a.yen)}
+              {a.regularYen != null && ` (행사가, 정가 ${fmtYen(a.regularYen)})`}
+            </span>
+          ))}{" "}
+          · {airports[0].on} 확인. 출국할 때 공항에서 사는 가격이에요
+        </p>
+      )}
 
       <section className="band">
         <h2 className="section-title">이 가격이면 사도 돼?</h2>

@@ -234,7 +234,7 @@ function Read({ index, line: l, city, fxJpy, onLine, onNone }: ReadProps) {
   return (
     <li>
       <DrinkResult
-        drink={{ id: `photo:${l.readName}`, nameKo: l.readName, volumeMl: l.readVolumeMl ?? 700, imageUrl: null, market: null, dutyFreeKrw: null, about: null }}
+        drink={{ id: `photo:${l.readName}`, nameKo: l.readName, volumeMl: l.readVolumeMl ?? 700, imageUrl: null, market: null, dutyFreeKrw: null, airports: [], about: null }}
         unlisted
         volumeKnown={l.readVolumeMl != null}
         city={city}

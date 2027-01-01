@@ -1,13 +1,16 @@
 // 화면이 읽는 데이터. 가격 원본(prices)에서 바로 평균을 낸다: fair_prices는 30일 지난 일본 가격을 빼므로 쓰지 않는다.
 // 수집과 계산은 main 브랜치에서만 돌고, 여기서는 읽기만 한다 (사진 접수 기록은 예외).
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, max, or } from "drizzle-orm";
 import { cacheLife } from "next/cache";
 import { getDb } from "@/db/client";
 import { fairPrices, fxRates, prices, products, stores } from "@/db/schema";
+import { AIRPORT_SOURCES } from "@/pricing/airport";
 import { loadKnown } from "@/shelf/known";
+import { AIRPORT_FRESH_DAYS, latestAirportRows } from "@/web/airport";
 import { describe } from "@/web/describe";
 import { imageDonor, productImage } from "@/web/images";
 import type { Category, Subcategory } from "@/web/pricing";
+import { airportsIn, type AirportPrice } from "./airport";
 import type { City } from "./city";
 import { buildMarkets, type Market } from "./market";
 import { REVIEWED_NAME } from "./review";
@@ -30,6 +33,7 @@ export interface MarketItem {
   imageSource: string | null;
   market: Market | null; // 이 지역 가격을 모르는 술
   dutyFree: DutyFreePrice | null; // 참고용
+  airports: AirportPrice[]; // 이 지역 공항의 면세가, 싼 순서
 }
 
 export interface MarketData {
@@ -48,19 +52,20 @@ export interface DrinkInfo {
   imageUrl: string | null;
   market: Market | null;
   dutyFreeKrw: number | null;
+  airports: AirportPrice[];
   about: string | null; // 짧은 설명. 확실한 술만
 }
 
 export function drinkInfo(i: MarketItem): DrinkInfo {
   const d = describe(i);
-  return { id: i.id, nameKo: i.nameKo, volumeMl: i.volumeMl, imageUrl: i.imageUrl, market: i.market, dutyFreeKrw: i.dutyFree?.krw ?? null, about: d.general ? null : (d.line ?? d.taste) };
+  return { id: i.id, nameKo: i.nameKo, volumeMl: i.volumeMl, imageUrl: i.imageUrl, market: i.market, dutyFreeKrw: i.dutyFree?.krw ?? null, airports: i.airports, about: d.general ? null : (d.line ?? d.taste) };
 }
 
 /** 사진에서 찾은 술의 정보. 두 목록은 따로 캐시되므로, 새로 등록돼 시세 목록에 아직 없는 술은 이름만으로 채운다 */
 export function drinkMap(known: { id: string; volumeMl: number; names: string[] }[], items: MarketItem[]): Map<string, DrinkInfo> {
-  return new Map([
-    ...known.map((k) => [k.id, { id: k.id, nameKo: k.names[0] ?? k.id, volumeMl: k.volumeMl, imageUrl: null, market: null, dutyFreeKrw: null, about: null }] as const),
-    ...items.map((i) => [i.id, drinkInfo(i)] as const),
+  return new Map<string, DrinkInfo>([
+    ...known.map((k) => [k.id, { id: k.id, nameKo: k.names[0] ?? k.id, volumeMl: k.volumeMl, imageUrl: null, market: null, dutyFreeKrw: null, airports: [], about: null }] satisfies [string, DrinkInfo]),
+    ...items.map((i) => [i.id, drinkInfo(i)] satisfies [string, DrinkInfo]),
   ]);
 }
 
@@ -86,7 +91,12 @@ async function cachedMarket(city: City): Promise<LoadResult<MarketData>> {
   try {
     const latestFx = (quote: "JPY" | "USD") =>
       db.select({ krw: fxRates.krwPerUnit, on: fxRates.rateDate }).from(fxRates).where(eq(fxRates.quote, quote)).orderBy(desc(fxRates.rateDate)).limit(1);
-    const [rows, productRows, [jpy], [usd], [last]] = await Promise.all([
+    // 공항마다 가장 최근에 수집한 날의 가격 (1차의 getAirportRows와 같다)
+    const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10); // 수집일은 KST
+    const since = new Date(Date.parse(today) - AIRPORT_FRESH_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const atAirport = and(inArray(prices.sourceId, AIRPORT_SOURCES), isNull(prices.voidedAt), gte(prices.collectedOn, since));
+    const latestAirport = db.select({ sourceId: prices.sourceId, on: max(prices.collectedOn).as("latest_on") }).from(prices).where(atAirport).groupBy(prices.sourceId).as("latest");
+    const [rows, productRows, [jpy], [usd], [last], airportRows] = await Promise.all([
       // 직접 조사한 가격과, 사진에서 읽어 사람이 확인한 가격만 (npm run review:photos)
       db
         .select({ productId: prices.productId, storeId: stores.id, storeName: stores.name, date: prices.collectedOn, price: prices.price, taxIncluded: prices.taxIncluded })
@@ -97,6 +107,11 @@ async function cachedMarket(city: City): Promise<LoadResult<MarketData>> {
       latestFx("JPY"),
       latestFx("USD"),
       db.select({ on: fairPrices.computedOn }).from(fairPrices).orderBy(desc(fairPrices.computedOn)).limit(1),
+      db
+        .select({ productId: prices.productId, sourceId: prices.sourceId, price: prices.price, listPrice: prices.listPrice, on: prices.collectedOn, url: prices.url })
+        .from(prices)
+        .innerJoin(latestAirport, and(eq(latestAirport.sourceId, prices.sourceId), eq(latestAirport.on, prices.collectedOn)))
+        .where(atAirport),
     ]);
     if (!jpy || !usd) throw new Error("환율이 없습니다");
     const freeRows = last
@@ -106,6 +121,7 @@ async function cachedMarket(city: City): Promise<LoadResult<MarketData>> {
           .where(and(eq(fairPrices.computedOn, last.on), eq(fairPrices.area, "all")))
       : [];
     const markets = buildMarkets(rows);
+    const airports = latestAirportRows(airportRows, today);
     const byId = new Map(productRows.map((p) => [p.id, p]));
     const free = new Map(freeRows.map((r) => [r.id, r]));
     return {
@@ -127,6 +143,7 @@ async function cachedMarket(city: City): Promise<LoadResult<MarketData>> {
             ...productImage(p, byId.get(imageDonor(p) ?? "")),
             market: markets.get(p.id) ?? null,
             dutyFree: f?.krw != null ? { krw: f.krw, usd: f.currency === "USD" ? f.price : null, sourceName: f.sourceName ?? "면세점", url: f.url } : null,
+            airports: airportsIn(airports, p.id, city),
           };
         }),
       },

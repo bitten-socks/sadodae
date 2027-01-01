@@ -4,7 +4,8 @@ import * as schema from "./schema";
 
 // Supabase Transaction pooler(포트 6543)는 prepared statement를 지원하지 않는다.
 function createDb(url: string) {
-  const client = postgres(url, { prepare: false, max: 5 });
+  // 한 연결에 쿼리를 겹쳐 보내면(기본 100) 풀러에서 응답이 끊겨 화면이 끝없이 멈춘다 (2027-01-01 재현). 하나씩 보낸다.
+  const client = postgres(url, { prepare: false, max: 5, max_pipeline: 1 });
   return drizzle(client, { schema });
 }
 

@@ -19,7 +19,7 @@ export function DrinkResult({ drink, city, fxJpy, initialYen = null, unlisted = 
           <h2 className="text-lg font-extrabold leading-snug">
             {drink.nameKo} {volumeKnown && <span className="text-sm font-normal text-muted">{drink.volumeMl}ml</span>}
           </h2>
-          {unlisted ? <p className="mt-1 text-sm text-muted">아직 우리 목록에 없는 술이라 시세를 알려 드리지 못해요.</p> : <PriceLines id={drink.id} city={city} market={drink.market} dutyFreeKrw={drink.dutyFreeKrw} fxJpy={fxJpy} />}
+          {unlisted ? <p className="mt-1 text-sm text-muted">아직 우리 목록에 없는 술이라 시세를 알려 드리지 못해요.</p> : <PriceLines id={drink.id} city={city} market={drink.market} dutyFreeKrw={drink.dutyFreeKrw} airport={drink.airports[0]} fxJpy={fxJpy} />}
         </div>
       </div>
       <PriceCheck item={drink} city={city} fxJpy={fxJpy} initialYen={initialYen} onYen={onYen} canAdd={volumeKnown} />
