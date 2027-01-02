@@ -57,7 +57,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
       </ul>
 
       <footer className="mt-5 text-xs text-muted">
-        <p>매장에 따라 없을 수 있어요. 이름에 용량이 없는 술은 여러 종류가 나와요.</p>
+        <p>매장에 따라 없을 수 있어요. 용량이 적히지 않은 술은 매장에서 확인해 주세요.</p>
         <p className="mt-1">설명은 AI가 자료를 보고 썼어요.</p>
         <details className="mt-2">
           <summary className="cursor-pointer underline">어떤 자료를 봤나요?</summary>
