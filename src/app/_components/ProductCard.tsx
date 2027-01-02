@@ -29,7 +29,7 @@ export function ProductCard({ item, city, fxJpy }: { city: City; item: MarketIte
 }
 
 /** 여는 동안에는 도는 표시로 바뀐다 */
-function Arrow() {
+export function Arrow() {
   const { pending } = useLinkStatus();
   return pending ? (
     <span role="status" aria-label="여는 중" className="mt-0.5 size-4 shrink-0 animate-spin rounded-full border-2 border-outline border-t-ink" />
