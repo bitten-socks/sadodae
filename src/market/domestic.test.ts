@@ -2,11 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import data from "../../data/domestic-prices.json";
 import { koreaPrice, notInDutyFree } from "./domestic";
-import { popularIds } from "./popular";
 
-test("면세점에 없는 술은 추천 20종 안에 있고, 가격은 원 단위이거나 모름", () => {
+test("국내 구매가는 원 단위이거나 모름", () => {
   for (const [id, krw] of Object.entries(data.drinks)) {
-    assert.ok(popularIds.includes(id), id);
     assert.ok(krw === null || (Number.isInteger(krw) && krw >= 10_000 && krw < 1_000_000), id);
   }
 });

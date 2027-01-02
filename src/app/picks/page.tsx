@@ -50,7 +50,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
   return (
     <>
       <h1 className="pt-5 text-[20px] font-extrabold leading-tight">{cityName(city)}에서 살 만한 인기 위스키</h1>
-      <p className="mt-1 text-sm text-muted">여행 추천 글과 판매 순위 기사에 나온 술 {list.length}종이에요. 국내 면세점보다 많이 아끼는 순서이고, 면세점에 없는 술은 국내 구매가와 비교했어요.</p>
+      <p className="mt-1 text-sm text-muted">여행 추천 글·판매 순위 기사에 나온 술과 국내에서 유명한 술 {list.length}종이에요. 국내 면세점보다 많이 아끼는 순서이고, 면세점에 없는 술은 국내 구매가와 비교했어요.</p>
       <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4" role="group" aria-label="예산">
         <Chip replace href={href(null)} active={!budget}>전체</Chip>
         {BUDGETS.map((b) => (
@@ -72,7 +72,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
 
       <footer className="mt-5 text-xs text-muted">
         <p>대표가는 매장마다 마지막으로 확인한 세금 포함 가격의 평균이에요. 가격은 바뀔 수 있어요.</p>
-        <p className="mt-1">국내 구매가는 국내 면세점에 없는 술만 {DOMESTIC_CHECKED_ON}에 확인한 가격이에요.</p>
+        <p className="mt-1">국내 구매가는 국내 면세점에 없는 술만 {DOMESTIC_CHECKED_ON}까지 확인한 가격이에요.</p>
         {shown.some((i) => i.airports.length > 0) && <p className="mt-1">공항 가격은 출국할 때 공항 면세점에서 사는 가격이에요. 시내 가격은 환급받은 금액으로 비교했어요.</p>}
         <p className="mt-1">
           {fxOn} 환율 · 1엔 {fxJpy.toFixed(2)}원
@@ -88,7 +88,7 @@ async function Body({ searchParams }: { searchParams: Promise<Query> }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-1">{POPULAR_CHECKED_ON}에 확인했어요. 공식 판매 순위는 아니에요.</p>
+            <p className="mt-1">{POPULAR_CHECKED_ON}에 확인했어요. 국내에서 유명한 술 몇 종은 직접 골랐고, 공식 판매 순위는 아니에요.</p>
         </details>
       </footer>
       <CartBar fxJpy={fxJpy} fxUsd={fxUsd} />

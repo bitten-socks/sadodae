@@ -14,12 +14,12 @@ test("인기 술마다 근거 자료가 있고, 자료는 모두 쓰인다", () 
   for (const s of Object.values(data.sources)) assert.equal(new URL(s.url).protocol, "https:");
 });
 
-test("많이 아끼는 순 → 한국 가격을 모르는 술(많이 언급된 순, 같으면 싼 순) → 한국이 더 싼 술. 인기가 아닌 술은 빠진다", () => {
+test("많이 아끼는 순 → 한국 가격을 모르는 술(많이 언급된 순, 같으면 싼 순, 직접 고른 술은 그 뒤) → 한국이 더 싼 술. 인기가 아닌 술은 빠진다", () => {
   const at = (id: string, avgYen: number, saved: number | null) => ({ id, market: { avgYen }, saved });
   const list = popularItems(
     [
       at("suntory-ao-700", 6430, -100),
-      at("yoichi-single-malt-700", 7553, null),
+      at("springbank-10-700", 7553, null),
       at("suntory-chita-700", 5990, null),
       at("nikka-from-the-barrel-500", 3520, null),
       at("shilla-26127", 3570, 34_000),
@@ -28,6 +28,7 @@ test("많이 아끼는 순 → 한국 가격을 모르는 술(많이 언급된 �
     ],
     (i) => i.saved,
   );
-  assert.deepEqual(list.map((i) => i.id), ["johnnie-walker-blue-750", "shilla-26127", "nikka-from-the-barrel-500", "suntory-chita-700", "yoichi-single-malt-700", "suntory-ao-700"]);
+  assert.deepEqual(list.map((i) => i.id), ["johnnie-walker-blue-750", "shilla-26127", "nikka-from-the-barrel-500", "suntory-chita-700", "springbank-10-700", "suntory-ao-700"]);
   assert.equal(popularIds.length, 20);
+  assert.ok(data.picked.every((id) => !Object.hasOwn(data.drinks, id)));
 });
