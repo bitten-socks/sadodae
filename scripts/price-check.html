@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>가격 확인표 · 사도돼</title>
+<style>
+:root { --bg:#f6f6f4; --card:#fff; --line:#e3e2de; --text:#1d1c1a; --muted:#6d6a64; --warn:#9a4a00; --warn-bg:#fff1dd; --low:#0b6b45; --bad:#b3261e; --bad-bg:#fdeceb; --ok:#0b6b45; --ok-bg:#e6f4ec; --focus:#1f5fbf; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Pretendard","Malgun Gothic",system-ui,sans-serif; }
+header { padding:20px 24px 12px; }
+h1 { margin:0; font-size:20px; }
+.meta { margin:4px 0 0; color:var(--muted); font-size:13px; }
+.fail { color:var(--bad); font-weight:600; }
+.bar { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 24px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+button, select, input { font:inherit; color:inherit; }
+button, select, input[type=search], input[type=text] { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 11px; }
+button { cursor:pointer; }
+button:hover { border-color:#b9b6ae; }
+:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
+button[aria-pressed=true] { background:var(--text); color:#fff; border-color:var(--text); }
+input[type=search] { width:220px; }
+.sep { width:1px; height:22px; background:var(--line); }
+.grow { flex:1; }
+main { padding:12px 24px 60px; }
+.count { color:var(--muted); margin:0 0 8px; }
+.wrap { background:var(--card); border:1px solid var(--line); border-radius:10px; }
+table { border-collapse:collapse; width:100%; }
+.list > thead th { position:sticky; top:var(--bar,53px); background:var(--card); z-index:3; border-bottom:1px solid var(--line); font-size:12.5px; color:var(--muted); font-weight:600; }
+th, td { padding:9px 10px; text-align:left; vertical-align:top; }
+.n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.row { border-top:1px solid var(--line); cursor:pointer; }
+.row:hover { background:#faf9f6; }
+.name { border:0; background:none; padding:0; text-align:left; font-weight:600; }
+.sub { color:var(--muted); font-size:12.5px; }
+.min { color:var(--low); font-weight:700; }
+.flag { display:inline-block; margin:0 4px 3px 0; padding:1px 8px; border-radius:6px; background:var(--warn-bg); color:var(--warn); font-size:12.5px; }
+.flag.old { background:#eeede9; color:var(--muted); }
+.flag.done { background:var(--ok-bg); color:var(--ok); }
+.flag.bad { background:var(--bad-bg); color:var(--bad); }
+.detail > td { background:#faf9f6; padding:4px 16px 16px; }
+.detail th { font-size:12px; color:var(--muted); font-weight:600; }
+.detail tbody tr { border-top:1px solid var(--line); }
+.unused { opacity:.55; }
+.raw { max-width:340px; overflow-wrap:anywhere; }
+.marks { display:flex; gap:4px; flex-wrap:wrap; }
+.marks button { padding:3px 9px; font-size:13px; }
+.marks button[data-s=ok][aria-pressed=true] { background:var(--ok); border-color:var(--ok); }
+.marks button[data-s=bad][aria-pressed=true] { background:var(--bad); border-color:var(--bad); }
+.memo { width:100%; margin-top:5px; padding:4px 8px !important; font-size:13px; }
+.tools { display:flex; gap:12px; align-items:center; padding:8px 0; }
+a { color:var(--focus); }
+.more { display:block; margin:14px auto; }
+.empty { padding:36px; text-align:center; color:var(--muted); }
+dialog { border:1px solid var(--line); border-radius:12px; width:min(720px,92vw); padding:20px; }
+dialog::backdrop { background:rgb(0 0 0 / .35); }
+dialog h2 { margin:0 0 6px; font-size:17px; }
+textarea { width:100%; height:280px; font:13px/1.5 inherit; border:1px solid var(--line); border-radius:8px; padding:10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>가격 확인표</h1>
+  <p class="meta" id="meta"></p>
+  <p class="meta" id="runs"></p>
+  <p class="meta fail" id="nosave" hidden>이 브라우저에서는 확인 기록이 저장되지 않아요. 크롬이나 엣지로 열어 주세요.</p>
+</header>
+<div class="bar" id="bar">
+  <span id="tabs"></span>
+  <span class="sep"></span>
+  <input type="search" id="q" placeholder="술 이름, 상품코드" aria-label="술 이름이나 상품코드로 찾기">
+  <select id="cat" aria-label="품목"><option value="">모든 품목</option><option value="whisky">위스키</option><option value="sake">사케</option><option value="wine">와인</option></select>
+  <select id="col" aria-label="파는 곳"><option value="">모든 파는 곳</option></select>
+  <select id="kind" aria-label="이상한 이유"><option value="">모든 이유</option></select>
+  <span class="grow"></span>
+  <button id="export">확인 결과 복사</button>
+</div>
+<main>
+  <p class="count" id="count" aria-live="polite"></p>
+  <div class="wrap"><table class="list"><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table><p class="empty" id="empty" hidden></p></div>
+  <button class="more" id="more" hidden>더 보기</button>
+</main>
+<dialog id="dlg" aria-labelledby="dlgt">
+  <h2 id="dlgt">확인 결과</h2>
+  <p class="meta">복사해서 Claude에게 붙여 넣으면 틀린 가격을 무효로 표시해요. 원본은 지우지 않아요.</p>
+  <textarea id="txt" readonly aria-label="확인 결과"></textarea>
+  <div class="tools"><button id="copy">복사</button><button id="close">닫기</button><span id="copied" role="status"></span></div>
+</dialog>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const KINDS = { airport: "공항과 시내 차이", city: "같은 도시 매장끼리 차이", korea: "한국과 일본 차이", jump: "값이 크게 바뀜", old: "오래된 가격" };
+const MARK = { ok: "맞음", bad: "틀림", later: "나중에" };
+const SITE = "https://sadodae-bbot.vercel.app/p/";
+const PAGE = 100;
+
+// 확인 기록은 이 브라우저에만 남는다. 열쇠에 값이 들어 있어 값이 바뀌면 다시 확인 대상이 된다
+const STORE = "sadodae-price-check";
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(STORE) || "{}"); localStorage.setItem(STORE, JSON.stringify(marks)); } catch { $("nosave").hidden = false; }
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(marks)); } catch { $("nosave").hidden = false; } };
+const stateOf = (key) => marks[key]?.s;
+
+const el = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k in e && k !== "colspan") e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  e.append(...kids.filter((x) => x != null));
+  return e;
+};
+const man = (krw) => (krw >= 10000 ? (krw / 10000).toFixed(1).replace(/\.0$/, "") + "만" : Math.round(krw).toLocaleString("ko") + "원");
+const money = (n, c) => (c === "JPY" ? "¥" : c === "USD" ? "$" : "") + n.toLocaleString("ko") + (c === "KRW" ? "원" : "");
+const day = (d) => d.slice(5).replace("-", "/");
+const label = Object.fromEntries(D.columns.map((c) => [c.id, c.label]));
+
+/** 표시가 가리키는 가격을 모두 맞음으로 정하면 끝난 표시 */
+const done = (f) => f.keys.every((k) => stateOf(k) === "ok");
+const open = (r) => r.flags.filter((f) => f.kind !== "old" && !done(f));
+const hasBad = (r) => r.prices.some((p) => stateOf(p.key) === "bad");
+const hasLater = (r) => r.prices.some((p) => stateOf(p.key) === "later");
+
+const TABS = [
+  ["todo", "확인할 술", (r) => open(r).length > 0 && !hasBad(r)],
+  ["later", "나중에", hasLater],
+  ["bad", "틀림으로 정함", hasBad],
+  ["all", "전체", () => true],
+];
+const ui = { tab: "todo", shown: PAGE, open: new Set() };
+
+for (const c of D.columns) $("col").append(el("option", { value: c.id }, c.label));
+for (const [k, v] of Object.entries(KINDS)) $("kind").append(el("option", { value: k }, v));
+$("head").append(el("th", {}, "술"), ...D.columns.map((c) => el("th", { class: "n" }, c.label)), el("th", {}, "확인할 이유"));
+const time = (iso) => new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+$("meta").textContent = `${time(D.madeAt)}에 만든 표 · 100엔 ${(D.fxJpy * 100).toFixed(0)}원, 1달러 ${D.fxUsd.toFixed(0)}원 · 일본 가격은 면세가로 견줘요`;
+$("runs").append("마지막 수집: ", ...D.runs.flatMap((r, i) => [i ? " · " : "", el("span", r.status === "ok" ? {} : { class: "fail" }, `${r.name} ${time(r.at)} ${{ ok: "정상", failed: "실패", partial: "일부만", running: "진행 중" }[r.status]}`)]));
+
+function rows(tab = ui.tab) {
+  const q = $("q").value.trim().toLowerCase().replace(/\s+/g, "");
+  const cat = $("cat").value, col = $("col").value, kind = $("kind").value;
+  const test = TABS.find((t) => t[0] === tab)[2];
+  const list = D.rows.filter((r) =>
+    // "오래된 가격"은 확인할 술에 세지 않으므로, 이유로 고르면 그것만 본다
+    (tab === "todo" && kind === "old" ? r.flags.some((f) => f.kind === "old" && !done(f)) : test(r)) &&
+    (!cat || r.category === cat) &&
+    (!col || r.cells[col] != null) &&
+    (!kind || r.flags.some((f) => f.kind === kind && (tab !== "todo" || !done(f)))) &&
+    (!q || [r.name + r.volumeMl + "ml", r.nameJa || "", r.id, ...r.prices.flatMap((p) => [p.sku, p.rawName])].some((s) => s.toLowerCase().replace(/\s+/g, "").includes(q))));
+  const score = (r) => Math.max(0, ...r.flags.filter((f) => !done(f) && (!kind || f.kind === kind)).map((f) => f.score));
+  return tab === "all" ? list : list.map((r) => [score(r), r]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+}
+
+function setMark(r, p, s) {
+  if (stateOf(p.key) === s) delete marks[p.key];
+  else marks[p.key] = { s, memo: marks[p.key]?.memo || "" };
+  save();
+}
+function priceRow(r, p) {
+  const s = stateOf(p.key);
+  const safe = p.url && /^https?:\/\//.test(p.url);
+  const buttons = Object.entries(MARK).map(([k, v]) =>
+    el("button", { "data-s": k, "aria-pressed": String(s === k), onclick: () => { setMark(r, p, k); redraw(r); } }, v));
+  return el("tr", { class: p.used ? "" : "unused" },
+    el("td", {}, p.place, el("div", { class: "sub" }, label[p.column] || "", p.promo ? " · 행사가" : "", p.used ? "" : " · 기간이 지나 안 씀")),
+    el("td", { class: "n" }, money(p.price, p.currency),
+      p.listPrice > p.price ? el("div", { class: "sub" }, "정가 " + money(p.listPrice, p.currency)) : null,
+      p.taxFree != null && p.taxFree !== p.price ? el("div", { class: "sub" }, "면세 " + money(p.taxFree, "JPY")) : null),
+    el("td", { class: "n" }, man(p.krw)),
+    el("td", { class: "n" }, p.prev ? money(p.prev.price, p.currency) : "", p.prev ? el("div", { class: "sub" }, day(p.prev.date)) : null),
+    el("td", { class: "n" }, p.date.slice(2).replaceAll("-", "/")),
+    el("td", { class: "raw" }, p.rawName, el("div", { class: "sub" }, "상품코드 " + p.sku)),
+    el("td", {}, safe ? el("a", { href: p.url, target: "_blank", rel: "noreferrer" }, "원본 열기") : el("span", { class: "sub" }, "없음")),
+    el("td", {}, el("div", { class: "marks" }, ...buttons),
+      s === "bad" ? el("input", { type: "text", class: "memo", placeholder: "맞는 가격이나 이유", "aria-label": "틀린 이유", value: marks[p.key].memo, oninput: (e) => { marks[p.key].memo = e.target.value; save(); } }) : null));
+}
+function draw(r) {
+  const values = Object.values(r.cells);
+  const min = values.length > 1 ? Math.min(...values) : null;
+  const isOpen = ui.open.has(r.id);
+  const toggle = () => { if (isOpen) ui.open.delete(r.id); else ui.open.add(r.id); redraw(r); };
+  const main = el("tr", { class: "row", onclick: (e) => { if (!e.target.closest("button")) toggle(); } },
+    el("td", {}, el("button", { class: "name", "aria-expanded": String(isOpen), onclick: toggle }, r.name), " ", el("span", { class: "sub" }, r.volumeMl + "ml"), r.nameJa ? el("div", { class: "sub" }, r.nameJa) : null),
+    ...D.columns.map((c) => el("td", { class: "n" + (r.cells[c.id] != null && r.cells[c.id] === min ? " min" : "") }, r.cells[c.id] != null ? man(r.cells[c.id]) : "")),
+    el("td", {}, hasBad(r) ? el("span", { class: "flag bad" }, "틀린 가격 있음") : null,
+      ...r.flags.map((f) => el("span", { class: "flag " + (done(f) ? "done" : f.kind) }, (done(f) ? "확인함: " : "") + f.text))));
+  main.dataset.id = r.id;
+  if (!isOpen) return [main];
+  const used = r.prices.filter((p) => p.used);
+  const detail = el("tr", { class: "detail" }, el("td", { colspan: D.columns.length + 2 },
+    el("div", { class: "tools" },
+      used.length ? el("button", { onclick: () => { for (const p of used) if (stateOf(p.key) !== "bad") marks[p.key] = { s: "ok", memo: "" }; save(); redraw(r); } }, "이 술 가격 모두 맞음") : null,
+      el("a", { href: SITE + encodeURIComponent(r.id), target: "_blank", rel: "noreferrer" }, "사도돼 화면 보기")),
+    r.prices.length ? el("table", {}, el("thead", {}, el("tr", {}, ...["파는 곳", "가격", "원화", "바뀌기 전", "확인한 날", "원래 상품명", "원본", "확인"].map((h, i) => el("th", { class: i > 0 && i < 5 ? "n" : "" }, h)))), el("tbody", {}, ...r.prices.map((p) => priceRow(r, p)))) : el("p", { class: "sub" }, "저장된 가격이 없어요.")));
+  detail.dataset.of = r.id;
+  return [main, detail];
+}
+// 표시를 누른 줄은 목록에서 바로 사라지지 않게 그 자리에서만 다시 그린다. 탭이나 필터를 바꾸면 빠진다
+function redraw(r) {
+  const old = document.querySelector(`tr[data-id="${CSS.escape(r.id)}"]`);
+  const next = old.nextElementSibling;
+  if (next?.dataset.of === r.id) next.remove();
+  const y = old.getBoundingClientRect().top;
+  const [main, detail] = draw(r);
+  old.replaceWith(main);
+  if (detail) main.after(detail);
+  scrollBy(0, main.getBoundingClientRect().top - y);
+  tabs();
+}
+function tabs() {
+  $("tabs").replaceChildren(...TABS.flatMap(([id, name]) => [el("button", { "aria-pressed": String(ui.tab === id), onclick: () => { ui.tab = id; reset(); } }, `${name} ${rows(id).length.toLocaleString("ko")}`), " "]));
+}
+function render() {
+  const list = rows();
+  $("body").replaceChildren(...list.slice(0, ui.shown).flatMap(draw));
+  $("count").textContent = `${list.length.toLocaleString("ko")}종${list.length > ui.shown ? ` 중 ${ui.shown}종 표시` : ""}. 줄을 누르면 가격마다 근거와 원본 링크가 나와요. 초록색은 제일 싼 곳이에요.`;
+  $("empty").hidden = list.length > 0;
+  $("empty").textContent = ui.tab === "todo" ? "확인할 가격이 없어요." : "해당하는 술이 없어요.";
+  $("more").hidden = list.length <= ui.shown;
+  tabs();
+  document.documentElement.style.setProperty("--bar", $("bar").offsetHeight + "px");
+}
+const reset = () => { ui.shown = PAGE; render(); };
+for (const id of ["cat", "col", "kind"]) $(id).addEventListener("change", reset);
+let wait;
+$("q").addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(reset, 150); });
+$("more").addEventListener("click", () => { ui.shown += PAGE; render(); });
+addEventListener("resize", () => document.documentElement.style.setProperty("--bar", $("bar").offsetHeight + "px"));
+
+function report() {
+  const out = { bad: [], later: [] };
+  let ok = 0;
+  for (const r of D.rows) for (const p of r.prices) {
+    const m = marks[p.key];
+    if (!m) continue;
+    if (m.s === "ok") { ok++; continue; }
+    out[m.s].push(`- 가격번호 ${p.id} | ${r.name} ${r.volumeMl}ml | ${p.place} | ${money(p.price, p.currency)}${p.promo ? " 행사" : ""} | ${p.date} | 상품코드 ${p.sku}${m.memo ? ` | 메모: ${m.memo}` : ""}`);
+  }
+  return [`가격 확인 결과 (${D.asOf} 표)`, "", `틀림 ${out.bad.length}건`, ...out.bad, "", `나중에 ${out.later.length}건`, ...out.later, "", `맞음 ${ok}건`].join("\n");
+}
+$("export").addEventListener("click", () => { $("txt").value = report(); $("copied").textContent = ""; $("dlg").showModal(); });
+$("close").addEventListener("click", () => $("dlg").close());
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("txt").value); } catch { $("txt").select(); document.execCommand("copy"); }
+  $("copied").textContent = "복사했어요";
+});
+render();
+</script>
+</body>
+</html>

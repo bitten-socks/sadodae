@@ -22,6 +22,7 @@
     "review:candidates": "tsx scripts/review-candidates.ts",
     "enrich:names": "tsx scripts/enrich-names.ts",
     "compute": "tsx scripts/compute.ts",
+    "check:prices": "tsx scripts/price-check.ts",
     "shelf:eval": "tsx scripts/shelf-eval.ts"
   },
   "dependencies": {
